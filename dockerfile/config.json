@@ -1,0 +1,134 @@
+[
+    {
+        "_comment": "index+name字段用于拼接找到对应的构建dockerfile文件;softwares+tag字段用于拼接当前的镜像名称;tag字段如果不存在或者为空，则有默认值,在构建脚本中定义; index不为1时,base镜像基于index索引的镜像, base中的tag字段可以指定对应的版本;",
+        "index": 1,
+        "name": "ubuntu",
+        "type": "common",
+        "softwares": [
+            "ubuntu"
+        ],
+        "tag": ""
+    },
+    {
+        "index": 2,
+        "name": "python",
+        "type": "common",
+        "softwares": [
+            "python",
+            "ubuntu"
+        ],
+        "tag": "",
+        "arg":{
+            "MAMBA_311": "ascend3.11",
+            "MAMBA_312": "ascend3.12"
+        },
+        "base": {
+            "index": 1,
+            "tag": ""
+        }
+    },
+    {
+        "index": 3,
+        "name": "torch-cuda",
+        "type": "gpu",
+        "softwares": [
+            "torch",
+            "cuda",
+            "python312",
+            "ubuntu"
+        ],
+        "tag": "",
+        "base": {
+            "index": 2
+        }
+    },
+    {
+        "index": 4,
+        "name": "ascend",
+        "type": "npu",
+        "softwares": [
+            "torch",
+            "cann",
+            "a2",
+            "py311",
+            "ubuntu"
+        ],
+        "tag": "",
+         "arg":{
+            "CANN_VERSION_LOWER":"8.3.rc2",
+            "CANN_VERSION":"8.3.RC2",
+            "MAMBA_ENV":"ascend3.11"
+        },
+        "base": {
+            "index": 2
+        }
+    },
+    {
+        "index": 5,
+        "name": "ascend-mind",
+        "type": "npu",
+        "softwares": [
+            "mindspeed",
+            "mindie",
+            "torch",
+            "cann",
+            "a2",
+            "py311",
+            "ubuntu"
+        ],
+        "custom_image_name":"ascend-mind",
+        "tag": "",
+        "arg":{
+            "MAMBA_ENV":"ascend3.11"
+        },
+        "base": {
+            "index": 4
+        }
+    },{
+        "index": 6,
+        "name": "ascend-infer",
+        "type": "npu",
+        "softwares": [
+            "sglang",
+            "vllm",
+            "mindspeed",
+            "mindie",
+            "torch",
+            "cann",
+            "a2",
+            "py311",
+            "ubuntu"
+        ],
+        "custom_image_name":"ascend",
+        "tag": "",
+        "arg":{
+            "MAMBA_ENV":"ascend3.11"
+        },
+        "base": {
+            "index": 5
+        }
+    },
+    {
+        "index": 7,
+        "name": "vllm",
+        "type": "npu",
+        "softwares": [
+            "vllm",
+            "sglang",
+            "mindspeed",
+            "mindie",
+            "torch",
+            "cann",
+            "a2",
+            "py311",
+            "ubuntu"
+        ],
+        "tag": "",
+        "arg":{
+            "MAMBA_ENV":"ascend3.11"
+        },
+        "base": {
+            "index": 6
+        }
+    }
+]
