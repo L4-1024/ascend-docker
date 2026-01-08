@@ -4,21 +4,25 @@
 ARG BASE_IMAGE=place_holder
 FROM ${BASE_IMAGE} AS builder
 
+ARG TARGETARCH  # Docker Buildx自动注入的架构变量,值为amd64/arm64等
+
 ENV MAMBA_INSTALL_PATH=/opt/mamba
 ENV PATH=$MAMBA_INSTALL_PATH/bin:${PATH} \
-    MAMBA_PKG_NAME=Miniforge3-25.11.0-1-Linux-x86_64.sh \
+    MAMBA_PKG_NAME=Miniforge3-Linux-${TARGETARCH}.sh \
     TMP_PATH=/tmp/
 
-COPY software/${MAMBA_PKG_NAME} ${TMP_PATH}
+COPY tmp/miniforge3/${MAMBA_PKG_NAME} ${TMP_PATH}
 
 RUN pkg_file=${TMP_PATH}${MAMBA_PKG_NAME} && \
-    echo -e "\n当前安装的软件包名为: ${pkg_file}" && \
+    echo -e "\n====当前安装的软件包名为: ${pkg_file}" && \
     bash ${pkg_file} -b -p ${MAMBA_INSTALL_PATH} && \
     rm -f ${pkg_file}
 
 ### runtime 镜像
 ARG BASE_IMAGE=place_holder
 FROM ${BASE_IMAGE}
+
+ARG TARGETARCH  # Docker Buildx自动注入的架构变量,值为amd64/arm64等
 
 ARG DEST_IMAGE=place_holder \
     DEST_DESCRIPTION=place_holder \
@@ -43,8 +47,8 @@ RUN echo 'always_copy: false' > ~/.condarc && \
     echo 'allow_softlinks: true' >> ~/.condarc && \
     echo 'always_softlink: true' >> ~/.condarc && \
     echo 'safety_checks: disabled' >> ~/.condarc && \
-    echo 'use_uv: true  # 全局启用uv处理pip依赖' >> ~/.condarc && \
-    echo 'auto_activate: false  # 主配置项控制base环境自动激活' >> ~/.condarc && \
+    echo 'use_uv: true  ### 全局启用uv处理pip依赖' >> ~/.condarc && \
+    echo 'auto_activate: false  ### 主配置项控制base环境自动激活' >> ~/.condarc && \
     mkdir -p ~/.conda && \
     rm -f ${MAMBA_INSTALL_PATH}/.condarc
 
@@ -53,7 +57,12 @@ RUN conda init bash  && eval "$(mamba shell hook --shell bash)" && \
     conda config --prepend channels https://mirrors.tuna.tsinghua.edu.cn/anaconda/cloud/conda-forge/ && \
     conda config --add channels https://mirrors.tuna.tsinghua.edu.cn/anaconda/pkgs/main/  && \
     conda config --add channels https://mirrors.tuna.tsinghua.edu.cn/anaconda/pkgs/r/  && \
-    conda config --add channels https://mirrors.tuna.tsinghua.edu.cn/anaconda/pkgs/msys2/ && \
     pip3 config set global.index https://mirrors.huaweicloud.com/repository/pypi && \
     pip3 config set global.index-url https://mirrors.huaweicloud.com/repository/pypi/simple && \
     pip3 config set global.trusted-host mirrors.huaweicloud.com
+
+RUN if [ ${TARGETARCH} = "amd64" ]; then \
+        echo "x86_64" > /tmp/cpu_arch_${TARGETARCH}; \
+    else \
+        echo "aarch64" > /tmp/cpu_arch_${TARGETARCH}; \
+    fi;

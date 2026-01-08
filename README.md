@@ -1,7 +1,172 @@
 # ascend-docker
 
-本项目配套**小巧灵模型点灯地图**的容器镜像提供。提供开箱即用，易用的昇腾容器镜像给到客户/开发者使用。**易用性、性能是该仓库的主要目标排序原则，让昇腾没有难跑的模型。**
+## 写在开始
+本项目配套昇腾的容器镜像提供，围绕昇腾已支持的模型，提供开箱即用、一站式、可复现、可持续演进的昇腾容器镜像能力，以期给到用户/开发者更好的易用体验和性能体验。**易用性、性能是该仓库的主要目标排序原则，让昇腾没有难跑的模型。**
 
-本项目主要关注两个能力的构建：
-1. **容器镜像的自动化构建** ，提供最新版本且性能最优的软件版本，包括训练、推理
-2. **跑在该镜像上的大模型质量看护**，提供自动化用例覆盖模型点灯地图，同时给到用户简单的快速上手昇腾的用例 
+1个开箱即用的昇腾容器镜像提供：
+最新版本自适应架构（推荐）, latest版本会指向最新的容器镜像版本[supported-image](supported-image.md)： 
+```bash
+docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-910b-ubuntu:latest
+```
+其他获取方式：
+```bash
+tag=v2.0  ## 替换为实际的版本
+
+docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-910b-ubuntu:{tag}
+
+## 指定架构arm64平台拉取镜像
+docker pull --platform=arm64 swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-910b-ubuntu:{tag}
+
+## 指定架构amd64平台拉取镜像
+docker pull --platform=amd64 swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-910b-ubuntu:{tag}
+```
+
+同时关注两个能力的构建：
+1. **容器镜像的自动化构建[ascend-docker](https://github.com/ascend/ascend-docker)** ，提供最新版本且性能最优的昇腾软件版本打包，覆盖模型训练和推理的典型，方便用户/开发者快速上手昇腾做模型和应用创新。
+2. **跑在该镜像上的大模型质量看护[ascend-test](https://gitcode.com/Ascend-SACT/ascend-test)**，提供自动化用例覆盖地图中模型清单[supported-model](supported-model.md)，同时给到用户简单的快速上手昇腾跑模型的用例。
+
+## 免责说明
+本代码仓提供示例镜像构建脚本和Dockerfile用于给到开发者进行参考学习，当前提供内容不建议直接用于生产环境，使用者需要结合各自的客户场景，识别潜在的风险。
+本仓的目的主要是围绕易用性和性能方面，提供昇腾上开箱即用和易用的大模型的配套软件能力支持。
+
+## 最新版本进展
+[2025.12.27] 首次公开并且开源发布，支持综合性的镜像昇腾A2 910B的构建以及配套的大模型推理用例，支持20+大模型场景;
+[2025.1.5] 支持amd64/arm64架构, 同时支持pull latest和指定tag版本;
+[2025.1.8] 支持modelscope模型自动下载和加载;
+
+## RoadMap
+[2026.02.15] 
+1. CANN/Python/Ubuntu版本能力协同开源社区[cann-container-image](https://github.com/Ascend/cann-container-image)
+2. 大批量支持昇腾自研mind系列训练框架
+3. 切换基于github/action 或者gitcode的CI/CD流程
+4. 支持A3的镜像构建
+
+## 整体项目介绍
+容器镜像对外支持三种环境不同场景下的隔离运行：
+- 昇腾自研训推软件栈：`ascend-mind`系列，包括mindspeed-mm、mindspeed、mindie等
+- 昇腾开源推理软件栈：`ascend-infer`系列，包括mindspore、vllm等，当前最典型的应用场景
+- 原生torch类软件栈：`ascend-torch`系列，包括多模态生成、小模型以及三方框架系列训推场景，基于原生pytorch使能。
+
+<img src="assets/image-arch.png" alt="容器分层架构" width="500px"/>
+<!-- ![容器分层架构](assets/image-arch.png) -->
+
+### 容器使用
+**run-model方式运行（推荐）**
+在容器任何位置执行如下的命令，来进行模型的推理和训练。
+整体使用说明参考：
+```bash
+usage: run [-h] -e ENGINE [-b] [-c CASE]
+
+昇腾快速拉起训练和推理
+
+options:
+  -h, --help            show this help message and exit
+  -e ENGINE, --engine ENGINE
+                        引擎名称, 可选值: torch, vllm, sglang, mindie, mindspeed-mm等
+  -b, --batch           是否开启批量运行, 如果开启则 -c 参数不生效
+  -c CASE, --case CASE  模型用例名称, 通过 run -e ${engine} 查询
+```
+
+``` bash
+### 基于vllm引擎做MiMo-VL-7B-RL-2508模型推理
+
+run -e vllm -c MiMo-VL-7B-RL-2508
+```
+对于预置模型参考上述命令说明`run -e ${engine}`进行查询, 扩展的模型参考[ascend-test](https://gitcode.com/Ascend-SACT/ascend-test)社区协同共建。
+
+
+**原生方式运行**
+1. 切换到对应的conda环境，当前支持的环境有：`ascend-mind`、`ascend-infer`、`ascend-torch`
+``` bash
+conda activate ${env}
+```
+2. 基于对应的引擎原生运行模型
+```bash
+### 以sglang为例，推理diffusion类型的wan2.2-1.3B模型
+
+### 显示配置模型的路径和输出路径
+model_path=${MODEL_PATH}
+output_file=${OUTPUT_FILE}
+
+sglang generate --model-path ${model_path} \
+    --text-encoder-cpu-offload=false --image-encoder-cpu-offload=false --pin-cpu-memory \
+    --prompt "a curious raccoon peers through a vibrant field of yellow sunflowers, its eyes wide with interest." \
+    --output-path ${output_file} \
+    --save-output
+```
+
+## 开发者镜像构建说明
+
+遵循两个步骤即可构建最新的镜像：
+1. 安装最新版本docker及docker buildx插件
+2. 拉取本项目代码，源码特性开发，执行构建脚本
+
+### 安装docker
+根据自己的操作系统安装docker，参考[docker官方文档](https://docs.docker.com/engine/install/)
+当前docker构建可以支持多架构镜像，包括amd64和arm64， 参考[华为云多架构镜像构建](https://support.huaweicloud.com/bestpractice-swr/swr_bestpractice_0033.html)
+
+安装后查询docker的版本
+```bash
+docker --version
+
+### 显示如下版本新新，建议docker使用29.1.3及以上版本
+Docker version 29.1.3, build f52814d
+```
+
+构建前依赖环境的安装（当前提供ubuntu系统下的安装）
+```bash
+# 注册多架构支持，通过官方镜像自动配置 binfmt_misc，让系统识别并模拟多架构的可执行文件
+docker run --rm --privileged tonistiigi/binfmt --install all
+
+# 创建并启用 Buildx Builder实例，以x86下为例说明
+docker buildx create \
+  --name multi-arch-builder \
+  --driver docker-container \
+  --driver-opt "env.BUILDKIT_PROGRESS=plain" \
+  --platform linux/amd64\
+  --use
+
+## 配置arm64架构下的构建环境，x86机器需要与arm机器通过ssh互信远程访问
+docker buildx create --append --name multi-arch-builder --driver docker-container --driver-opt "env.BUILDKIT_PROGRESS=plain" --platform linux/arm64 ssh://root@arm
+
+## 初始化镜像构建环境
+docker buildx inspect multi-arch-builder --bootstrap
+```
+### 执行构建脚本
+拉取最新代码并且进入到dockerfile目录下
+```bash
+git clone https://github.com/ascend/ascend-docker.git && cd ascend-docker/dockerfile
+```
+
+**构建说明**
+```bash
+usage: build.py [--arch {amd64,arm64}] [-h] [{1,2,3,4,5,6,test,npu} ...]
+
+Docker 镜像批量构建脚本
+
+positional arguments:
+  {1,2,3,4,5,6,test,npu}
+                        指定要构建的版本，可一次指定多个，留空则默认构建 npu [1-6]序列
+
+options:
+  --arch {amd64,arm64}  指定构建的目标架构，若不指定则使用默认多架构配置,并且推送SWR仓库; 开发环境选择amd64或者arm64
+  -h, --help            显示帮助信息并退出
+```
+镜像 1-6 参数说明, npu即表示1,2,4,5,6
+- 1. ubuntu基础镜像
+- 2. 叠加python镜像构建
+- 3. 叠加cuda镜像构建
+- 4. 叠加cann镜像构建，并提供`ascend-torch`环境
+- 5. 叠加ascend mind系列软件镜像构建，并提供`ascend-mind`环境
+- 6. 叠加ascend sglang/vllm等软件镜像构建，并提供`ascend-infer`环境
+
+**构建示例：**
+本地构建amd64架构下的test镜像, 如果宿主机是amd64则构建完成后docker image ls可以查看; 如果是arm64则需要在arm64架构下运行。
+```bash
+python build.py --arch amd64 test
+```
+
+构建双架构(x86/arm64)镜像test, 并且推送SWR仓库；注：当前推送SWR仓库swr.cn-north-4.myhuaweicloud.com/ascend-sact)需要先认证，暂不开放。
+```bash
+python build.py test
+```

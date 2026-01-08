@@ -1,0 +1,15 @@
+**约定**
+
+1. 镜像坐标是固定的`swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-910b-ubuntu:latest`，一直指向的最新版本
+2. 软件构建详细信息参考镜像内文件：**/opt/install.info**
+3. `ascend-torch`、`ascend-mind`、`ascend-infer`等环境软件配套说明参考: **/opt/requirements/ascend-{env}.txt**
+
+**镜像获取**
+```bash
+docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-910b-ubuntu:latest
+```
+
+| 镜像版本 | 架构支持 | 操作系统 | 软件环境 | 备注 |
+| -------- | ---- | -------- | -------- | ---- |
+| latest  | amd64/arm64 | ubuntu:24.04 | sglang:0.5.5.post3、vllm:0.13.0、mindspeed:2.2.0、mindie:2.2.rc1、torch:2.8.0、cann:8.3.rc2|指向v2.0版本 |
+| v2.0| amd64/arm64 | ubuntu:24.04 | sglang:0.5.5.post3、vllm:0.13.0、mindspeed:2.2.0、mindie:2.2.rc1、torch:2.8.0、cann:8.3.rc2|  |
