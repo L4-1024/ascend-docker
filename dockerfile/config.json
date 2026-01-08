@@ -1,6 +1,16 @@
 [
     {
-        "_comment": "index+name字段用于拼接找到对应的构建dockerfile文件;softwares+tag字段用于拼接当前的镜像名称;tag字段如果不存在或者为空，则有默认值,在构建脚本中定义; index不为1时,base镜像基于index索引的镜像, base中的tag字段可以指定对应的版本;",
+        "_comment": "test测试镜像",
+        "index": "test",
+        "name": "ubuntu",
+        "type": "common",
+        "softwares": [
+            "ubuntu"
+        ],
+        "tag": ""
+    },
+    {
+        "_comment": "index+name字段用于拼接找到对应的构建dockerfile文件;softwares+tag字段用于拼接当前的镜像名称;tag字段如果不存在或者为空,则有默认值,在构建脚本中定义; index不为1时,base镜像基于index索引的镜像, base中的tag字段可以指定对应的版本;",
         "index": 1,
         "name": "ubuntu",
         "type": "common",
@@ -19,8 +29,6 @@
         ],
         "tag": "",
         "arg":{
-            "MAMBA_311": "ascend3.11",
-            "MAMBA_312": "ascend3.12"
         },
         "base": {
             "index": 1,
@@ -34,7 +42,7 @@
         "softwares": [
             "torch",
             "cuda",
-            "python312",
+            "py312",
             "ubuntu"
         ],
         "tag": "",
@@ -44,7 +52,7 @@
     },
     {
         "index": 4,
-        "name": "ascend",
+        "name": "ascend-torch",
         "type": "npu",
         "softwares": [
             "torch",
@@ -55,9 +63,8 @@
         ],
         "tag": "",
          "arg":{
-            "CANN_VERSION_LOWER":"8.3.rc2",
             "CANN_VERSION":"8.3.RC2",
-            "MAMBA_ENV":"ascend3.11"
+            "MAMBA_ENV":"ascend-torch"
         },
         "base": {
             "index": 2
@@ -79,7 +86,8 @@
         "custom_image_name":"ascend-mind",
         "tag": "",
         "arg":{
-            "MAMBA_ENV":"ascend3.11"
+            "MINDIE_VERSION":"2.2.RC1",
+            "MAMBA_ENV":"ascend-torch"
         },
         "base": {
             "index": 4
@@ -102,7 +110,7 @@
         "custom_image_name":"ascend",
         "tag": "",
         "arg":{
-            "MAMBA_ENV":"ascend3.11"
+            "MAMBA_ENV":"ascend-torch"
         },
         "base": {
             "index": 5

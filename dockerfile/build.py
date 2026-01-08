@@ -1,80 +1,66 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 import sys
+import os
 import subprocess
 import time
 import json
+import argparse
+from tools import download_if_neccessary
 
-def show_help():
-    """显示帮助信息"""
-    help_content = """
-脚本说明：
-此脚本用于构建不同版本的 Docker 镜像，支持通过参数指定构建版本，也可在无参数时按顺序构建所有版本。
+# 全局版本配置
+GLOBAL_TAG = "v2.0"
 
-版本映射关系：
-1: ubuntu24.04-amd64
-2: py311-312-ubuntu24.04-amd64
-3.npu: cann8.2.rc2-910b-py311-ubuntu24.04-amd64
-3.gpu: torch2.8.0-cuda12.9-py312-ubuntu24.04-amd64
-4: mindspeed2.2.0-mindie2.2t30-torch2.8.0-cann8.2.rc2-910b-py311-ubuntu24.04-amd64
-5: vllm0.11.0.dev-mindspeed2.2.0-mindie2.2t30-torch2.8.0-cann8.2.rc2-910b-py311-ubuntu24.04-amd64
-5.sglang: sglang0.5.5.post3-mindspeed2.2.0-mindie2.2t30-torch2.8.0-cann8.2.rc2-910b-py311-ubuntu24.04-amd64
-test: 测试镜像
-
-使用方法：
-1. 无参数运行：依次构建所有版本的镜像
-   python build.py
-2. 带参数运行：构建指定版本的镜像，可同时指定多个版本
-   python build.py 1 2 3.npu 3.gpu 4 5 5.sglang test
-3. 查看帮助信息：
-   python build.py --help
-
-注意事项：
-- 参数只能是 1、2、3.npu、3.gpu、4、5、5.sglang、test，输入其他值会给出警告并跳过
-- 构建日志会输出到 build.log 文件中
-- 构建使用的参数为：--network=host --memory=4g --memory-swap=-1
-    """
-    print(help_content)
-
-# 全局配置
-GLOBAL_TAG = "v1.9.1"
-ARCH="amd64"
-SYSTEM_PARAM = [
-    "--platform", "linux/amd64",
-    "--output", "type=image,oci-mediatypes=true",
+COMMON_SYSTEM_PARAM = [
+    "--provenance=false",  ## # 禁用构建溯源信息（避免附加不兼容字段）多架构构建时候依赖
     "--progress=plain",
     "--network=host",
-    "--memory=8g",
-    "--memory-swap=-1"
+    "--memory=64g",
+    "--memory-swap=-1",
+    "--cache-from=type=local,src=/root/.cache/docker_buildx",
+    "--cache-to=type=local,dest=/root/.cache/docker_buildx,mode=max",
+]
+
+SYSTEM_PARAM_WITH_DOUBLE_ARCH = [
+    "--platform","linux/amd64,linux/arm64",
+    "--push"
+]
+
+SYSTEM_PARAM_WITH_ARCH = [
+    "--platform","linux/DEST_ARCH",
+    "--load"
 ]
 
 def get_build_params(index):
     with open("config.json", "r", encoding="utf-8") as f:
         build_data = json.load(f)
-        assert isinstance(build_data, list) and len(build_data) >= index
+        assert isinstance(build_data, list) 
         return next(build_config for build_config in build_data if build_config.get("index") == index)
 
-def get_dest_image(softwares, tag):
+def get_dest_image(softwares, tag, arch: str = None):
     if tag is None or tag == "":
         tag = GLOBAL_TAG
     with open("software.json", "r", encoding="utf-8") as f:
         software_info = json.load(f)
         assert isinstance(software_info, dict)
-        softwares_with_version = list(map(lambda s: f"{s}{software_info[s]['version']}", softwares))
-        dest_image = f"swr.cn-north-4.myhuaweicloud.com/ascend-sact/{'-'.join(softwares_with_version)}-{ARCH}:{tag}"
-        
-        softwares_description = list(map(lambda s: f"{s}:{software_info[s]['version']} ===> {software_info[s]['description']}", softwares))
+        softwares_with_version = list(map(lambda s: f"{s}{software_info[s]['version'].lower()}", softwares))
+        dest_image = f"swr.cn-north-4.myhuaweicloud.com/ascend-sact/{'-'.join(softwares_with_version)}:{tag}"
+        if arch is not None:
+            dest_image = f"{'-'.join(softwares_with_version)}:{tag}-{arch}"
+        softwares_description = list(map(lambda s: f"{s}:{software_info[s]['version'].lower()} ===> {software_info[s]['description']}", softwares))
         image_description = '@'.join(softwares_description)
         return dest_image, image_description
 
-def get_base_image(index):
-    if index == 1:
+def get_base_image(index, arch):
+    if index != "test":
+        index = int(index)
+    if index == 1 or index == "test":
         return "swr.cn-south-1.myhuaweicloud.com/ascendhub/ubuntu:24.04-base"
     else:
         base_params = get_build_params(index)["base"]
         base_image_index = base_params["index"]
         tag = base_params.get("tag", "")
-        base_image,_ = get_dest_image(get_build_params(base_image_index)["softwares"],tag)
+        base_image,_ = get_dest_image(get_build_params(base_image_index)["softwares"],tag, arch)
         return base_image
 
 def get_dockerfile(index, name):
@@ -94,47 +80,58 @@ def build_by_index(index):
     build_args = get_build_args(build_params.get("arg", {}))
     return dest_image, image_description, dockerfile, build_args
 
-def build_single_image(arg):
+def build_single_image(arg, arch: str = None):
     """
     构建指定的镜像
     :param arg: 构建参数(1/2/3/4/5/6/test)
+    :param local: 是否本地构建(local, 当前支持amd64)
     :return: 构建成功返回True,失败返回False
     """
     # 确定镜像名称和Dockerfile路径
     build_args=[]
     if arg == "test":
-        dest_image, image_description = f"test:v1", "测试镜像"
+        dest_image, image_description = f"swr.cn-north-4.myhuaweicloud.com/ascend-sact/test:v1", "测试镜像"
         dockerfile = "./test.dockerfile"
     else:
         build_params = get_build_params(int(arg))
-        dest_image, image_description = get_dest_image(build_params['softwares'], build_params['tag'])
+        download_if_neccessary(int(arg), arch)
+        dest_image, image_description = get_dest_image(build_params['softwares'], build_params['tag'], arch)
         dockerfile = f"./{build_params['index']}-{build_params['name']}.dockerfile"
         build_args = get_build_args(build_params.get("arg", {}))
 
     print(f"开始构建镜像: {dest_image}，使用 Dockerfile: {dockerfile}")
     start_time = time.time()
+    system_params = []
+
+    system_params = [param.replace("DEST_ARCH", arch) for param in SYSTEM_PARAM_WITH_ARCH] if arch is not None else SYSTEM_PARAM_WITH_DOUBLE_ARCH.copy()
+    system_params += COMMON_SYSTEM_PARAM
+
+    if arg == "6":
+        system_params += [
+           "-t", f"swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-910b-ubuntu:{GLOBAL_TAG}",
+           "-t", "swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-910b-ubuntu:latest",
+        ]
 
     # 构建docker命令
     docker_cmd = [
         "docker", "buildx", "build"
-    ] + SYSTEM_PARAM + build_args + [
-        "--build-arg", f"BASE_IMAGE={get_base_image(int(arg))}",
+    ] + system_params + build_args + [
+        "--build-arg", f"BASE_IMAGE={get_base_image(arg,arch)}",
         "--build-arg", f"DEST_IMAGE={dest_image}",
-        "--build-arg", f"DEST_DESCRIPTION={image_description}",
-        "--build-arg", "AUTHOR=Liao lile",
+        "--build-arg", f"DEST_DESCRIPTION='{image_description}'",
+        "--build-arg", "AUTHOR='Liao lile'",
         "-t", dest_image,
+        "-t", dest_image.split(":")[0] + ":latest",
         "-f", dockerfile,
         "."
     ]
-    # "--cache-from", "type=local,src=/liaolile/build-cache",
-    # "--cache-to", "type=local,dest=/liaolile/build-cache,mode=max",
 
     # 打印执行的命令
     print(f"\n执行命令: {' '.join(docker_cmd)}")
 
     # 执行构建命令并记录日志
     try:
-        with open(f"{arg}.log", "a", encoding="utf-8") as log_file:
+        with open(f"logs/{arg}.log", "a", encoding="utf-8") as log_file:
             result = subprocess.run(
                 docker_cmd,
                 stdout=log_file,
@@ -159,31 +156,29 @@ def build_single_image(arg):
 
 def main():
     """主函数"""
-    # 处理帮助参数
-    if len(sys.argv) > 1 and sys.argv[1] == "--help":
-        show_help()
-        return
+    parser = argparse.ArgumentParser(description="Docker 镜像批量构建脚本", add_help=False)
+    parser.add_argument(
+        "targets",
+        nargs="*",
+        choices=["1", "2", "3", "4", "5", "6", "test", "npu"],
+        help="指定要构建的版本，可一次指定多个，留空则默认构建 npu [1-6]序列",
+    )
+    parser.add_argument("--arch", choices=["amd64", "arm64"], default=None,
+                        help="指定构建的目标架构，若不指定则使用默认多架构配置,并且推送SWR仓库; 开发环境选择amd64或者arm64")
+    parser.add_argument("-h","--help", action="help", help="显示帮助信息并退出")
+    args = parser.parse_args()
 
-    # 确定要构建的参数列表
-    if len(sys.argv) == 1:
-        # 无参数时按顺序构建
-        build_args = ["npu"]
-    else:
-        # 有参数时使用传入的参数
-        build_args = sys.argv[1:]
+    # 若未传任何参数，则默认构建 npu 序列
+    if not args.targets:
+        args.targets = ["npu"]
 
     # 验证并执行构建
-    valid_args = {"1", "2", "3", "4", "5", "6", "7", "test","npu"}
-    for arg in build_args:
-        if arg in valid_args:
-            if arg == "npu":
-               for index in ["1","2","4","5","6","7"]:
-                    build_single_image(index)
-            else:
-                build_single_image(arg)
+    for arg in args.targets:
+        if arg == "npu":
+            for index in ["1", "2", "4", "5", "6"]:
+                build_single_image(index, args.arch)
         else:
-            print(f"警告：无效的参数 {arg}，参数只能是 1、2、3、4、5、6、7、test、npu")
-
+            build_single_image(arg, args.arch)
 
 if __name__ == "__main__":
     main()

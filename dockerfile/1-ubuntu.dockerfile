@@ -5,6 +5,8 @@
 ARG BASE_IMAGE=place_holder
 FROM ${BASE_IMAGE}
 
+ARG TARGETARCH  # Docker Buildx自动注入的架构变量,值为amd64/arm64等
+
 ARG DEST_IMAGE=place_holder \
     DEST_DESCRIPTION=place_holder \
     AUTHOR=place_holder
@@ -18,14 +20,20 @@ LABEL name="${DEST_IMAGE}" \
 ENV DEBIAN_FRONTEND=noninteractive
 
 # 更新系统软件源并安装基础依赖
-# 备份原有的软件源配置
+# 备份原有的软件源配置文件
 RUN mv /etc/apt/sources.list /etc/apt/sources.list.bak && \
     mkdir -p /etc/apt/sources.list.d && \
-    echo 'Types: deb deb-src' > /etc/apt/sources.list.d/ubuntu.sources && \
-    echo 'URIs: http://mirrors.huaweicloud.com/ubuntu/' >> /etc/apt/sources.list.d/ubuntu.sources && \
-    echo 'Suites: noble noble-updates noble-security' >> /etc/apt/sources.list.d/ubuntu.sources && \
-    echo 'Components: main restricted universe multiverse' >> /etc/apt/sources.list.d/ubuntu.sources && \
-    echo 'Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg' >> /etc/apt/sources.list.d/ubuntu.sources
+    { \
+      echo 'Types: deb deb-src'; \
+      echo 'Suites: noble noble-updates noble-security'; \
+      echo 'Components: main restricted universe multiverse'; \
+      echo 'Signed-By: /usr/share/keyrings/ubuntu-archive-keyring.gpg'; \
+      if [ "$TARGETARCH" = "amd64" ]; then \
+        echo 'URIs: http://mirrors.huaweicloud.com/ubuntu/'; \
+      elif [ "$TARGETARCH" = "arm64" ]; then \
+        echo 'URIs: http://mirrors.huaweicloud.com/ubuntu-ports/'; \
+      fi; \
+    } > /etc/apt/sources.list.d/ubuntu.sources
 
 RUN mkdir -p /etc/containers/registries.conf.d && tee /etc/containers/registries.conf.d/docker-io.conf <<EOF
 unqualified-search-registries = ["docker.io"]
@@ -87,8 +95,7 @@ RUN  stdbuf -oL -eL bash -c 'apt-get update && DEBIAN_FRONTEND=noninteractive ap
     && rm -rf /tmp/*'
 
 ## 安装uv软件包管理工具
-COPY software/uv-x86_64-unknown-linux-gnu/* /usr/local/bin/
-RUN echo 'export UV_INDEX_URL=https://mirrors.huaweicloud.com/repository/pypi/simple' >> ~/.bashrc
+COPY tmp/uv/uv-${TARGETARCH}-unknown-linux-gnu/* /usr/local/bin/
 
 ## podman相关配置，让其能够在容器内可以docker pull和push
 RUN echo '[storage]' > /etc/containers/storage.conf && \
