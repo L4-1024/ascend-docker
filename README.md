@@ -47,8 +47,9 @@ docker pull --platform=amd64 swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend
 - 昇腾开源推理软件栈：`ascend-infer`系列，包括mindspore、vllm等，当前最典型的应用场景
 - 原生torch类软件栈：`ascend-torch`系列，包括多模态生成、小模型以及三方框架系列训推场景，基于原生pytorch使能。
 
-<img src="assets/image-arch.png" alt="容器分层架构" width="500px"/>
-<!-- ![容器分层架构](assets/image-arch.png) -->
+<p align="center">
+  <img src="assets/image-arch.png" alt="容器分层架构" width="200">
+</p>
 
 ### 容器使用
 **run-model方式运行（推荐）**
