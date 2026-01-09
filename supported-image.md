@@ -9,7 +9,7 @@
 docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-910b-ubuntu:latest
 ```
 
-| 镜像版本 | 架构支持 | 操作系统 | 软件环境 | 备注 |
-| -------- | ---- | -------- | -------- | ---- |
-| latest  | amd64/arm64 | ubuntu:24.04 | sglang:0.5.5.post3、vllm:0.13.0、mindspeed:2.2.0、mindie:2.2.rc1、torch:2.8.0、cann:8.3.rc2|指向v2.0版本 |
-| v2.0| amd64/arm64 | ubuntu:24.04 | sglang:0.5.5.post3、vllm:0.13.0、mindspeed:2.2.0、mindie:2.2.rc1、torch:2.8.0、cann:8.3.rc2|  |
+| 镜像版本 | 架构支持 | 操作系统 | 软件环境 |发布日期| 备注 |
+| -------- | ---- | -------- | -------- | ---- | ---- |
+| latest  | amd64/arm64 | ubuntu:24.04 | sglang:0.5.5.post3、vllm:0.13.0、mindspeed:2.2.0、mindie:2.2.rc1、torch:2.8.0、cann:8.3.rc2|2026-01-09 | 指向v2.0版本 |
+| v2.0| amd64/arm64 | ubuntu:24.04 | sglang:0.5.5.post3、vllm:0.13.0、mindspeed:2.2.0、mindie:2.2.rc1、torch:2.8.0、cann:8.3.rc2| 2026-01-09 | 暂无 |
