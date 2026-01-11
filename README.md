@@ -22,15 +22,7 @@ docker pull --platform=amd64 swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend
 ```
 
 同时关注两个能力的构建：
-<<<<<<< Updated upstream
-1. **容器镜像的自动化构建[ascend-docker](https://github.com/ascend/ascend-docker)** ，提供最新版本的昇腾软件版本打包，覆盖本仓描述的模型训练和推理的典型，方便用户/开发者快速上手昇腾做模型和应用创新。
-=======
-<<<<<<< Updated upstream
-1. **容器镜像的自动化构建[ascend-docker](https://github.com/ascend/ascend-docker)** ，提供最新版本的昇腾软件版本打包，覆盖本仓描述的模型训练和推理的典型，方便用户/开发者快速上手昇腾做模型和应用创新。
-=======
 1. **容器镜像的自动化构建[ascend-docker](https://github.com/ascend/ascend-docker)** ，提供产品最新昇腾软件版本的打包，覆盖本仓库描述的模型训练和推理的典型场景，方便用户/开发者快速上手昇腾做模型和应用创新。
->>>>>>> Stashed changes
->>>>>>> Stashed changes
 2. **跑在该镜像上的大模型质量看护[ascend-test](https://gitcode.com/Ascend-SACT/ascend-test)**，提供自动化用例覆盖地图中模型清单[supported-model](supported-model.md)，同时给到用户简单的快速上手昇腾跑模型的用例。
 
 ## 免责说明
