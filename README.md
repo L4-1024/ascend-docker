@@ -4,7 +4,7 @@
 本项目配套昇腾的容器镜像提供，围绕昇腾已支持的模型，提供开箱即用、一站式、可复现、可持续演进的昇腾容器镜像能力，以期给到用户/开发者更好的易用体验和性能体验。**易用性、性能是该仓库的主要目标排序原则，让昇腾没有难跑的模型。**
 
 1个开箱即用的昇腾容器镜像提供：
-最新版本自适应架构（推荐）, latest版本会指向最新的容器镜像版本[supported-image](supported-image.md)： 
+最新版本自适应架构（推荐）, latest版本会指向最新的容器镜像版本[supported-image](supported-image.md),支持x86_64和aarch64架构： 
 ```bash
 docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-910b-ubuntu:latest
 ```
@@ -22,7 +22,15 @@ docker pull --platform=amd64 swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend
 ```
 
 同时关注两个能力的构建：
+<<<<<<< Updated upstream
 1. **容器镜像的自动化构建[ascend-docker](https://github.com/ascend/ascend-docker)** ，提供最新版本的昇腾软件版本打包，覆盖本仓描述的模型训练和推理的典型，方便用户/开发者快速上手昇腾做模型和应用创新。
+=======
+<<<<<<< Updated upstream
+1. **容器镜像的自动化构建[ascend-docker](https://github.com/ascend/ascend-docker)** ，提供最新版本的昇腾软件版本打包，覆盖本仓描述的模型训练和推理的典型，方便用户/开发者快速上手昇腾做模型和应用创新。
+=======
+1. **容器镜像的自动化构建[ascend-docker](https://github.com/ascend/ascend-docker)** ，提供产品最新昇腾软件版本的打包，覆盖本仓库描述的模型训练和推理的典型场景，方便用户/开发者快速上手昇腾做模型和应用创新。
+>>>>>>> Stashed changes
+>>>>>>> Stashed changes
 2. **跑在该镜像上的大模型质量看护[ascend-test](https://gitcode.com/Ascend-SACT/ascend-test)**，提供自动化用例覆盖地图中模型清单[supported-model](supported-model.md)，同时给到用户简单的快速上手昇腾跑模型的用例。
 
 ## 免责说明
@@ -138,6 +146,11 @@ docker buildx inspect multi-arch-builder --bootstrap
 ```bash
 git clone https://github.com/ascend/ascend-docker.git && cd ascend-docker/dockerfile
 ```
+整体dockerfile的目录包括docker的描述文件，以及构建代码。
+- 入口是`build.py`, 该脚本会根据用户指定的参数，来构建对应的docker镜像。
+- `tools.py`当前被`build.py`调用，提供构建前的软件下载并且缓存等工具能力
+- `software.json`是软件栈的描述文件，包括软件栈的名称，版本。
+- `config.json`是构建不同层次镜像的依赖描述文件。
 
 **构建说明**
 ```bash
