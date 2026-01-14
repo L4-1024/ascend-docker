@@ -118,6 +118,8 @@ RUN echo 'export TZ=Asia/Shanghai' >> ~/.bashrc && \
     echo 'LANG=C.UTF-8' > /etc/locale.conf && \
     echo 'LC_ALL=C.UTF-8' >> /etc/locale.conf
 
+RUN dpkg -l > /opt/apt_packages.txt
+
 # 设置一个入口函数，方便后续维护场景使用，在容器内自定义修改启动要初始化的内容
 RUN touch /usr/local/bin/start.sh && \
     chmod +x /usr/local/bin/start.sh

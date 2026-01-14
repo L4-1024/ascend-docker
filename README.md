@@ -138,6 +138,11 @@ docker buildx inspect multi-arch-builder --bootstrap
 ```bash
 git clone https://github.com/ascend/ascend-docker.git && cd ascend-docker/dockerfile
 ```
+整体dockerfile的目录包括docker的描述文件，以及构建代码。
+- 入口是`build.py`, 该脚本会根据用户指定的参数，来构建对应的docker镜像。
+- `tools.py`当前被`build.py`调用，提供构建前的软件下载并且缓存等工具能力
+- `software.json`是软件栈的描述文件，包括软件栈的名称，版本。
+- `config.json`是构建不同层次镜像的依赖描述文件。
 
 **构建说明**
 ```bash

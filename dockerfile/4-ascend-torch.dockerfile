@@ -60,6 +60,8 @@ COPY requirements/* ${REQUIREMENTS_DIR}
 RUN uv pip install -r ${REQUIREMENTS_DIR}/torch.txt --index-url https://download.pytorch.org/whl/cpu 
 ### 给当前ascend-torch环境安装通用软件，后续的其他环境均基于此clone出来
 RUN uv pip install -r ${REQUIREMENTS_DIR}/common.txt
+RUN if [ "$TARGETARCH" = "amd64" ]; then uv pip install -r ${REQUIREMENTS_DIR}/amd64.txt; fi
+
 ### 安装最新的yunchang包
 RUN mkdir -p /usr/local/Ascend/thirdparty/$MAMBA_ENV && cd /usr/local/Ascend/thirdparty/$MAMBA_ENV && \
     git clone https://gitcode.com/leland17/yunchang.git && \

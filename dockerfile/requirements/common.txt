@@ -20,15 +20,24 @@ pydub==0.25.1
 rotary-embedding-torch==0.8.9
 sentencepiece==0.2.1
 torchinfo==1.8.0
+colorlog==6.10.1
+av==16.0.1
+torchdiffeq==0.2.5
+open_clip_torch==3.2.0
+omegaconf==2.3.0
+
 
 ## 公共
 transformers==4.57.3
+tokenizers==0.22.1
+diffusers==0.36.0
 imageio==2.37.2
 imageio-ffmpeg==0.6.0
 accelerate==1.12.0
 tqdm==4.67.1
 ftfy
 openai==2.14.0
+jupyterlab
 modelscope
 dashscope
 evalscope[perf]

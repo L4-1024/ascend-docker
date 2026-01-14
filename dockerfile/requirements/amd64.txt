@@ -1,0 +1,4 @@
+### torchcodec最新版本0.9.1有问题
+torchcodec==0.7.0
+intel_extension_for_pytorch==2.8.0
+decord==0.6.0
