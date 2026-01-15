@@ -9,7 +9,7 @@ import argparse
 from tools import download_if_neccessary
 
 # 全局版本配置
-GLOBAL_TAG = "v2.0"
+GLOBAL_TAG = "v2.1"
 
 COMMON_SYSTEM_PARAM = [
     "--provenance=false",  ## # 禁用构建溯源信息（避免附加不兼容字段）多架构构建时候依赖
@@ -109,7 +109,7 @@ def build_single_image(arg, arch: str = None):
     if arg == "6":
         system_params += [
            "-t", f"swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-910b-ubuntu:{GLOBAL_TAG}",
-           "-t", "swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-910b-ubuntu:latest",
+        #    "-t", "swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-910b-ubuntu:latest",
         ]
 
     # 构建docker命令

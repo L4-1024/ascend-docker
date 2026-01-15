@@ -52,6 +52,10 @@ RUN echo 'always_copy: false' > ~/.condarc && \
     mkdir -p ~/.conda && \
     rm -f ${MAMBA_INSTALL_PATH}/.condarc
 
+### mamba 安装后，添加默认的TERMINFO环境变量，默认（在不开启conda activate $env）情况下可执行reset和clear命令
+### mamba 默认不会把 terminfo 终端配置目录，只会把 ncurses 包安装到全局缓存目录 /opt/mamba/pkgs/ 下，指向软件链接
+RUN echo 'export TERMINFO=/usr/share/terminfo' >> ~/.bashrc
+
 ##配置conda的镜像源，使用conda install的场景的镜像源 **** ####配置pip的镜像源地址
 RUN conda init bash  && eval "$(mamba shell hook --shell bash)" && \ 
     conda config --prepend channels https://mirrors.tuna.tsinghua.edu.cn/anaconda/cloud/conda-forge/ && \
