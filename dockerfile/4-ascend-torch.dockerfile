@@ -62,6 +62,10 @@ RUN uv pip install -r ${REQUIREMENTS_DIR}/torch.txt --index-url https://download
 RUN uv pip install -r ${REQUIREMENTS_DIR}/common.txt
 RUN if [ "$TARGETARCH" = "amd64" ]; then uv pip install -r ${REQUIREMENTS_DIR}/amd64.txt; fi
 
+COPY tmp/mindstudio_jupyter/. /tmp/
+RUN cd /tmp/ && if [ "$TARGETARCH" = "amd64" ]; then uv pip install mindstudio_insight_jupyterlab-8.2.1-py3-none-linux_x86_64.whl; fi && \
+    if [ "$TARGETARCH" = "arm64" ]; then uv pip install mindstudio_insight_jupyterlab-8.2.1-py3-none-linux_aarch64.whl; fi
+
 ### 安装最新的yunchang包
 RUN mkdir -p /usr/local/Ascend/thirdparty/$MAMBA_ENV && cd /usr/local/Ascend/thirdparty/$MAMBA_ENV && \
     git clone https://gitcode.com/leland17/yunchang.git && \

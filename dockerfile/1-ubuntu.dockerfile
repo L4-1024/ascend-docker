@@ -84,6 +84,7 @@ RUN  stdbuf -oL -eL bash -c 'apt-get update && DEBIAN_FRONTEND=noninteractive ap
         ca-certificates \
         apt-transport-https \
         squid \
+        caddy \
         podman \
         podman-docker \
         libnuma-dev \

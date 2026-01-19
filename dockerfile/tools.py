@@ -115,6 +115,14 @@ def download_mindie(cpu_arch):
             print(f"执行命令: {cmd}")
             os.system(cmd)
 
+def download_mindstudio_jupyterlab(cpu_arch):
+    print(f"开始下载MindStudio Jupyterlab包, 架构: {cpu_arch}")
+    os.system(f"mkdir -p {SOFTWARE_PATH}/mindstudio_jupyter")
+    download_url=f"https://ascend-repo.obs.cn-east-2.myhuaweicloud.com/MindStudio/MindStudio%208.2.RC1/mindstudio_insight_jupyterlab-8.2.1-py3-none-linux_{cpu_arch}.whl?response-content-type=application/octet-stream"
+    pkg_file = f"{SOFTWARE_PATH}/mindstudio_jupyter/mindstudio_insight_jupyterlab-8.2.1-py3-none-linux_{cpu_arch}.whl"
+    download_file(download_url, pkg_file)
+    package_name_2_container_arch(pkg_file)
+
 def download_if_neccessary(index, container_arch):
     cpu_archs=[]     
     if container_arch is None:
@@ -129,6 +137,7 @@ def download_if_neccessary(index, container_arch):
             download_latest_miniforge(cpu_arch)
         elif index == 4:
             download_cann(get_software_version("cann").upper(), cpu_arch)
+            download_mindstudio_jupyterlab(cpu_arch)
             # download_cpu_torch(cpu_arch)
         elif index == 5:
             download_mindie(cpu_arch)
