@@ -9,7 +9,7 @@ import argparse
 from tools import download_if_neccessary
 
 # 全局版本配置
-GLOBAL_TAG = "v2.1"
+GLOBAL_TAG = "v2.2"
 
 COMMON_SYSTEM_PARAM = [
     "--provenance=false",  ## # 禁用构建溯源信息（避免附加不兼容字段）多架构构建时候依赖

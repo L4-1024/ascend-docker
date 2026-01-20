@@ -15,6 +15,14 @@ def download_file(download_url, cpu_arch_file_path):
     wget_cmd = ["wget","--no-check-certificate","--progress=dot:giga","-O", container_arch_file_path, download_url]
     os.system(" ".join(wget_cmd))
 
+def download_cpu_arch_file(download_url, cpu_arch_file_path):
+    os.makedirs(os.path.dirname(cpu_arch_file_path), exist_ok=True)
+    if os.path.exists(cpu_arch_file_path):
+        print(f"文件 {cpu_arch_file_path} 已存在，跳过下载")
+        return
+    wget_cmd = ["wget","--no-check-certificate","--progress=dot:giga","-O", cpu_arch_file_path, download_url]
+    os.system(" ".join(wget_cmd))
+
 def conntainer_2_cpu(arch: str) -> str:
     """
     将常见架构字符串映射为内部使用的架构名。
@@ -120,8 +128,7 @@ def download_mindstudio_jupyterlab(cpu_arch):
     os.system(f"mkdir -p {SOFTWARE_PATH}/mindstudio_jupyter")
     download_url=f"https://ascend-repo.obs.cn-east-2.myhuaweicloud.com/MindStudio/MindStudio%208.2.RC1/mindstudio_insight_jupyterlab-8.2.1-py3-none-linux_{cpu_arch}.whl?response-content-type=application/octet-stream"
     pkg_file = f"{SOFTWARE_PATH}/mindstudio_jupyter/mindstudio_insight_jupyterlab-8.2.1-py3-none-linux_{cpu_arch}.whl"
-    download_file(download_url, pkg_file)
-    package_name_2_container_arch(pkg_file)
+    download_cpu_arch_file(download_url, pkg_file)
 
 def download_if_neccessary(index, container_arch):
     cpu_archs=[]     

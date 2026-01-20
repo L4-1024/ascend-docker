@@ -47,3 +47,10 @@ ray
 pytorch-memlab
 libcst
 prettytable
+
+##msprof-analyze依赖
+ijson
+xlsxwriter
+sqlalchemy
+tabulate
+jinja2
