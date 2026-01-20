@@ -167,5 +167,8 @@ COPY --from=builder ${MAMBA_INSTALL_PATH}/envs/${MAMBA_ENV} ${MAMBA_INSTALL_PATH
 ENV REQUIREMENTS_DIR=/tmp/requirements
 COPY requirements/ ${REQUIREMENTS_DIR}/
 
+## 安装默认msprof-analyze，配合juypter实现性能分析
+RUN cd /usr/local/Ascend/ && git clone https://gitcode.com/Ascend/msprof-analyze.git
+
 ### 把当前的pip软件导出存档
 RUN mkdir -p /opt/requirements && /opt/mamba/envs/${MAMBA_ENV}/bin/pip freeze > /opt/requirements/${MAMBA_ENV}.txt
