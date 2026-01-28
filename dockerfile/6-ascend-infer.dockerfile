@@ -20,12 +20,12 @@ RUN uv pip install -r ${REQUIREMENTS_DIR}/${MAMBA_INFER}.txt --index-url https:/
 ####--------- 安装sglang开始 ----------####
 RUN mkdir -p $ASCEND_INFER
 RUN uv pip install numpy==1.26.4 && \
-    pip install triton-ascend==3.2.0rc4
+    uv pip install triton-ascend==3.2.0rc4
     
 RUN cd $ASCEND_INFER && \
     git clone -b diffusion_npu https://gitcode.com/leland17/sglang_diffusion_ascend.git && \
     cd sglang_diffusion_ascend/python && rm -rf pyproject.toml && mv pyproject_other.toml pyproject.toml && \
-    uv pip install -e .[srt_npu] --index-url https://mirrors.huaweicloud.com/repository/pypi/simple
+    uv pip install -e .[srt_npu] --index-url https://mirrors.huaweicloud.com/repository/pypi/simple --exclude ${REQUIREMENTS_DIR}/exclude.txt
 RUN cd $ASCEND_INFER && \
     git clone https://gitcode.com/leland17/sgl-kernel-npu.git && \
     export LD_LIBRARY_PATH=/usr/local/Ascend/ascend-toolkit/latest/runtime/lib64/stub:$LD_LIBRARY_PATH && \
