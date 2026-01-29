@@ -30,9 +30,10 @@ docker pull --platform=amd64 swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend
 本仓的目的主要是围绕易用性和性能方面，提供昇腾上开箱即用和易用的大模型的配套软件能力支持。
 
 ## 最新版本进展
-[2025.12.27] 首次公开并且开源发布，支持综合性的镜像昇腾A2 910B的构建以及配套的大模型推理用例，支持20+大模型场景;
-[2025.1.5] 支持amd64/arm64架构, 同时支持pull latest和指定tag版本;
-[2025.1.8] 支持一键运行模型的modelscope模型自动下载和加载;
+- [2025.12.27] 首次公开并且开源发布，支持综合性的镜像昇腾A2 910B的构建以及配套的大模型推理用例，支持20+大模型场景;
+- [2025.1.5] 支持amd64/arm64架构, 同时支持pull latest和指定tag版本;
+- [2025.1.8] 支持一键运行模型的modelscope模型自动下载和加载;
+- [2025.1.29] 支持昇腾常用的精度工具tensorboard和性能分析[mindstudio insight juypter](https://www.hiascend.com/document/detail/zh/mindstudio/82RC1/GUI_baseddevelopmenttool/msascendinsightug/Insight_userguide_0130.html)插件集成
 
 ## RoadMap
 [2026.02.15] 
@@ -40,8 +41,7 @@ docker pull --platform=amd64 swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend
 2. 大批量支持昇腾自研mind系列训练框架
 3. 切换基于github/action 或者gitcode的CI/CD流程
 4. 支持A3的镜像构建
-5. 支持昇腾常用的精度工具tensorboard和性能分析[mindstudio insight juypter](https://www.hiascend.com/document/detail/zh/mindstudio/82RC1/GUI_baseddevelopmenttool/msascendinsightug/Insight_userguide_0130.html)插件集成
-6. 支持verl的强化学习组建
+5. 支持verl的强化学习组建
 
 ## 整体项目介绍
 容器镜像对外支持三种环境不同场景下的隔离运行：
