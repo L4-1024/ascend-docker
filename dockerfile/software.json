@@ -1,6 +1,6 @@
 {
     "ubuntu": {"version": "24.04", "description": "操作系统"},
-    "a2": {"version": "_910b", "description": "当前软件支持在Ascend 910b服务器上运行"},
+    "a2": {"version": "_a2", "description": "当前软件支持在Ascend A2服务器上运行"},
     "python": {"version": "3.11_3.12", "description": "安装路径: /opt/mamba/env/ascend-torch, /opt/mamba/env/ascend3.12"},
     "py311": {"version": "_3.11", "description": "使用conda activate ascend-torch激活, 使用基于torch推理的场景, 包括大模型和小模型"},
     "py312": {"version": "_3.12", "description": "使用conda activate ascend3.12激活"},

@@ -108,8 +108,8 @@ def build_single_image(arg, arch: str = None):
 
     if arg == "6":
         system_params += [
-           "-t", f"swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-910b-ubuntu:{GLOBAL_TAG}",
-           "-t", "swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-910b-ubuntu:latest",
+           "-t", f"swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:{GLOBAL_TAG}",
+           "-t", "swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:latest",
         ]
 
     # 构建docker命令

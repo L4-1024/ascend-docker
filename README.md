@@ -6,19 +6,19 @@
 1个开箱即用的昇腾容器镜像提供：
 最新版本自适应架构（推荐）, latest版本会指向最新的容器镜像版本[supported-image](supported-image.md),支持x86_64和aarch64架构： 
 ```bash
-docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-910b-ubuntu:latest
+docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:latest
 ```
 其他获取方式：
 ```bash
 tag=v2.0  ## 替换为实际的版本
 
-docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-910b-ubuntu:{tag}
+docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:{tag}
 
 ## 指定架构arm64平台拉取镜像
-docker pull --platform=arm64 swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-910b-ubuntu:{tag}
+docker pull --platform=arm64 swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:{tag}
 
 ## 指定架构amd64平台拉取镜像
-docker pull --platform=amd64 swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-910b-ubuntu:{tag}
+docker pull --platform=amd64 swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:{tag}
 ```
 
 ## 同时关注两个能力的构建：
@@ -34,7 +34,7 @@ docker pull --platform=amd64 swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend
 - [2025.1.29] 支持昇腾常用的精度工具tensorboard和性能分析[mindstudio insight juypter](https://www.hiascend.com/document/detail/zh/mindstudio/82RC1/GUI_baseddevelopmenttool/msascendinsightug/Insight_userguide_0130.html)插件集成，方便用户/开发者进行模型调试和性能分析。
 - [2025.1.8] 支持一键运行模型的modelscope模型自动下载和加载;
 - [2025.1.5] 支持amd64/arm64架构, 同时支持pull latest和指定tag版本;
-- [2025.12.27] 首次公开并且开源发布，支持综合性的镜像昇腾A2 910B的构建以及配套的大模型推理用例，支持20+大模型场景;
+- [2025.12.27] 首次公开并且开源发布，支持综合性的镜像昇腾A2的构建以及配套的大模型推理用例，支持20+大模型场景;
 
 
 

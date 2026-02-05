@@ -87,7 +87,7 @@ COPY --from=builder /usr/local/Ascend/mindie /usr/local/Ascend/mindie
 COPY --from=builder ${MAMBA_INSTALL_PATH}/envs/${MAMBA_MIND} ${MAMBA_INSTALL_PATH}/envs/${MAMBA_MIND}
 COPY --from=builder /pkgs/ ${MAMBA_INSTALL_PATH}/pkgs/
 
-## Wan2.2的推理脚本，需要修改适配才能在910b上运行
+## Wan2.2的推理脚本，需要修改适配才能在Ascend A2上运行
 RUN mkdir -p /usr/local/Ascend/thirdparty && cd /usr/local/Ascend/thirdparty && \
     git clone https://modelers.cn/MindIE/Wan2.2.git && \
     sed -i 's/fused=True/fused=False/g' /usr/local/Ascend/thirdparty/Wan2.2/wan/distributed/sequence_parallel.py && \

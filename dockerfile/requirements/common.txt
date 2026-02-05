@@ -36,7 +36,8 @@ imageio-ffmpeg==0.6.0
 accelerate==1.10.1
 tqdm==4.67.1
 mmengine==0.10.7
-bitsandbytes
+runai-model-streamer
+##bitsandbytes
 ftfy
 openai==2.14.0
 jupyterlab
@@ -44,6 +45,9 @@ modelscope
 dashscope
 evalscope[perf]
 ray
+
+##测试
+expecttest
 
 ##迁移分析依赖
 pytorch-memlab
