@@ -9,7 +9,7 @@ import argparse
 from tools import download_if_neccessary
 
 # 全局版本配置
-GLOBAL_TAG = "v2.8"
+GLOBAL_TAG = "v3.0"
 
 COMMON_SYSTEM_PARAM = [
     "--provenance=false",  ## # 禁用构建溯源信息（避免附加不兼容字段）多架构构建时候依赖
@@ -37,6 +37,22 @@ def get_build_params(index):
         assert isinstance(build_data, list) 
         return next(build_config for build_config in build_data if build_config.get("index") == index)
 
+def gen_markdown_table(data_list):
+    """
+    将字典列表转换为 Markdown 表格字符串
+    :param data_list: 元素为字典的列表
+    :return: Markdown 表格字符串
+    """
+    if not data_list:
+        return ""
+    headers = "| " + " | ".join(data_list[0].keys()) + " |"
+    separator = "| " + " | ".join(["---"] * len(data_list[0])) + " |"
+    rows = [
+        "| " + " | ".join(str(item[key]) for key in data_list[0]) + " |"
+        for item in data_list
+    ]
+    return "@".join([headers, separator] + rows)
+
 def get_dest_image(softwares, tag, arch: str = None):
     if tag is None or tag == "":
         tag = GLOBAL_TAG
@@ -47,8 +63,12 @@ def get_dest_image(softwares, tag, arch: str = None):
         dest_image = f"swr.cn-north-4.myhuaweicloud.com/ascend-sact/{'-'.join(softwares_with_version)}:{tag}"
         if arch is not None:
             dest_image = f"{'-'.join(softwares_with_version)}:{tag}-{arch}"
-        softwares_description = list(map(lambda s: f"{s}:{software_info[s]['version'].lower()} ===> {software_info[s]['description']}", softwares))
-        image_description = '@'.join(softwares_description)
+        softwares_description = list(map(lambda software: {"software": software, "version": software_info[software]['version'].lower(), "description": software_info[software]['description']}, softwares))
+        
+        if softwares_description:
+            image_description = gen_markdown_table(softwares_description)
+        else:
+            image_description = ""
         return dest_image, image_description
 
 def get_base_image(index, arch):
@@ -112,6 +132,10 @@ def build_single_image(arg, arch: str = None):
            "-t", "swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:latest",
         ]
 
+    with open("tmp/ascend_install.md", "w", encoding="utf-8") as f:
+        f.write(f"{dest_image}\n\n")
+        f.write(image_description.replace("@", "\n"))
+    
     # 构建docker命令
     docker_cmd = [
         "docker", "buildx", "build"

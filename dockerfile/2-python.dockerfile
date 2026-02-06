@@ -28,7 +28,7 @@ ARG DEST_IMAGE=place_holder \
     DEST_DESCRIPTION=place_holder \
     AUTHOR=place_holder
 
-RUN echo $DEST_DESCRIPTION | sed 's/@/\n/g' > /opt/install.info
+COPY tmp/ascend_install.md /opt/ascend_install.md
 LABEL name="${DEST_IMAGE}" \
       description="${DEST_DESCRIPTION}" \
       authors="${AUTHOR}"

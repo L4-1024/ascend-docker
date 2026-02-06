@@ -42,6 +42,9 @@ def package_name_2_container_arch(cpu_arch_file_path):
     if os.path.exists(cpu_arch_file_path):
         container_arch_file_path = cpu_arch_file_path.replace("x86_64", "amd64")
         container_arch_file_path = container_arch_file_path.replace("aarch64", "arm64")
+        if os.path.exists(container_arch_file_path):
+            print(f"文件 {container_arch_file_path} 已存在，跳过移动")
+            return
         cmd = f"mv -f {cpu_arch_file_path} {container_arch_file_path} || exit 1"
         print(f"执行命令: {cmd}")
         os.system(cmd)
@@ -130,6 +133,26 @@ def download_mindstudio_jupyterlab(cpu_arch):
     pkg_file = f"{SOFTWARE_PATH}/mindstudio_jupyter/mindstudio_insight_jupyterlab-8.2.1-py3-none-linux_{cpu_arch}.whl"
     download_cpu_arch_file(download_url, pkg_file)
 
+def download_nodejs(cpu_arch):
+    version="v22.22.0"
+    arch=""
+    if cpu_arch == "x86_64":
+        arch="x64"
+        container_arch="amd64"
+    elif cpu_arch == "aarch64":
+        arch="arm64"
+        container_arch="arm64"
+    # https://nodejs.org/dist/v22.22.0/node-v22.22.0-linux-x64.tar.xz
+    # https://nodejs.org/dist/v22.22.0/node-v22.22.0-linux-arm64.tar.xz
+    print(f"开始下载Nodejs包, 架构: {cpu_arch}")
+    os.system(f"mkdir -p {SOFTWARE_PATH}/nodejs")
+    download_url=f"https://nodejs.org/dist/{version}/node-{version}-linux-{arch}.tar.xz"
+    pkg_file = f"{SOFTWARE_PATH}/nodejs/node-{version}-linux-{arch}.tar.xz"
+    download_cpu_arch_file(download_url, pkg_file)
+    if not os.path.exists(f"{SOFTWARE_PATH}/nodejs/node-linux-{container_arch}"):
+        os.system(f"tar -xf {pkg_file} -C {SOFTWARE_PATH}/nodejs/")
+        os.system(f"mv {SOFTWARE_PATH}/nodejs/node-{version}-linux-{arch} {SOFTWARE_PATH}/nodejs/node-linux-{container_arch}")
+    
 def download_if_neccessary(index, container_arch):
     cpu_archs=[]     
     if container_arch is None:
@@ -140,6 +163,7 @@ def download_if_neccessary(index, container_arch):
     for cpu_arch in cpu_archs:
         if index == 1:
             download_uv(cpu_arch)
+            download_nodejs(cpu_arch)
         elif index == 2:
             download_latest_miniforge(cpu_arch)
         elif index == 4:

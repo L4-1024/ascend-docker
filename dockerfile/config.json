@@ -63,7 +63,7 @@
         ],
         "tag": "",
          "arg":{
-            "CANN_VERSION":"8.3.RC2",
+            "CANN_VERSION":"8.5.0",
             "MAMBA_ENV":"ascend-torch"
         },
         "base": {
@@ -86,7 +86,7 @@
         "custom_image_name":"ascend-mind",
         "tag": "",
         "arg":{
-            "MINDIE_VERSION":"2.2.RC1",
+            "MINDIE_VERSION":"2.3.0",
             "MAMBA_ENV":"ascend-torch"
         },
         "base": {

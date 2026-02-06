@@ -1,14 +1,14 @@
 {
     "ubuntu": {"version": "24.04", "description": "操作系统"},
-    "a2": {"version": "_a2", "description": "当前软件支持在Ascend A2服务器上运行"},
+    "a2": {"version": "", "description": "当前软件支持在Ascend A2服务器上运行"},
     "python": {"version": "3.11_3.12", "description": "安装路径: /opt/mamba/env/ascend-torch, /opt/mamba/env/ascend3.12"},
-    "py311": {"version": "_3.11", "description": "使用conda activate ascend-torch激活, 使用基于torch推理的场景, 包括大模型和小模型"},
-    "py312": {"version": "_3.12", "description": "使用conda activate ascend3.12激活"},
-    "cann": {"version": "8.3.RC2", "description": "CANN 8.3.RC2, 安装路径: /usr/local/Ascend"},
-    "torch": {"version": "2.8.0", "description": "PyTorch 2.8.0, pip安装, npu场景需要配套torch_npu 2.8.0"},
+    "py311": {"version": "", "description": "使用conda activate ascend-torch激活, 使用基于torch推理的场景, 包括大模型和小模型"},
+    "py312": {"version": "", "description": "使用conda activate ascend3.12激活"},
+    "cann": {"version": "8.5.0", "description": "CANN 8.5.0, 安装路径: /usr/local/Ascend"},
+    "torch": {"version": "2.9.0", "description": "PyTorch 2.9.0, pip安装, npu场景需要配套torch_npu 2.9.0"},
     "cuda": {"version": "12.9", "description": "CUDA 12.9"},
-    "mindspeed": {"version": "2.2.0", "description": "Mindspeed 2.2.0,安装路径: /usr/local/Ascend/MindSpeed-MM, 使用conda activate ascend-mind切换环境"},
-    "mindie": {"version": "2.2.RC1", "description": "MindIE 2.2.RC1, 安装路径: /usr/local/Ascend/mindie, 使用conda activate ascend-mind切换环境"},
-    "vllm": {"version": "0.13.0", "description": "vLLM 0.13.0, 使用conda activate ascend-infer 和pip list|grep vllm相关环境"},
+    "mindspeed": {"version": "2.3.0", "description": "Mindspeed 2.3.0,安装路径: /usr/local/Ascend/MindSpeed-MM, 使用conda activate ascend-mind切换环境"},
+    "mindie": {"version": "2.3.0", "description": "MindIE 2.3.0, 安装路径: /usr/local/Ascend/mindie, 使用conda activate ascend-mind切换环境"},
+    "vllm": {"version": "0.14.0", "description": "vLLM 0.14.0, 使用conda activate ascend-infer 和pip list|grep vllm相关环境"},
     "sglang": {"version": "0.5.5.post3", "description": "SGLang 0.5.5.post3, 使用conda activate ascend-infer 和pip list|grep sgl相关环境"}
 }

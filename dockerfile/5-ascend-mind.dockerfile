@@ -16,11 +16,11 @@ RUN uv pip install -r ${REQUIREMENTS_DIR}/ascend-mind.txt --index-url https://mi
 
 ## 下载代码，MindSpeed和MindSpeed-MM下载全量代码，方便后续切换不同版本
 RUN cd /usr/local/Ascend && \
-    git clone -b v2.2.0 https://gitcode.com/Ascend/MindSpeed-MM.git && \
+    git clone -b v2.3.0 https://gitcode.com/Ascend/MindSpeed-MM.git && \
         cd ./MindSpeed-MM && \
     git clone --depth 1 --branch core_v0.12.1 https://gitcode.com/GitHub_Trending/me/Megatron-LM.git && \
         cp -r ./Megatron-LM/megatron ./ && rm -rf Megatron-LM && \
-    git clone -b v2.2.0_core_r0.12.1 https://gitcode.com/Ascend/MindSpeed.git
+    git clone -b v2.3.0_core_r0.12.1 https://gitcode.com/Ascend/MindSpeed.git
 
 ####--------- 安装MindSpeed-MM开始 ----------####
 # 克隆并安装训练MindSpeed-MM Master版本及其配套
@@ -74,7 +74,7 @@ ARG DEST_IMAGE=place_holder \
     AUTHOR=place_holder \
     MAMBA_MIND=ascend-mind
 
-RUN echo $DEST_DESCRIPTION | sed 's/@/\n/g' > /opt/install.info
+COPY tmp/ascend_install.md /opt/ascend_install.md
 LABEL name="${DEST_IMAGE}" \
       description="${DEST_DESCRIPTION}" \
       authors="${AUTHOR}"
@@ -92,6 +92,9 @@ RUN mkdir -p /usr/local/Ascend/thirdparty && cd /usr/local/Ascend/thirdparty && 
     git clone https://modelers.cn/MindIE/Wan2.2.git && \
     sed -i 's/fused=True/fused=False/g' /usr/local/Ascend/thirdparty/Wan2.2/wan/distributed/sequence_parallel.py && \
     sed -i 's/fused=True/fused=False/g' /usr/local/Ascend/thirdparty/Wan2.2/wan/modules/model.py
+
+RUN cd /usr/local/Ascend/thirdparty && \
+    git clone https://gitcode.com/leland17/MOVA.git -b feat/npu
 
 ### 把当前的pip软件导出存档
 RUN mkdir -p /opt/requirements && /opt/mamba/envs/${MAMBA_MIND}/bin/pip freeze > /opt/requirements/${MAMBA_MIND}.txt

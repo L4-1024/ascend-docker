@@ -22,4 +22,3 @@ cuda-pathfinder
 cuda-bindings
 torch
 torchvision
-triton

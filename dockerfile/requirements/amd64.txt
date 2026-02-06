@@ -1,4 +1,5 @@
 ### torchcodec最新版本0.9.1有问题
-torchcodec==0.7.0
-intel_extension_for_pytorch==2.8.0
+torchcodec==0.9.0
+# Intel® Extension for PyTorch* will reach end of life (EOL) by the end of March 2026
+# intel_extension_for_pytorch==2.8.0
 decord==0.6.0

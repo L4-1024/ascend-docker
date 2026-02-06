@@ -11,7 +11,7 @@ ARG DEST_IMAGE=place_holder \
     DEST_DESCRIPTION=place_holder \
     AUTHOR=place_holder
 
-RUN echo $DEST_DESCRIPTION | sed 's/@/\n/g' > /opt/install.info
+COPY tmp/ascend_install.md /opt/ascend_install.md
 LABEL name="${DEST_IMAGE}" \
       description="${DEST_DESCRIPTION}" \
       authors="${AUTHOR}"
@@ -63,8 +63,6 @@ RUN  stdbuf -oL -eL bash -c 'apt-get update && DEBIAN_FRONTEND=noninteractive ap
         make \
         cmake \
         sudo \
-        nodejs \
-        npm  \
         vim  \
         file \
         libc6 \
@@ -105,8 +103,7 @@ RUN echo '[storage]' > /etc/containers/storage.conf && \
     echo 'graphroot = "/var/lib/containers/storage"' >> /etc/containers/storage.conf
 
 ##配置SSH相关 *** ##配置多session之间history指令实时共享
-RUN npm install -g wstunnel && \
-    echo "ClientAliveInterval 60" >> /etc/ssh/sshd_config && \
+RUN echo "ClientAliveInterval 60" >> /etc/ssh/sshd_config && \
     echo "ClientAliveCountMax 30" >> /etc/ssh/sshd_config && \
     echo 'export HISTFILE=~/.bash_history' >> ~/.bashrc && \
     echo 'export HISTTIMEFORMAT="%Y-%m-%d %H:%M:%S "' >> ~/.bashrc && \
