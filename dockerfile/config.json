@@ -7,6 +7,7 @@
         "softwares": [
             "ubuntu"
         ],
+        "latest_version": false,
         "tag": ""
     },
     {
@@ -27,6 +28,7 @@
             "python",
             "ubuntu"
         ],
+        "latest_version": false,
         "tag": "",
         "arg":{
         },
@@ -45,6 +47,7 @@
             "py312",
             "ubuntu"
         ],
+        "latest_version": false,
         "tag": "",
         "base": {
             "index": 2
@@ -61,6 +64,7 @@
             "py311",
             "ubuntu"
         ],
+        "latest_version": false,
         "tag": "",
          "arg":{
             "CANN_VERSION":"8.5.0",
@@ -84,6 +88,7 @@
             "ubuntu"
         ],
         "custom_image_name":"ascend-mind",
+        "latest_version": false,
         "tag": "",
         "arg":{
             "MINDIE_VERSION":"2.3.0",
@@ -108,6 +113,7 @@
             "ubuntu"
         ],
         "custom_image_name":"ascend",
+        "latest_version": true,
         "tag": "",
         "arg":{
             "MAMBA_ENV":"ascend-torch"
@@ -131,6 +137,7 @@
             "py311",
             "ubuntu"
         ],
+        "latest_version": false,
         "tag": "",
         "arg":{
             "MAMBA_ENV":"ascend3.11"

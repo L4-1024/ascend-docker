@@ -26,9 +26,12 @@ RUN cd $ASCEND_INFER && \
     git clone -b diffusion_npu https://gitcode.com/leland17/sglang_diffusion_ascend.git && \
     cd sglang_diffusion_ascend/python && rm -rf pyproject.toml && mv pyproject_npu.toml pyproject.toml && \
     uv pip install -e .[all_npu] --index-url https://mirrors.huaweicloud.com/repository/pypi/simple --exclude ${REQUIREMENTS_DIR}/exclude.txt
+
+RUN mkdir -p /etc/Ascend/ && echo "Install_Path=/usr/local/Ascend" > /etc/Ascend/ascend_cann_install.info && \
+echo "Toolkit_InstallPath=/usr/local/Ascend/cann-8.5.0" >> /etc/Ascend/ascend_cann_install.info 
+#export LD_LIBRARY_PATH=/usr/local/Ascend/ascend-toolkit/latest/runtime/lib64/stub:$LD_LIBRARY_PATH && \
 RUN cd $ASCEND_INFER && \
     git clone https://gitcode.com/leland17/sgl-kernel-npu.git && \
-    export LD_LIBRARY_PATH=/usr/local/Ascend/ascend-toolkit/latest/runtime/lib64/stub:$LD_LIBRARY_PATH && \
     source /usr/local/Ascend/ascend-toolkit/set_env.sh && \
     uv pip install numpy==1.26.4 && \
     cd sgl-kernel-npu && \
@@ -49,7 +52,7 @@ RUN uv pip install -r ${REQUIREMENTS_DIR}/torch.txt  --index-url  https://downlo
 ### 给当前ascend-torch环境安装通用软件，后续的其他环境均基于此clone出来
 RUN uv pip install -r ${REQUIREMENTS_DIR}/common.txt
 
-RUN uv pip install vllm-ascend==0.14.0rc1
+RUN uv pip install vllm-ascend==0.14.0rc1 --exclude ${REQUIREMENTS_DIR}/exclude.txt
 ####--------- 安装vllm结束 ----------####
 
 ###产分当前的envs环境数据（5G），太大了，当前vllm大约1个G，torch大约700M

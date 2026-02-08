@@ -27,7 +27,7 @@ RUN pkg_name="${CANN_PREFIX}toolkit_${CANN_VERSION}${PACKAGE_SUFFIX}"; \
     "$pkg_file" --install --install-for-all --quiet; \
     rm -f "$pkg_file";
 
-RUN pkg_name="${CANN_PREFIX}kernels-910b_${CANN_VERSION}${PACKAGE_SUFFIX}"; \
+RUN pkg_name="${CANN_PREFIX}910b-ops_${CANN_VERSION}${PACKAGE_SUFFIX}"; \
     pkg_file="/tmp/${pkg_name}"; \
     chmod +x "$pkg_file"; \
     echo -e "\n当前安装的CANN包名为: $pkg_file"; \
@@ -47,9 +47,13 @@ RUN pkg_name="${CANN_PREFIX}nnal_${CANN_VERSION}${PACKAGE_SUFFIX}"; \
 #     cp ascend-transformer-boost/scripts/set_env.sh /usr/local/Ascend/nnal/atb/
 
 ## 当前ascend-toolkit这一层安装包太大了，拆分多层copy，避免占用太多空间,尽量控制每层大小在 3G 以下
-## 当前opp整体5.1G,把其拆分两份，分别copy到新的layer
-RUN mv /usr/local/Ascend/cann-${CANN_VERSION}/opp/built-in/op_impl/ai_core/tbe/kernel/ascend910b /tmp/ && \
-    mv /usr/local/Ascend/cann-${CANN_VERSION}/opp /tmp/
+## 当前opp整体5.1G,把其拆分多份，分别copy到新的layer
+RUN mv /usr/local/Ascend/cann-${CANN_VERSION}/opp/built-in/op_impl/ai_core/tbe/kernel/ascend910b/ops_legacy /tmp/ && \
+    mv /usr/local/Ascend/cann-${CANN_VERSION}/opp/built-in/op_impl/ai_core/tbe/kernel/ascend910b /tmp/ && \
+    mv /usr/local/Ascend/cann-${CANN_VERSION}/opp /tmp/ && \
+    mv /usr/local/Ascend/cann-${CANN_VERSION}/tools /tmp/
+
+RUN echo "*******************************" && du -sh /tmp/* && du -sh /usr/local/Ascend/*
 
 ENV REQUIREMENTS_DIR=/tmp/requirements
 RUN mkdir -p ${REQUIREMENTS_DIR}
@@ -61,10 +65,9 @@ RUN uv pip install -r ${REQUIREMENTS_DIR}/torch.txt --index-url https://download
     uv pip install pyyaml
 ### 给当前ascend-torch环境安装通用软件，后续的其他环境均基于此clone出来
 ### 手动安装torch_npu, 解决autocast在fp32不支持的场景
-RUN cd /tmp/ && git clone https://gitcode.com/leland17/pytorch.git -b v2.9.0 --depth 1 && \
-    cd pytorch && bash ci/build.sh --python=3.11 && \
-    uv pip install dist/torch_npu-*.whl && \
-    cp dist/torch_npu-*.whl /tmp/
+COPY tmp/torch_npu/. /tmp/
+RUN if [ "$TARGETARCH" = "amd64" ]; then uv pip install /tmp/torch_npu-2.9.0*_x86_64.whl; else uv pip install /tmp/torch_npu-2.9.0*_aarch64.whl; fi
+
 RUN uv pip install -r ${REQUIREMENTS_DIR}/common.txt
 RUN if [ "$TARGETARCH" = "amd64" ]; then uv pip install -r ${REQUIREMENTS_DIR}/amd64.txt; fi
 
@@ -117,12 +120,15 @@ RUN mkdir -p /usr/local/Ascend && \
 ### 拷贝cann相关文件到runtime镜像
 RUN mkdir -p /usr/local/Ascend
 COPY --from=builder /usr/local/Ascend/ascend-toolkit /usr/local/Ascend/ascend-toolkit
-COPY --from=builder /usr/local/Ascend/cann /usr/local/Ascend/cann
 COPY --from=builder /usr/local/Ascend/cann-${CANN_VERSION}/ /usr/local/Ascend/cann-${CANN_VERSION}/
+COPY --from=builder /tmp/tools /usr/local/Ascend/cann-${CANN_VERSION}/tools
 COPY --from=builder /tmp/opp /usr/local/Ascend/cann-${CANN_VERSION}/opp
 COPY --from=builder /tmp/ascend910b /usr/local/Ascend/cann-${CANN_VERSION}/opp/built-in/op_impl/ai_core/tbe/kernel/ascend910b
+COPY --from=builder /tmp/ops_legacy /usr/local/Ascend/cann-${CANN_VERSION}/opp/built-in/op_impl/ai_core/tbe/kernel/ascend910b/ops_legacy
 COPY --from=builder /usr/local/Ascend/nnal /usr/local/Ascend/nnal
 COPY --from=builder /usr/local/Ascend/thirdparty /usr/local/Ascend/thirdparty
+COPY --from=builder /etc/Ascend /etc/Ascend
+RUN ln -s /usr/local/Ascend/cann-${CANN_VERSION} /usr/local/Ascend/cann
 
 # Note: Toolkit Environment variables, obtained from /usr/local/Ascend/ascend-toolkit/set_env.sh
 ENV ASCEND_TOOLKIT_HOME=/usr/local/Ascend/ascend-toolkit/latest
@@ -160,8 +166,6 @@ ENV LD_LIBRARY_PATH=${ATB_HOME_PATH}/lib:${ATB_HOME_PATH}/examples:${ATB_HOME_PA
 COPY --from=builder /root/.conda/environments.txt /root/.conda/environments.txt
 COPY --from=builder /pkgs/ ${MAMBA_INSTALL_PATH}/pkgs/
 COPY --from=builder ${MAMBA_INSTALL_PATH}/envs/${MAMBA_ENV} ${MAMBA_INSTALL_PATH}/envs/${MAMBA_ENV}   
-
-COPY --from=builder /tmp/torch_npu-*.whl /tmp/
 
 ENV REQUIREMENTS_DIR=/tmp/requirements
 COPY requirements/ ${REQUIREMENTS_DIR}/

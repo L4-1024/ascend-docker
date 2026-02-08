@@ -74,7 +74,7 @@ def download_latest_miniforge(cpu_arch):
     package_name_2_container_arch(miniforge_file)
 
 def download_cann(cann_version, cpu_arch):
-    pkgs =["toolkit","kernels-910b","nnal"]
+    pkgs =["toolkit","910b-ops","nnal"]
     cann_prefix = "Ascend-cann"
     cann_suffix=f"linux-{cpu_arch}.run"
 
@@ -101,6 +101,12 @@ def download_cpu_torch(cpu_arch):
     cmd = f"pip wheel -r requirements/torch.txt --only-binary=:all: --platform manylinux2014_{cpu_arch} -w {SOFTWARE_PATH}/torch -i https://download.pytorch.org/whl/cpu --no-deps -j3"
     print(f"执行命令: {cmd}")
     os.system(cmd)
+
+def download_torch_npu():
+    print(f"开始下载NPU版本的torch包...........")
+    url = f"https://pytorch-package.obs.cn-north-4.myhuaweicloud.com/pta/Daily/v2.9.0-7.3.0/20260207.3/pytorch_v2.9.0-7.3.0_py311.tar.gz"
+    download_file(url, f"{SOFTWARE_PATH}/torch_npu/pytorch_v2.9.0-7.3.0_py311.tar.gz")
+    os.system(f"tar -xzf {SOFTWARE_PATH}/torch_npu/pytorch_v2.9.0-7.3.0_py311.tar.gz -C {SOFTWARE_PATH}/torch_npu/")
 
 def download_mindie(cpu_arch):
     ## https://ascend-repo.obs.cn-east-2.myhuaweicloud.com/MindIE/MindIE%202.2.RC1/Ascend-mindie_2.2.RC1_linux-x86_64_abi1.run?response-content-type=application/octet-stream
@@ -170,6 +176,7 @@ def download_if_neccessary(index, container_arch):
             download_cann(get_software_version("cann").upper(), cpu_arch)
             download_mindstudio_jupyterlab(cpu_arch)
             # download_cpu_torch(cpu_arch)
+            download_torch_npu()
         elif index == 5:
             download_mindie(cpu_arch)
         else:

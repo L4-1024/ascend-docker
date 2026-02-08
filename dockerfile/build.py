@@ -121,20 +121,22 @@ def build_single_image(arg, arch: str = None):
 
     print(f"开始构建镜像: {dest_image}，使用 Dockerfile: {dockerfile}")
     start_time = time.time()
-    system_params = []
-
-    system_params = [param.replace("DEST_ARCH", arch) for param in SYSTEM_PARAM_WITH_ARCH] if arch is not None else SYSTEM_PARAM_WITH_DOUBLE_ARCH.copy()
-    system_params += COMMON_SYSTEM_PARAM
-
-    if arg == "6":
-        system_params += [
-           "-t", f"swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:{GLOBAL_TAG}",
-           "-t", "swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:latest",
-        ]
 
     with open("tmp/ascend_install.md", "w", encoding="utf-8") as f:
         f.write(f"{dest_image}\n\n")
         f.write(image_description.replace("@", "\n"))
+
+    system_params = []
+    system_params = [param.replace("DEST_ARCH", arch) for param in SYSTEM_PARAM_WITH_ARCH] if arch is not None else SYSTEM_PARAM_WITH_DOUBLE_ARCH.copy()
+    system_params += COMMON_SYSTEM_PARAM
+    system_params += [
+           "-t", f"swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:{GLOBAL_TAG}",
+        ]
+    latest_version = build_params.get("latest_version", False)
+    if latest_version:
+        system_params += [
+           "-t", "swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:latest",
+        ]
     
     # 构建docker命令
     docker_cmd = [
@@ -144,8 +146,6 @@ def build_single_image(arg, arch: str = None):
         "--build-arg", f"DEST_IMAGE={dest_image}",
         "--build-arg", f"DEST_DESCRIPTION='{image_description}'",
         "--build-arg", "AUTHOR='Liao lile'",
-        "-t", dest_image,
-        "-t", dest_image.split(":")[0] + ":latest",
         "-f", dockerfile,
         "."
     ]
