@@ -15,6 +15,8 @@ RUN ls -l /opt/mamba/pkgs/ | awk '{print $6, $7, $8, $9}' | sort > /tmp/before_p
 RUN conda create -n $MAMBA_INFER --clone $MAMBA_ENV
 SHELL ["mamba","run","-n","ascend-infer","/bin/bash", "-c"]
 
+ENV UV_HTTP_TIMEOUT=60
+
 RUN uv pip install -r ${REQUIREMENTS_DIR}/${MAMBA_INFER}.txt --index-url https://mirrors.huaweicloud.com/repository/pypi/simple;
 
 ####--------- 安装sglang开始 ----------####
@@ -23,8 +25,8 @@ RUN uv pip install numpy==1.26.4 && \
     uv pip install triton-ascend==3.2.0
     
 RUN cd $ASCEND_INFER && \
-    git clone -b diffusion_npu https://gitcode.com/leland17/sglang_diffusion_ascend.git && \
-    cd sglang_diffusion_ascend/python && rm -rf pyproject.toml && mv pyproject_npu.toml pyproject.toml && \
+    git clone https://gitcode.com/leland17/sglang.git && \
+    cd sglang/python && rm -rf pyproject.toml && mv pyproject_npu.toml pyproject.toml && \
     uv pip install -e .[all_npu] --index-url https://mirrors.huaweicloud.com/repository/pypi/simple --exclude ${REQUIREMENTS_DIR}/exclude.txt
 
 RUN mkdir -p /etc/Ascend/ && echo "Install_Path=/usr/local/Ascend" > /etc/Ascend/ascend_cann_install.info && \
@@ -46,13 +48,13 @@ RUN chmod +x /opt/mamba/envs/$MAMBA_INFER/bin/sglang
 ####--------- 安装sglang结束 ----------####
 
 ####--------- 安装vllm开始 ----------####
-RUN uv pip install vllm==0.14.0 --exclude ${REQUIREMENTS_DIR}/exclude.txt
+RUN uv pip install vllm==0.14.0 --exclude ${REQUIREMENTS_DIR}/exclude.txt --index-url https://mirrors.huaweicloud.com/repository/pypi/simple
 
 RUN uv pip install -r ${REQUIREMENTS_DIR}/torch.txt  --index-url  https://download.pytorch.org/whl/cpu
 ### 给当前ascend-torch环境安装通用软件，后续的其他环境均基于此clone出来
 RUN uv pip install -r ${REQUIREMENTS_DIR}/common.txt
 
-RUN uv pip install vllm-ascend==0.14.0rc1 --exclude ${REQUIREMENTS_DIR}/exclude.txt
+RUN uv pip install vllm-ascend==0.14.0rc1 --exclude ${REQUIREMENTS_DIR}/exclude.txt --index-url https://mirrors.huaweicloud.com/repository/pypi/simple
 ####--------- 安装vllm结束 ----------####
 
 ###产分当前的envs环境数据（5G），太大了，当前vllm大约1个G，torch大约700M

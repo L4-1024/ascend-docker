@@ -129,12 +129,10 @@ def build_single_image(arg, arch: str = None):
     system_params = []
     system_params = [param.replace("DEST_ARCH", arch) for param in SYSTEM_PARAM_WITH_ARCH] if arch is not None else SYSTEM_PARAM_WITH_DOUBLE_ARCH.copy()
     system_params += COMMON_SYSTEM_PARAM
-    system_params += [
-           "-t", f"swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:{GLOBAL_TAG}",
-        ]
-    latest_version = build_params.get("latest_version", False)
-    if latest_version:
+    release_image = build_params.get("release_image", False)
+    if release_image:
         system_params += [
+           "-t", f"swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:{GLOBAL_TAG}",
            "-t", "swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:latest",
         ]
     
@@ -146,6 +144,7 @@ def build_single_image(arg, arch: str = None):
         "--build-arg", f"DEST_IMAGE={dest_image}",
         "--build-arg", f"DEST_DESCRIPTION='{image_description}'",
         "--build-arg", "AUTHOR='Liao lile'",
+        "-t", dest_image,
         "-f", dockerfile,
         "."
     ]

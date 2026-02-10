@@ -53,8 +53,6 @@ RUN mv /usr/local/Ascend/cann-${CANN_VERSION}/opp/built-in/op_impl/ai_core/tbe/k
     mv /usr/local/Ascend/cann-${CANN_VERSION}/opp /tmp/ && \
     mv /usr/local/Ascend/cann-${CANN_VERSION}/tools /tmp/
 
-RUN echo "*******************************" && du -sh /tmp/* && du -sh /usr/local/Ascend/*
-
 ENV REQUIREMENTS_DIR=/tmp/requirements
 RUN mkdir -p ${REQUIREMENTS_DIR}
 COPY requirements/* ${REQUIREMENTS_DIR}
