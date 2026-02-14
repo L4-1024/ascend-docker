@@ -60,13 +60,13 @@
         "softwares": [
             "torch",
             "cann",
-            "a2",
+            "device_place",
             "py311",
             "ubuntu"
         ],
         "release_image": false,
         "tag": "",
-         "arg":{
+        "arg":{
             "CANN_VERSION":"8.5.0",
             "MAMBA_ENV":"ascend-torch"
         },
@@ -83,7 +83,7 @@
             "mindie",
             "torch",
             "cann",
-            "a2",
+            "device_place",
             "py311",
             "ubuntu"
         ],
@@ -108,7 +108,7 @@
             "mindie",
             "torch",
             "cann",
-            "a2",
+            "device_place",
             "py311",
             "ubuntu"
         ],
@@ -133,7 +133,7 @@
             "mindie",
             "torch",
             "cann",
-            "a2",
+            "device_place",
             "py311",
             "ubuntu"
         ],

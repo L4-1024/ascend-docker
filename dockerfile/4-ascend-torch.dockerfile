@@ -9,6 +9,7 @@ ARG TARGETARCH  # Docker Buildx自动注入的架构变量,值为amd64/arm64等
 
 ARG CANN_VERSION=place_holder
 ARG MAMBA_ENV=place_holder
+ARG DEVICE=place_holder
 ARG PACKAGE_SUFFIX=_linux-${TARGETARCH}.run \
     CANN_PREFIX="Ascend-cann-"
 
@@ -27,7 +28,11 @@ RUN pkg_name="${CANN_PREFIX}toolkit_${CANN_VERSION}${PACKAGE_SUFFIX}"; \
     "$pkg_file" --install --install-for-all --quiet; \
     rm -f "$pkg_file";
 
-RUN pkg_name="${CANN_PREFIX}910b-ops_${CANN_VERSION}${PACKAGE_SUFFIX}"; \
+RUN if [ "${DEVICE}" = "a2" ]; then \
+        pkg_name="${CANN_PREFIX}910b-ops_${CANN_VERSION}${PACKAGE_SUFFIX}"; \
+    else \
+        pkg_name="${CANN_PREFIX}A3-ops_${CANN_VERSION}${PACKAGE_SUFFIX}"; \
+    fi; \
     pkg_file="/tmp/${pkg_name}"; \
     chmod +x "$pkg_file"; \
     echo -e "\n当前安装的CANN包名为: $pkg_file"; \
@@ -48,8 +53,8 @@ RUN pkg_name="${CANN_PREFIX}nnal_${CANN_VERSION}${PACKAGE_SUFFIX}"; \
 
 ## 当前ascend-toolkit这一层安装包太大了，拆分多层copy，避免占用太多空间,尽量控制每层大小在 3G 以下
 ## 当前opp整体5.1G,把其拆分多份，分别copy到新的layer
-RUN mv /usr/local/Ascend/cann-${CANN_VERSION}/opp/built-in/op_impl/ai_core/tbe/kernel/ascend910b/ops_legacy /tmp/ && \
-    mv /usr/local/Ascend/cann-${CANN_VERSION}/opp/built-in/op_impl/ai_core/tbe/kernel/ascend910b /tmp/ && \
+RUN mv /usr/local/Ascend/cann-${CANN_VERSION}/opp/built-in/op_impl/ai_core/tbe/kernel/DEVICE_PLACE_HOLDER/ops_legacy /tmp/ops_legacy && \
+    mv /usr/local/Ascend/cann-${CANN_VERSION}/opp/built-in/op_impl/ai_core/tbe/kernel/DEVICE_PLACE_HOLDER /tmp/ops && \
     mv /usr/local/Ascend/cann-${CANN_VERSION}/opp /tmp/ && \
     mv /usr/local/Ascend/cann-${CANN_VERSION}/tools /tmp/
 
@@ -100,7 +105,8 @@ ARG DEST_IMAGE=place_holder \
     DEST_DESCRIPTION=place_holder \
     AUTHOR=place_holder \
     MAMBA_ENV=place_holder \
-    CANN_VERSION=place_holder
+    CANN_VERSION=place_holder \
+    DEVICE=place_holder
 
 COPY tmp/ascend_install.md /opt/ascend_install.md
 LABEL name="${DEST_IMAGE}" \
@@ -121,8 +127,8 @@ COPY --from=builder /usr/local/Ascend/ascend-toolkit /usr/local/Ascend/ascend-to
 COPY --from=builder /usr/local/Ascend/cann-${CANN_VERSION}/ /usr/local/Ascend/cann-${CANN_VERSION}/
 COPY --from=builder /tmp/tools /usr/local/Ascend/cann-${CANN_VERSION}/tools
 COPY --from=builder /tmp/opp /usr/local/Ascend/cann-${CANN_VERSION}/opp
-COPY --from=builder /tmp/ascend910b /usr/local/Ascend/cann-${CANN_VERSION}/opp/built-in/op_impl/ai_core/tbe/kernel/ascend910b
-COPY --from=builder /tmp/ops_legacy /usr/local/Ascend/cann-${CANN_VERSION}/opp/built-in/op_impl/ai_core/tbe/kernel/ascend910b/ops_legacy
+COPY --from=builder /tmp/ops /usr/local/Ascend/cann-${CANN_VERSION}/opp/built-in/op_impl/ai_core/tbe/kernel/DEVICE_PLACE_HOLDER
+COPY --from=builder /tmp/ops_legacy /usr/local/Ascend/cann-${CANN_VERSION}/opp/built-in/op_impl/ai_core/tbe/kernel/DEVICE_PLACE_HOLDER/ops_legacy
 COPY --from=builder /usr/local/Ascend/nnal /usr/local/Ascend/nnal
 COPY --from=builder /usr/local/Ascend/thirdparty /usr/local/Ascend/thirdparty
 COPY --from=builder /etc/Ascend /etc/Ascend

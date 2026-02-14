@@ -110,3 +110,5 @@ logs
 *.run
 tmp
 software
+
+tmp.dockerfile

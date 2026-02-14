@@ -97,7 +97,7 @@ COPY --from=builder /pkgs/ ${MAMBA_INSTALL_PATH}/pkgs/
 
 ## 配套测试用例可以运行
 RUN cd /usr/local/Ascend && \
-    git clone https://gitcode.com/Ascend-SACT/ascend-test.git
+    git clone -b dev https://gitcode.com/Ascend-SACT/ascend-test.git
 RUN echo "alias run='python /usr/local/Ascend/ascend-test/main.py'" >> ~/.bashrc
 
 ### 把当前的pip软件导出存档

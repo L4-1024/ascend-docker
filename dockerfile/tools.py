@@ -74,7 +74,7 @@ def download_latest_miniforge(cpu_arch):
     package_name_2_container_arch(miniforge_file)
 
 def download_cann(cann_version, cpu_arch):
-    pkgs =["toolkit","910b-ops","nnal"]
+    pkgs =["toolkit","910b-ops","A3-ops","nnal"]
     cann_prefix = "Ascend-cann"
     cann_suffix=f"linux-{cpu_arch}.run"
 

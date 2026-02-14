@@ -3,3 +3,4 @@ librosa==0.11.0
 numpy==1.26.4
 pybind11==3.0.1
 remote_pdb==2.1.0
+#### pynvml

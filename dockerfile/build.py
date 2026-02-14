@@ -31,11 +31,15 @@ SYSTEM_PARAM_WITH_ARCH = [
     "--load"
 ]
 
-def get_build_params(index):
+def get_build_params(index, device):
     with open("config.json", "r", encoding="utf-8") as f:
         build_data = json.load(f)
         assert isinstance(build_data, list) 
-        return next(build_config for build_config in build_data if build_config.get("index") == index)
+        build_config = next(build_config for build_config in build_data if build_config.get("index") == index)
+        build_config["softwares"] = [device if item == "device_place" else item for item in build_config["softwares"]]
+
+        print(f"======================= build_config softwares: {build_config['softwares']}")
+        return build_config
 
 def gen_markdown_table(data_list):
     """
@@ -71,16 +75,16 @@ def get_dest_image(softwares, tag, arch: str = None):
             image_description = ""
         return dest_image, image_description
 
-def get_base_image(index, arch):
+def get_base_image(index, arch, device):
     if index != "test":
         index = int(index)
     if index == 1 or index == "test":
         return "swr.cn-south-1.myhuaweicloud.com/ascendhub/ubuntu:24.04-base"
     else:
-        base_params = get_build_params(index)["base"]
+        base_params = get_build_params(index, device)["base"]
         base_image_index = base_params["index"]
         tag = base_params.get("tag", "")
-        base_image,_ = get_dest_image(get_build_params(base_image_index)["softwares"],tag, arch)
+        base_image,_ = get_dest_image(get_build_params(base_image_index, device)["softwares"],tag, arch)
         return base_image
 
 def get_dockerfile(index, name):
@@ -93,14 +97,14 @@ def get_build_args(key_value):
         build_args.append(f"{key}={value}")
     return build_args
 
-def build_by_index(index):
-    build_params = get_build_params(int(arg))
-    dest_image, image_description = get_dest_image(build_params['softwares'], build_params['tag'])
-    dockerfile = f"./{build_params['index']}-{build_params['name']}.dockerfile"
-    build_args = get_build_args(build_params.get("arg", {}))
-    return dest_image, image_description, dockerfile, build_args
+# def build_by_index(index):
+#     build_params = get_build_params(int(arg))
+#     dest_image, image_description = get_dest_image(build_params['softwares'], build_params['tag'])
+#     dockerfile = f"./{build_params['index']}-{build_params['name']}.dockerfile"
+#     build_args = get_build_args(build_params.get("arg", {}))
+#     return dest_image, image_description, dockerfile, build_args
 
-def build_single_image(arg, arch: str = None):
+def build_single_image(arg, arch: str = None, device: str = "a2"):
     """
     构建指定的镜像
     :param arg: 构建参数(1/2/3/4/5/6/test)
@@ -113,13 +117,24 @@ def build_single_image(arg, arch: str = None):
         dest_image, image_description = f"swr.cn-north-4.myhuaweicloud.com/ascend-sact/test:v1", "测试镜像"
         dockerfile = "./test.dockerfile"
     else:
-        build_params = get_build_params(int(arg))
-        download_if_neccessary(int(arg), arch)
+        index = int(arg)
+        build_params = get_build_params(index, device)
+        download_if_neccessary(index, arch)
         dest_image, image_description = get_dest_image(build_params['softwares'], build_params['tag'], arch)
         dockerfile = f"./{build_params['index']}-{build_params['name']}.dockerfile"
         build_args = get_build_args(build_params.get("arg", {}))
 
-    print(f"开始构建镜像: {dest_image}，使用 Dockerfile: {dockerfile}")
+        ##### TODO 后续整改完善, 为了拆分cann镜像的构建，让其分层细化
+        if index == 4:
+            if device == "a2":
+                ops = "ascend910b"
+            else:
+                ops = "ascend910_93"
+            tmp_dockerfile = "./tmp.dockerfile"
+            os.system(f"sed 's/DEVICE_PLACE_HOLDER/{ops}/g' {dockerfile} > {tmp_dockerfile}")
+            dockerfile = tmp_dockerfile
+
+    print(f"开始构建镜像: {dest_image}，使用 Dockerfile: {dockerfile}，设备类型: {device}")
     start_time = time.time()
 
     with open("tmp/ascend_install.md", "w", encoding="utf-8") as f:
@@ -131,19 +146,26 @@ def build_single_image(arg, arch: str = None):
     system_params += COMMON_SYSTEM_PARAM
     release_image = build_params.get("release_image", False)
     if release_image:
-        system_params += [
-           "-t", f"swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:{GLOBAL_TAG}",
-           "-t", "swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:latest",
-        ]
+        if device == "a2":
+            system_params += [
+                "-t", f"swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:{GLOBAL_TAG}",
+                "-t", "swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:latest",
+            ]
+        elif device == "a3":
+            system_params += [
+                "-t", f"swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:{GLOBAL_TAG}",
+                "-t", "swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:latest",
+            ]
     
     # 构建docker命令
     docker_cmd = [
         "docker", "buildx", "build"
     ] + system_params + build_args + [
-        "--build-arg", f"BASE_IMAGE={get_base_image(arg,arch)}",
+        "--build-arg", f"BASE_IMAGE={get_base_image(arg,arch,device)}",
         "--build-arg", f"DEST_IMAGE={dest_image}",
         "--build-arg", f"DEST_DESCRIPTION='{image_description}'",
         "--build-arg", "AUTHOR='Liao lile'",
+        "--build-arg", f"DEVICE={device}",
         "-t", dest_image,
         "-f", dockerfile,
         "."
@@ -188,6 +210,8 @@ def main():
     )
     parser.add_argument("--arch", choices=["amd64", "arm64"], default=None,
                         help="指定构建的目标架构，若不指定则使用默认多架构配置,并且推送SWR仓库; 开发环境选择amd64或者arm64")
+    parser.add_argument("--device", choices=["a2", "a3"], default="a2",
+                        help="指定设备类型，默认为 a2")
     parser.add_argument("-h","--help", action="help", help="显示帮助信息并退出")
     args = parser.parse_args()
 
@@ -199,9 +223,9 @@ def main():
     for arg in args.targets:
         if arg == "npu":
             for index in ["1", "2", "4", "5", "6"]:
-                build_single_image(index, args.arch)
+                build_single_image(index, args.arch, args.device)
         else:
-            build_single_image(arg, args.arch)
+            build_single_image(arg, args.arch, args.device)
 
 if __name__ == "__main__":
     main()
