@@ -33,9 +33,8 @@ RUN mv /etc/apt/sources.list /etc/apt/sources.list.bak && \
       elif [ "$TARGETARCH" = "arm64" ]; then \
         echo 'URIs: http://mirrors.huaweicloud.com/ubuntu-ports/'; \
       fi; \
-    } > /etc/apt/sources.list.d/ubuntu.sources
-
-RUN mkdir -p /etc/containers/registries.conf.d && tee /etc/containers/registries.conf.d/docker-io.conf <<EOF
+    } > /etc/apt/sources.list.d/ubuntu.sources && \
+    mkdir -p /etc/containers/registries.conf.d && tee /etc/containers/registries.conf.d/docker-io.conf <<EOF
 unqualified-search-registries = ["docker.io"]
 
 [[registry]]
@@ -49,8 +48,7 @@ location = "docker.io"
   location = "hub-mirror.c.163.com"
 EOF
 
-# 更新软件源
-RUN  stdbuf -oL -eL bash -c 'apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y \
+RUN stdbuf -oL -eL bash -c 'apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y \
         git \
         git-lfs \
         openssh-server \
@@ -63,7 +61,7 @@ RUN  stdbuf -oL -eL bash -c 'apt-get update && DEBIAN_FRONTEND=noninteractive ap
         make \
         cmake \
         sudo \
-        vim  \
+        vim \
         file \
         libc6 \
         zlib1g \
@@ -93,32 +91,22 @@ RUN  stdbuf -oL -eL bash -c 'apt-get update && DEBIAN_FRONTEND=noninteractive ap
     && rm -rf /var/tmp/* \
     && rm -rf /tmp/*'
 
-## 安装uv软件包管理工具
 COPY tmp/uv/uv-${TARGETARCH}-unknown-linux-gnu/* /usr/local/bin/
 
-## podman相关配置，让其能够在容器内可以docker pull和push
 RUN echo '[storage]' > /etc/containers/storage.conf && \
     echo 'driver = "vfs"' >> /etc/containers/storage.conf && \
     echo 'runroot = "/run/containers/storage"' >> /etc/containers/storage.conf && \
-    echo 'graphroot = "/var/lib/containers/storage"' >> /etc/containers/storage.conf
-
-##配置SSH相关 *** ##配置多session之间history指令实时共享
-RUN echo "ClientAliveInterval 60" >> /etc/ssh/sshd_config && \
+    echo 'graphroot = "/var/lib/containers/storage"' >> /etc/containers/storage.conf && \
+    echo "ClientAliveInterval 60" >> /etc/ssh/sshd_config && \
     echo "ClientAliveCountMax 30" >> /etc/ssh/sshd_config && \
     echo 'export HISTFILE=~/.bash_history' >> ~/.bashrc && \
     echo 'export HISTTIMEFORMAT="%Y-%m-%d %H:%M:%S "' >> ~/.bashrc && \
-    echo 'PROMPT_COMMAND="history -a; history -c; history -r; $PROMPT_COMMAND"' >> ~/.bashrc
-
-## 设置时区为上海
-## 设置语言环境为UTF-8
-RUN echo 'export TZ=Asia/Shanghai' >> ~/.bashrc && \
+    echo 'PROMPT_COMMAND="history -a; history -c; history -r; $PROMPT_COMMAND"' >> ~/.bashrc && \
+    echo 'export TZ=Asia/Shanghai' >> ~/.bashrc && \
     echo 'export LANG=C.UTF-8' >> ~/.bashrc && \
     echo 'LANG=C.UTF-8' > /etc/locale.conf && \
-    echo 'LC_ALL=C.UTF-8' >> /etc/locale.conf
-
-RUN dpkg -l > /opt/apt_packages.txt
-
-# 设置一个入口函数，方便后续维护场景使用，在容器内自定义修改启动要初始化的内容
-RUN touch /usr/local/bin/start.sh && \
+    echo 'LC_ALL=C.UTF-8' >> /etc/locale.conf && \
+    dpkg -l > /opt/apt_packages.txt && \
+    touch /usr/local/bin/start.sh && \
     chmod +x /usr/local/bin/start.sh
 CMD ["/usr/local/bin/start.sh"]

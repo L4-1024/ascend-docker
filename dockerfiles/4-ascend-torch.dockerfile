@@ -60,25 +60,20 @@ RUN mv /usr/local/Ascend/cann-${CANN_VERSION}/opp/built-in/op_impl/ai_core/tbe/k
 
 ENV REQUIREMENTS_DIR=/tmp/requirements
 RUN mkdir -p ${REQUIREMENTS_DIR}
-COPY requirements/* ${REQUIREMENTS_DIR}
+COPY requirements/* ${REQUIREMENTS_DIR}/
 
-### 安装pytorch相关依赖,torch+cpu的包提前在容器内安装
-### 中国晚上时间https://download.pytorch.org/whl/cpu 怎么代理下载都很慢，估计西边的人睡醒了
 RUN uv pip install -r ${REQUIREMENTS_DIR}/torch.txt --index-url https://download.pytorch.org/whl/cpu && \
     uv pip install pyyaml
-### 给当前ascend-torch环境安装通用软件，后续的其他环境均基于此clone出来
-### 手动安装torch_npu, 解决autocast在fp32不支持的场景
-COPY tmp/torch_npu/. /tmp/
-RUN if [ "$TARGETARCH" = "amd64" ]; then uv pip install /tmp/torch_npu-2.9.0*_x86_64.whl; else uv pip install /tmp/torch_npu-2.9.0*_aarch64.whl; fi
 
-RUN uv pip install -r ${REQUIREMENTS_DIR}/common.txt
-RUN if [ "$TARGETARCH" = "amd64" ]; then uv pip install -r ${REQUIREMENTS_DIR}/amd64.txt; fi
+COPY tmp/torch_npu/. /tmp/
+RUN if [ "$TARGETARCH" = "amd64" ]; then uv pip install /tmp/torch_npu-2.9.0*_x86_64.whl; else uv pip install /tmp/torch_npu-2.9.0*_aarch64.whl; fi && \
+    uv pip install -r ${REQUIREMENTS_DIR}/common.txt && \
+    if [ "$TARGETARCH" = "amd64" ]; then uv pip install -r ${REQUIREMENTS_DIR}/amd64.txt; fi
 
 COPY tmp/mindstudio_jupyter/. /tmp/
 RUN cd /tmp/ && if [ "$TARGETARCH" = "amd64" ]; then uv pip install mindstudio_insight_jupyterlab-8.2.1-py3-none-linux_x86_64.whl; fi && \
     if [ "$TARGETARCH" = "arm64" ]; then uv pip install mindstudio_insight_jupyterlab-8.2.1-py3-none-linux_aarch64.whl; fi
 
-### 安装最新的yunchang包
 RUN mkdir -p /usr/local/Ascend/thirdparty/$MAMBA_ENV && cd /usr/local/Ascend/thirdparty/$MAMBA_ENV && \
     git clone https://gitcode.com/leland17/yunchang.git && \
     cd yunchang && \
@@ -113,16 +108,14 @@ LABEL name="${DEST_IMAGE}" \
       description="${DEST_DESCRIPTION}" \
       authors="${AUTHOR}"
 
-###拷贝cann相关文件到runtime镜像
 RUN mkdir -p /usr/local/Ascend && \
     echo 'export LD_LIBRARY_PATH=/usr/local/Ascend/driver/:$LD_LIBRARY_PATH' >> ~/.bashrc && \
     echo 'export LD_LIBRARY_PATH=/usr/local/Ascend/driver/lib64/driver/:$LD_LIBRARY_PATH' >> ~/.bashrc && \
     echo 'source /usr/local/Ascend/ascend-toolkit/set_env.sh' >> ~/.bashrc && \
     echo 'source /usr/local/Ascend/nnal/atb/set_env.sh' >> ~/.bashrc && \
-    echo 'export PATH=/opt/mamba/envs/ascend-torch/bin:$PATH' >> ~/.bashrc
+    echo 'export PATH=/opt/mamba/envs/ascend-torch/bin:$PATH' >> ~/.bashrc && \
+    mkdir -p /usr/local/Ascend
 
-### 拷贝cann相关文件到runtime镜像
-RUN mkdir -p /usr/local/Ascend
 COPY --from=builder /usr/local/Ascend/ascend-toolkit /usr/local/Ascend/ascend-toolkit
 COPY --from=builder /usr/local/Ascend/cann-${CANN_VERSION}/ /usr/local/Ascend/cann-${CANN_VERSION}/
 COPY --from=builder /tmp/tools /usr/local/Ascend/cann-${CANN_VERSION}/tools
@@ -134,7 +127,6 @@ COPY --from=builder /usr/local/Ascend/thirdparty /usr/local/Ascend/thirdparty
 COPY --from=builder /etc/Ascend /etc/Ascend
 RUN ln -s /usr/local/Ascend/cann-${CANN_VERSION} /usr/local/Ascend/cann
 
-# Note: Toolkit Environment variables, obtained from /usr/local/Ascend/ascend-toolkit/set_env.sh
 ENV ASCEND_TOOLKIT_HOME=/usr/local/Ascend/ascend-toolkit/latest
 ENV LD_LIBRARY_PATH=/usr/local/Ascend/driver/lib64/common/:/usr/local/Ascend/driver/lib64/driver/:$LD_LIBRARY_PATH \
     LD_LIBRARY_PATH=${ASCEND_TOOLKIT_HOME}/lib64:${ASCEND_TOOLKIT_HOME}/lib64/plugin/opskernel:${ASCEND_TOOLKIT_HOME}/lib64/plugin/nnengine:${ASCEND_TOOLKIT_HOME}/opp/built-in/op_impl/ai_core/tbe/op_tiling:$LD_LIBRARY_PATH \
@@ -146,7 +138,6 @@ ENV LD_LIBRARY_PATH=/usr/local/Ascend/driver/lib64/common/:/usr/local/Ascend/dri
     TOOLCHAIN_HOME=${ASCEND_TOOLKIT_HOME}/toolkit \
     ASCEND_HOME_PATH=${ASCEND_TOOLKIT_HOME}
 
-# Note: NNAL Environment variables, obtained from /usr/local/Ascend/nnal/set_env.sh
 ENV ATB_HOME_PATH=/usr/local/Ascend/nnal/atb/latest/atb/cxx_abi_0
 ENV LD_LIBRARY_PATH=${ATB_HOME_PATH}/lib:${ATB_HOME_PATH}/examples:${ATB_HOME_PATH}/tests/atbopstest:${LD_LIBRARY_PATH} \
     PATH=${ATB_HOME_PATH}/bin:$PATH \
@@ -166,23 +157,17 @@ ENV LD_LIBRARY_PATH=${ATB_HOME_PATH}/lib:${ATB_HOME_PATH}/examples:${ATB_HOME_PA
     LCCL_DETERMINISTIC=0 \
     LCCL_PARALLEL=0
 
-##先复制这些文件避免envs的文件软链接找不到？
 COPY --from=builder /root/.conda/environments.txt /root/.conda/environments.txt
 COPY --from=builder /pkgs/ ${MAMBA_INSTALL_PATH}/pkgs/
-COPY --from=builder ${MAMBA_INSTALL_PATH}/envs/${MAMBA_ENV} ${MAMBA_INSTALL_PATH}/envs/${MAMBA_ENV}   
+COPY --from=builder ${MAMBA_INSTALL_PATH}/envs/${MAMBA_ENV} ${MAMBA_INSTALL_PATH}/envs/${MAMBA_ENV}
 
 ENV REQUIREMENTS_DIR=/tmp/requirements
 COPY requirements/ ${REQUIREMENTS_DIR}/
 
-### 安装nodejs
 COPY tmp/nodejs/node-linux-${TARGETARCH} /usr/share/node-linux-${TARGETARCH}
 ENV PATH=$PATH:/usr/share/node-linux-${TARGETARCH}/bin
 RUN echo "registry=https://mirrors.huaweicloud.com/repository/npm/" > ~/.npmrc && \
     npm install -g prebuild-install --build-from-source=false && \
-    npm install -g wstunnel
-
-## 安装默认msprof-analyze，配合juypter实现性能分析
-RUN cd /usr/local/Ascend/ && git clone https://gitcode.com/Ascend/msprof-analyze.git
-
-### 把当前的pip软件导出存档
-RUN mkdir -p /opt/requirements && /opt/mamba/envs/${MAMBA_ENV}/bin/pip freeze > /opt/requirements/${MAMBA_ENV}.txt
+    npm install -g wstunnel && \
+    cd /usr/local/Ascend/ && git clone https://gitcode.com/Ascend/msprof-analyze.git && \
+    mkdir -p /opt/requirements && /opt/mamba/envs/${MAMBA_ENV}/bin/pip freeze > /opt/requirements/${MAMBA_ENV}.txt

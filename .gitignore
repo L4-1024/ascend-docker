@@ -112,3 +112,9 @@ tmp
 software
 
 tmp.dockerfile
+
+# Test directory
+test/__pycache__/
+test/*.pyc
+test/*.pyo
+test/*.log

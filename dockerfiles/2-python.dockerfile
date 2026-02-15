@@ -40,32 +40,23 @@ ENV PATH=${MAMBA_INSTALL_PATH}/bin:${PATH}
 
 COPY --from=builder ${MAMBA_INSTALL_PATH} ${MAMBA_INSTALL_PATH}
 
-## mamba相关配置，让多个mamba环境之间可以隔离并且复用硬链接的包; 
-## 创建用于放conda的envirments.txt文件的目录
-## 删除mamba下默认的condarc配置文件
 RUN echo 'always_copy: false' > ~/.condarc && \
     echo 'allow_softlinks: true' >> ~/.condarc && \
     echo 'always_softlink: true' >> ~/.condarc && \
     echo 'safety_checks: disabled' >> ~/.condarc && \
-    echo 'use_uv: true  ### 全局启用uv处理pip依赖' >> ~/.condarc && \
-    echo 'auto_activate: false  ### 主配置项控制base环境自动激活' >> ~/.condarc && \
+    echo 'use_uv: true' >> ~/.condarc && \
+    echo 'auto_activate: false' >> ~/.condarc && \
     mkdir -p ~/.conda && \
-    rm -f ${MAMBA_INSTALL_PATH}/.condarc
-
-### mamba 安装后，添加默认的TERMINFO环境变量，默认（在不开启conda activate $env）情况下可执行reset和clear命令
-### mamba 默认不会把 terminfo 终端配置目录，只会把 ncurses 包安装到全局缓存目录 /opt/mamba/pkgs/ 下，指向软件链接
-RUN echo 'export TERMINFO=/usr/share/terminfo' >> ~/.bashrc
-
-##配置conda的镜像源，使用conda install的场景的镜像源 **** ####配置pip的镜像源地址
-RUN conda init bash  && eval "$(mamba shell hook --shell bash)" && \ 
+    rm -f ${MAMBA_INSTALL_PATH}/.condarc && \
+    echo 'export TERMINFO=/usr/share/terminfo' >> ~/.bashrc && \
+    conda init bash && eval "$(mamba shell hook --shell bash)" && \
     conda config --prepend channels https://mirrors.tuna.tsinghua.edu.cn/anaconda/cloud/conda-forge/ && \
-    conda config --add channels https://mirrors.tuna.tsinghua.edu.cn/anaconda/pkgs/main/  && \
-    conda config --add channels https://mirrors.tuna.tsinghua.edu.cn/anaconda/pkgs/r/  && \
+    conda config --add channels https://mirrors.tuna.tsinghua.edu.cn/anaconda/pkgs/main/ && \
+    conda config --add channels https://mirrors.tuna.tsinghua.edu.cn/anaconda/pkgs/r/ && \
     pip3 config set global.index https://mirrors.huaweicloud.com/repository/pypi && \
     pip3 config set global.index-url https://mirrors.huaweicloud.com/repository/pypi/simple && \
-    pip3 config set global.trusted-host mirrors.huaweicloud.com
-
-RUN if [ ${TARGETARCH} = "amd64" ]; then \
+    pip3 config set global.trusted-host mirrors.huaweicloud.com && \
+    if [ ${TARGETARCH} = "amd64" ]; then \
         echo "x86_64" > /tmp/cpu_arch_${TARGETARCH}; \
     else \
         echo "aarch64" > /tmp/cpu_arch_${TARGETARCH}; \
