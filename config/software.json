@@ -10,6 +10,6 @@
     "cuda": {"version": "12.9", "description": "CUDA 12.9"},
     "mindspeed": {"version": "2.3.0", "description": "Mindspeed 2.3.0,安装路径: /usr/local/Ascend/MindSpeed-MM, 使用conda activate ascend-mind切换环境"},
     "mindie": {"version": "2.3.0", "description": "MindIE 2.3.0, 安装路径: /usr/local/Ascend/mindie, 使用conda activate ascend-mind切换环境"},
-    "vllm": {"version": "0.14.0", "description": "vLLM 0.14.0, 使用conda activate ascend-infer 和pip list|grep vllm相关环境"},
-    "sglang": {"version": "0.5.8", "description": "SGLang 0.5.8, 使用conda activate ascend-infer 和pip list|grep sglang相关环境"}
+    "vllm": {"version": "0.14.1", "description": "vLLM 0.14.1, 使用conda activate ascend-infer 和pip list|grep vllm相关环境"},
+    "sglang": {"version": "0.5.6post3", "description": "SGLang 0.5.6post3, 使用conda activate ascend-infer 和pip list|grep sglang相关环境"}
 }

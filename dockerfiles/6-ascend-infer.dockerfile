@@ -42,7 +42,7 @@ RUN mkdir -p /etc/Ascend/ && echo "Install_Path=/usr/local/Ascend" > /etc/Ascend
 COPY bin/sglang /opt/mamba/envs/$MAMBA_INFER/bin/
 RUN chmod +x /opt/mamba/envs/$MAMBA_INFER/bin/sglang
 
-RUN uv pip install vllm==0.14.0 --exclude ${REQUIREMENTS_DIR}/exclude.txt --index-url https://mirrors.huaweicloud.com/repository/pypi/simple && \
+RUN uv pip install vllm==0.14.1 --exclude ${REQUIREMENTS_DIR}/exclude.txt --index-url https://mirrors.huaweicloud.com/repository/pypi/simple && \
     uv pip install -r ${REQUIREMENTS_DIR}/torch.txt --index-url https://download.pytorch.org/whl/cpu && \
     uv pip install -r ${REQUIREMENTS_DIR}/common.txt && \
     uv pip install vllm-ascend==0.14.0rc1 --exclude ${REQUIREMENTS_DIR}/exclude.txt --index-url https://mirrors.huaweicloud.com/repository/pypi/simple
