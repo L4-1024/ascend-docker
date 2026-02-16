@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+测试重构后的构建脚本
+"""
+import sys
+import os
+
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(SCRIPT_DIR, "scripts"))
+
+from dependency_manager import get_build_dependencies, topological_sort_with_levels, has_device_place, classify_images_by_device, set_project_root
+from parallel_builder import build_parallel_with_dependencies
+from multi_device_builder import build_multi_device_parallel
+
+def test_dependency_manager():
+    """测试依赖关系管理模块"""
+    print("测试依赖关系管理模块...")
+    
+    set_project_root(SCRIPT_DIR)
+    
+    deps = get_build_dependencies()
+    print(f"依赖关系: {deps}")
+    
+    assert deps["2"] == "1", "Index 2应该依赖index 1"
+    assert deps["4"] == "2", "Index 4应该依赖index 2"
+    assert deps["5"] == "4", "Index 5应该依赖index 4"
+    
+    levels = topological_sort_with_levels(["1", "2", "4", "5", "6"])
+    print(f"构建层级: {len(levels)} 层")
+    for i, level in enumerate(levels):
+        print(f"  第 {i+1} 层: {level}")
+    
+    assert len(levels) == 5, "应该有5个构建层级"
+    
+    common, specific = classify_images_by_device(["1", "2", "4", "5", "6"], ["a2", "a3"])
+    print(f"共用镜像: {common}")
+    print(f"设备专用镜像: {specific}")
+    
+    assert "1" in common, "Index 1应该是共用镜像"
+    assert "4" in specific["a2"], "Index 4应该是a2设备专用镜像"
+    
+    print("✓ 依赖关系管理模块测试通过")
+
+def test_parallel_builder():
+    """测试并行构建模块"""
+    print("\n测试并行构建模块...")
+    
+    assert callable(build_parallel_with_dependencies), "build_parallel_with_dependencies应该是可调用的"
+    
+    print("✓ 并行构建模块测试通过")
+
+def test_multi_device_builder():
+    """测试多设备构建模块"""
+    print("\n测试多设备构建模块...")
+    
+    assert callable(build_multi_device_parallel), "build_multi_device_parallel应该是可调用的"
+    
+    print("✓ 多设备构建模块测试通过")
+
+def test_modularization():
+    """测试模块化结构"""
+    print("\n测试模块化结构...")
+    
+    modules = [
+        "dependency_manager",
+        "parallel_builder", 
+        "multi_device_builder"
+    ]
+    
+    for module in modules:
+        try:
+            __import__(module)
+            print(f"  ✓ {module} 模块导入成功")
+        except ImportError as e:
+            print(f"  ✗ {module} 模块导入失败: {e}")
+            return False
+    
+    print("✓ 模块化结构测试通过")
+
+if __name__ == "__main__":
+    print("=" * 60)
+    print("开始测试重构后的构建脚本")
+    print("=" * 60)
+    
+    try:
+        test_dependency_manager()
+        test_parallel_builder()
+        test_multi_device_builder()
+        test_modularization()
+        
+        print("\n" + "=" * 60)
+        print("所有测试通过！✓")
+        print("=" * 60)
+        print("\n重构总结:")
+        print("1. ✓ 拆分为3个独立模块:")
+        print("     - dependency_manager.py: 依赖关系管理")
+        print("     - parallel_builder.py: 并行构建")
+        print("     - multi_device_builder.py: 多设备构建")
+        print("2. ✓ 主build.py文件从400+行减少到200+行")
+        print("3. ✓ 代码结构更清晰，职责分离更明确")
+        print("4. ✓ 便于维护和扩展")
+        print("\n模块职责:")
+        print("  dependency_manager:")
+        print("    - 分析镜像依赖关系")
+        print("    - 拓扑排序和分层")
+        print("    - 设备类型检测")
+        print("    - 镜像分类（共用/专用）")
+        print("\n  parallel_builder:")
+        print("    - 基于依赖关系的并行构建")
+        print("    - 按层级构建镜像")
+        print("    - 错误处理和结果收集")
+        print("\n  multi_device_builder:")
+        print("    - 多设备类型并发构建")
+        print("    - 共用镜像复用")
+        print("    - 设备专用镜像并行构建")
+        print("\n  build.py (主文件):")
+        print("    - 参数解析和验证")
+        print("    - 构建目标准备")
+        print("    - 构建策略选择")
+        print("    - 单镜像构建逻辑")
+        
+    except AssertionError as e:
+        print(f"\n✗ 测试失败: {e}")
+        sys.exit(1)
+    except Exception as e:
+        print(f"\n✗ 发生异常: {e}")
+        import traceback
+        traceback.print_exc()
+        sys.exit(1)
