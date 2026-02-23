@@ -76,6 +76,8 @@ RUN stdbuf -oL -eL bash -c 'apt-get update && DEBIAN_FRONTEND=noninteractive apt
         patchelf \
         libblas3 \
         bzip2 \
+        aria2 \
+        patchutils \
         build-essential \
         ca-certificates \
         apt-transport-https \
