@@ -14,7 +14,6 @@ ENV PATH=$MAMBA_INSTALL_PATH/bin:${PATH} \
 COPY tmp/miniforge3/${MAMBA_PKG_NAME} ${TMP_PATH}
 
 RUN pkg_file=${TMP_PATH}${MAMBA_PKG_NAME} && \
-    echo -e "\n====当前安装的软件包名为: ${pkg_file}" && \
     bash ${pkg_file} -b -p ${MAMBA_INSTALL_PATH} && \
     rm -f ${pkg_file}
 
@@ -61,3 +60,14 @@ RUN echo 'always_copy: false' > ~/.condarc && \
     else \
         echo "aarch64" > /tmp/cpu_arch_${TARGETARCH}; \
     fi;
+
+RUN mkdir -p ~/.config/uv && cat > ~/.config/uv/uv.toml <<EOF
+[pip]
+index-url = "https://mirrors.huaweicloud.com/repository/pypi/simple"
+index-strategy = "unsafe-best-match"
+extra-index-url = [
+  "https://download.pytorch.org/whl/cpu/",
+  "https://pypi.tuna.tsinghua.edu.cn/simple/",
+  "https://mirrors.aliyun.com/pypi/simple/",
+]
+EOF

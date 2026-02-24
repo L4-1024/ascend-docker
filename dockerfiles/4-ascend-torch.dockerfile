@@ -53,6 +53,7 @@ RUN pkg_name="${CANN_PREFIX}nnal_${CANN_VERSION}${PACKAGE_SUFFIX}"; \
 
 ## 当前ascend-toolkit这一层安装包太大了，拆分多层copy，避免占用太多空间,尽量控制每层大小在 3G 以下
 ## 当前opp整体5.1G,把其拆分多份，分别copy到新的layer
+## DEVICE_PLACE_HOLDER 替换为实际的设备类型，为了兼容A2/A3的构建，实际会临时生成tmp.dockerfile
 RUN mv /usr/local/Ascend/cann-${CANN_VERSION}/opp/built-in/op_impl/ai_core/tbe/kernel/DEVICE_PLACE_HOLDER/ops_legacy /tmp/ops_legacy && \
     mv /usr/local/Ascend/cann-${CANN_VERSION}/opp/built-in/op_impl/ai_core/tbe/kernel/DEVICE_PLACE_HOLDER /tmp/ops && \
     mv /usr/local/Ascend/cann-${CANN_VERSION}/opp /tmp/ && \
@@ -61,22 +62,28 @@ RUN mv /usr/local/Ascend/cann-${CANN_VERSION}/opp/built-in/op_impl/ai_core/tbe/k
 ENV REQUIREMENTS_DIR=/tmp/requirements
 RUN mkdir -p ${REQUIREMENTS_DIR}
 COPY requirements/* ${REQUIREMENTS_DIR}/
-
-RUN uv pip install -r ${REQUIREMENTS_DIR}/torch.txt --index-url https://download.pytorch.org/whl/cpu && \
-    uv pip install pyyaml
+RUN uv pip install -r ${REQUIREMENTS_DIR}/common.txt
 
 COPY tmp/torch_npu/. /tmp/
-RUN if [ "$TARGETARCH" = "amd64" ]; then uv pip install /tmp/torch_npu-2.9.0*_x86_64.whl; else uv pip install /tmp/torch_npu-2.9.0*_aarch64.whl; fi && \
-    uv pip install -r ${REQUIREMENTS_DIR}/common.txt && \
-    if [ "$TARGETARCH" = "amd64" ]; then uv pip install -r ${REQUIREMENTS_DIR}/amd64.txt; fi
-
 COPY tmp/mindstudio_jupyter/. /tmp/
-RUN cd /tmp/ && if [ "$TARGETARCH" = "amd64" ]; then uv pip install mindstudio_insight_jupyterlab-8.2.1-py3-none-linux_x86_64.whl; fi && \
-    if [ "$TARGETARCH" = "arm64" ]; then uv pip install mindstudio_insight_jupyterlab-8.2.1-py3-none-linux_aarch64.whl; fi
+RUN if [ "$TARGETARCH" = "amd64" ]; then \
+        uv pip install /tmp/torch_npu-2.9.0*_x86_64.whl && \
+        uv pip install /tmp/mindstudio_insight_jupyterlab-8.2.1-py3-none-linux_x86_64.whl && \
+        uv pip install -r ${REQUIREMENTS_DIR}/amd64.txt; \
+    fi && \
+    if [ "$TARGETARCH" = "arm64" ]; then \
+        uv pip install /tmp/torch_npu-2.9.0*_aarch64.whl && \
+        uv pip install /tmp/mindstudio_insight_jupyterlab-8.2.1-py3-none-linux_aarch64.whl; \
+    fi
 
 RUN mkdir -p /usr/local/Ascend/thirdparty/$MAMBA_ENV && cd /usr/local/Ascend/thirdparty/$MAMBA_ENV && \
     git clone https://gitcode.com/leland17/yunchang.git && \
     cd yunchang && \
+    uv pip install -e .
+
+RUN cd /usr/local/Ascend/thirdparty/$MAMBA_ENV && \
+    git clone https://gitcode.com/GitHub_Trending/di/diffusers.git && \
+    cd diffusers && \
     uv pip install -e .
 
 ### 增量复制对应mamba pkgs的内容到新的layer
@@ -101,7 +108,8 @@ ARG DEST_IMAGE=place_holder \
     AUTHOR=place_holder \
     MAMBA_ENV=place_holder \
     CANN_VERSION=place_holder \
-    DEVICE=place_holder
+    DEVICE=place_holder \
+    ASCEND_TORCH=/usr/local/Ascend/thirdparty/$MAMBA_ENV 
 
 COPY tmp/ascend_install.md /opt/ascend_install.md
 LABEL name="${DEST_IMAGE}" \
@@ -113,8 +121,11 @@ RUN mkdir -p /usr/local/Ascend && \
     echo 'export LD_LIBRARY_PATH=/usr/local/Ascend/driver/lib64/driver/:$LD_LIBRARY_PATH' >> ~/.bashrc && \
     echo 'source /usr/local/Ascend/ascend-toolkit/set_env.sh' >> ~/.bashrc && \
     echo 'source /usr/local/Ascend/nnal/atb/set_env.sh' >> ~/.bashrc && \
-    echo 'export PATH=/opt/mamba/envs/ascend-torch/bin:$PATH' >> ~/.bashrc && \
-    mkdir -p /usr/local/Ascend
+    echo 'export PATH=/opt/mamba/envs/ascend-torch/bin:$PATH' >> ~/.bashrc
+
+RUN mkdir -p /etc/Ascend/ && echo "Install_Path=/usr/local/Ascend" > /etc/Ascend/ascend_cann_install.info && \
+    echo "Toolkit_InstallPath=/usr/local/Ascend/cann-8.5.0" >> /etc/Ascend/ascend_cann_install.info
+
 
 COPY --from=builder /usr/local/Ascend/ascend-toolkit /usr/local/Ascend/ascend-toolkit
 COPY --from=builder /usr/local/Ascend/cann-${CANN_VERSION}/ /usr/local/Ascend/cann-${CANN_VERSION}/
@@ -123,9 +134,11 @@ COPY --from=builder /tmp/opp /usr/local/Ascend/cann-${CANN_VERSION}/opp
 COPY --from=builder /tmp/ops /usr/local/Ascend/cann-${CANN_VERSION}/opp/built-in/op_impl/ai_core/tbe/kernel/DEVICE_PLACE_HOLDER
 COPY --from=builder /tmp/ops_legacy /usr/local/Ascend/cann-${CANN_VERSION}/opp/built-in/op_impl/ai_core/tbe/kernel/DEVICE_PLACE_HOLDER/ops_legacy
 COPY --from=builder /usr/local/Ascend/nnal /usr/local/Ascend/nnal
-COPY --from=builder /usr/local/Ascend/thirdparty /usr/local/Ascend/thirdparty
 COPY --from=builder /etc/Ascend /etc/Ascend
 RUN ln -s /usr/local/Ascend/cann-${CANN_VERSION} /usr/local/Ascend/cann
+
+## thirdparty/ascend-torch间接依赖安装
+COPY --from=builder $ASCEND_TORCH $ASCEND_TORCH
 
 ENV ASCEND_TOOLKIT_HOME=/usr/local/Ascend/ascend-toolkit/latest
 ENV LD_LIBRARY_PATH=/usr/local/Ascend/driver/lib64/common/:/usr/local/Ascend/driver/lib64/driver/:$LD_LIBRARY_PATH \
@@ -157,17 +170,21 @@ ENV LD_LIBRARY_PATH=${ATB_HOME_PATH}/lib:${ATB_HOME_PATH}/examples:${ATB_HOME_PA
     LCCL_DETERMINISTIC=0 \
     LCCL_PARALLEL=0
 
+### mamba create的时候会创建/root/.conda/environments.txt文件，当前默认的环境为ascend-torch
 COPY --from=builder /root/.conda/environments.txt /root/.conda/environments.txt
 COPY --from=builder /pkgs/ ${MAMBA_INSTALL_PATH}/pkgs/
 COPY --from=builder ${MAMBA_INSTALL_PATH}/envs/${MAMBA_ENV} ${MAMBA_INSTALL_PATH}/envs/${MAMBA_ENV}
 
+## 归档保存让在容器内可以获取到pip的依赖，以便后续使用
 ENV REQUIREMENTS_DIR=/tmp/requirements
 COPY requirements/ ${REQUIREMENTS_DIR}/
 
+## npm install的时候依赖python的环境，prebuild-install避免wstunnel的源码安装
 COPY tmp/nodejs/node-linux-${TARGETARCH} /usr/share/node-linux-${TARGETARCH}
 ENV PATH=$PATH:/usr/share/node-linux-${TARGETARCH}/bin
 RUN echo "registry=https://mirrors.huaweicloud.com/repository/npm/" > ~/.npmrc && \
     npm install -g prebuild-install --build-from-source=false && \
-    npm install -g wstunnel && \
-    cd /usr/local/Ascend/ && git clone https://gitcode.com/Ascend/msprof-analyze.git && \
-    mkdir -p /opt/requirements && /opt/mamba/envs/${MAMBA_ENV}/bin/pip freeze > /opt/requirements/${MAMBA_ENV}.txt
+    npm install -g wstunnel
+
+### 把当前的pip软件导出存档
+RUN mkdir -p /opt/requirements && /opt/mamba/envs/${MAMBA_ENV}/bin/pip freeze > /opt/requirements/${MAMBA_ENV}.txt

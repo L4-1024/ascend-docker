@@ -126,7 +126,7 @@ def build_single_image(arg, arch=None, device="a2"):
 
         if index == 4:
             ops = "ascend910b" if device == "a2" else "ascend910_93"
-            tmp_dockerfile = os.path.join(PROJECT_ROOT, "dockerfiles", "tmp.dockerfile")
+            tmp_dockerfile = os.path.join(PROJECT_ROOT, "tmp", f"tmp-{device}.dockerfile")
             os.system(f"sed 's/DEVICE_PLACE_HOLDER/{ops}/g' {dockerfile} > {tmp_dockerfile}")
             dockerfile = tmp_dockerfile
 
@@ -136,7 +136,21 @@ def build_single_image(arg, arch=None, device="a2"):
     tmp_dir = os.path.join(PROJECT_ROOT, "tmp")
     os.makedirs(tmp_dir, exist_ok=True)
     with open(os.path.join(tmp_dir, "ascend_install.md"), "w", encoding="utf-8") as f:
-        f.write(f"{dest_image}\n\n")
+        f.write(f"**一键获取镜像**\n\n")
+        f.write(f"```docker pull {dest_image}```\n\n")
+        f.write(f"**构建时间:** {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime())}\n\n")
+        # 追加软件信息表格
+        f.write("## 软件信息\n")
+        f.write("| 软件名称 | 版本 | 备注 |\n")
+        f.write("|----------|------|------|\n")
+        software_path = os.path.join(PROJECT_ROOT, "config", "software.json")
+        with open(software_path, "r", encoding="utf-8") as sf:
+            software_info = json.load(sf)
+            for sw in build_params['softwares']:
+                if sw in software_info:
+                    version = software_info[sw]['version'] if software_info[sw]['version'] else '-'
+                    description = software_info[sw].get('description', '-')
+                    f.write(f"| {sw} | {version} | {description} |\n")
 
     system_params = []
     system_params = [
@@ -242,8 +256,8 @@ def main():
     )
     parser.add_argument('-w',"--workers", 
         type=int, 
-        default=4,
-        help="并行构建的最大工作线程数，默认为4"
+        default=2,
+        help="并行构建的最大工作线程数，默认为2"
     )
     parser.add_argument('-h',"--help", 
         action="help", 

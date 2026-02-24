@@ -1,7 +1,7 @@
 # 构建完成后可使用以下命令保存镜像，此处仅为示例说明，实际使用需在命令行执行
 ## 参考 https://github.com/docker/buildx/releases
 
-# 基于华为云镜像仓库的Ubuntu 24.04基础镜像构建
+# 基于镜像仓库的Ubuntu 24.04基础镜像构建
 ARG BASE_IMAGE=place_holder
 FROM ${BASE_IMAGE}
 

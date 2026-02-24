@@ -1,3 +1,4 @@
+###下述的软件不需要在昇腾上安装
 nvidia-cublas-cu12
 nvidia-cuda-cupti-cu12
 nvidia-cuda-nvrtc-cu12
@@ -20,6 +21,14 @@ cupy-cuda12x
 cuda-python
 cuda-pathfinder
 cuda-bindings
+
+## 下述的软件版本不需要在安装过程调整版本
 torch
+torchaudio
 torchvision
 torch-npu
+triton
+## numpy版本一直保持1.26.4
+numpy
+transformers
+diffusers

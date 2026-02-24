@@ -10,7 +10,7 @@ RUN ls -l /opt/mamba/pkgs/ | awk '{print $6, $7, $8, $9}' | sort > /tmp/before_p
 RUN conda create -n $MAMBA_MIND --clone $MAMBA_ENV
 SHELL ["mamba", "run", "-n", "ascend-mind", "/bin/bash", "-c"]
 
-RUN uv pip install -r ${REQUIREMENTS_DIR}/ascend-mind.txt --index-url https://mirrors.huaweicloud.com/repository/pypi/simple
+RUN uv pip install -r ${REQUIREMENTS_DIR}/${MAMBA_MIND}.txt
 
 RUN cd /usr/local/Ascend && \
     git clone -b v2.3.0 https://gitcode.com/Ascend/MindSpeed-MM.git && \
@@ -46,9 +46,6 @@ RUN export LD_LIBRARY_PATH=/usr/local/Ascend/driver/:$LD_LIBRARY_PATH && \
     python setup.py bdist_wheel && cd dist && \
     uv pip install mindiesd-*.whl
 
-### 重置确认pytorch版本为预期的版本
-### 安装pytorch相关依赖,torch的包提前在容器内安装
-RUN uv pip install -r ${REQUIREMENTS_DIR}/torch.txt  --index-url  https://download.pytorch.org/whl/cpu
 ### 给当前ascend-torch环境安装通用软件，后续的其他环境均基于此clone出来
 RUN uv pip install -r ${REQUIREMENTS_DIR}/common.txt
 
@@ -84,15 +81,6 @@ COPY --from=builder /usr/local/Ascend/mindie /usr/local/Ascend/mindie
 ##拷贝mamba的ascend-mind环境
 COPY --from=builder ${MAMBA_INSTALL_PATH}/envs/${MAMBA_MIND} ${MAMBA_INSTALL_PATH}/envs/${MAMBA_MIND}
 COPY --from=builder /pkgs/ ${MAMBA_INSTALL_PATH}/pkgs/
-
-## Wan2.2的推理脚本，需要修改适配才能在Ascend A2上运行
-RUN mkdir -p /usr/local/Ascend/thirdparty && cd /usr/local/Ascend/thirdparty && \
-    git clone https://modelers.cn/MindIE/Wan2.2.git && \
-    sed -i 's/fused=True/fused=False/g' /usr/local/Ascend/thirdparty/Wan2.2/wan/distributed/sequence_parallel.py && \
-    sed -i 's/fused=True/fused=False/g' /usr/local/Ascend/thirdparty/Wan2.2/wan/modules/model.py
-
-RUN cd /usr/local/Ascend/thirdparty && \
-    git clone https://gitcode.com/leland17/MOVA.git -b feat/npu
 
 ### 把当前的pip软件导出存档
 RUN mkdir -p /opt/requirements && /opt/mamba/envs/${MAMBA_MIND}/bin/pip freeze > /opt/requirements/${MAMBA_MIND}.txt
