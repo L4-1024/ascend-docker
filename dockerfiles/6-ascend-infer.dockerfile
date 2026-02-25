@@ -44,10 +44,10 @@ RUN cd $ASCEND_INFER && git clone -b v0.14.1 https://gitcode.com/GitHub_Trending
 
 # vllm-ascend安装
 RUN if [ "${DEVICE}" = "a2" ]; then \
-        export SOC_VERSION="ascend910b1"; \
+        export SOC_VERSION=ascend910b1; \
     else \
-        export SOC_VERSION="ascend910_9391"; \
-    fi; \
+        export SOC_VERSION=ascend910_9391; \
+    fi && \
     source /usr/local/Ascend/ascend-toolkit/set_env.sh && \
     source /usr/local/Ascend/nnal/atb/set_env.sh && \
     export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/usr/local/Ascend/ascend-toolkit/latest/`uname -i`-linux/devlib && \
