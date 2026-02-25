@@ -4,6 +4,7 @@ ARG BASE_IMAGE=place_holder
 FROM ${BASE_IMAGE} AS builder
 
 ARG MAMBA_ENV=place_holder
+ARG DEVICE=place_holder
 
 ARG thirdparty_dir=/usr/local/Ascend/thirdparty
 RUN mkdir -p $thirdparty_dir
@@ -21,7 +22,7 @@ RUN uv pip install -r ${REQUIREMENTS_DIR}/${MAMBA_INFER}.txt
 
 # sglang安装
 RUN mkdir -p $ASCEND_INFER && cd $ASCEND_INFER && \
-    git clone https://gitcode.com/GitHub_Trending/sg/sglang.git && \
+    git clone -b v0.5.9 https://gitcode.com/GitHub_Trending/sg/sglang.git && \
     cd sglang/python && git checkout 27d394a6a51f4a3fa168bf7c63f51a48204dcb52 && rm -rf pyproject.toml && mv pyproject_npu.toml pyproject.toml && \
     uv pip install -e .[all_npu] --exclude ${REQUIREMENTS_DIR}/exclude.txt
 
