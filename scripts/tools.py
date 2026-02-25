@@ -178,7 +178,16 @@ def download_nodejs(cpu_arch):
     if not os.path.exists(f"{SOFTWARE_PATH}/nodejs/node-linux-{container_arch}"):
         run_command(f"tar -xf {pkg_file} -C {SOFTWARE_PATH}/nodejs/")
         run_command(f"mv {SOFTWARE_PATH}/nodejs/node-{version}-linux-{arch} {SOFTWARE_PATH}/nodejs/node-linux-{container_arch}")
-    
+
+def download_nullclaw(cpu_arch):
+    logger.info(f"开始下载Nullclaw包, 架构: {cpu_arch}")
+    os.makedirs(f"{SOFTWARE_PATH}/nullclaw", exist_ok=True)
+    download_url = f"https://github.com/nullclaw/nullclaw/releases/download/v2026.2.24/nullclaw-linux-{cpu_arch}.bin"
+    pkg_file = f"{SOFTWARE_PATH}/nullclaw/nullclaw-linux-{cpu_arch}.bin"
+    download_cpu_arch_file(download_url, pkg_file)
+    run_command(f"chmod +x {pkg_file}")
+    package_name_2_container_arch(pkg_file)
+
 def download_if_neccessary(index, container_arch):
     cpu_archs = []
     if container_arch is None:
@@ -191,6 +200,7 @@ def download_if_neccessary(index, container_arch):
         if index == 1:
             download_uv(cpu_arch)
             download_nodejs(cpu_arch)
+            download_nullclaw(cpu_arch)
         elif index == 2:
             download_latest_miniforge(cpu_arch)
         elif index == 4:

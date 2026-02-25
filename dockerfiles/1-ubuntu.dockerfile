@@ -94,6 +94,7 @@ RUN stdbuf -oL -eL bash -c 'apt-get update && DEBIAN_FRONTEND=noninteractive apt
     && rm -rf /tmp/*'
 
 COPY tmp/uv/uv-${TARGETARCH}-unknown-linux-gnu/* /usr/local/bin/
+COPY tmp/nullclaw/nullclaw-linux-${TARGETARCH}.bin /usr/local/bin/nullclaw
 
 RUN echo '[storage]' > /etc/containers/storage.conf && \
     echo 'driver = "vfs"' >> /etc/containers/storage.conf && \
