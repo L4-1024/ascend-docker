@@ -3,22 +3,36 @@
 ## 写在开始
 本项目配套昇腾的容器镜像提供，围绕昇腾已支持的模型，提供开箱即用、一站式、可复现、可持续演进的昇腾容器镜像能力，以期给到用户/开发者更好的易用体验和性能体验。**易用性、性能是该仓库的主要目标排序原则，让昇腾没有难跑的模型。**
 
-1个开箱即用的昇腾容器镜像提供：
-最新版本自适应架构（推荐）, latest版本会指向最新的容器镜像版本[supported-image](supported-image.md),支持x86_64和aarch64架构： 
+## 开箱即用的昇腾容器镜像
+最新版本自适应架构（推荐）, latest版本会指向最新的容器镜像版本[supported-image](supported-image.md),同时支持x86_64和aarch64架构： 
+
+### A2镜像
 ```bash
 docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:latest
 ```
+
+### A3镜像
+```bash
+docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:latest
+```
+
 其他获取方式：
 ```bash
-tag=v2.0  ## 替换为实际的版本
+tag=v3.1  ## 替换为实际的版本
 
+# A2镜像
 docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:{tag}
+
+# A3镜像
+docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:{tag}
 
 ## 指定架构arm64平台拉取镜像
 docker pull --platform=arm64 swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:{tag}
+docker pull --platform=arm64 swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:{tag}
 
 ## 指定架构amd64平台拉取镜像
 docker pull --platform=amd64 swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:{tag}
+docker pull --platform=amd64 swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:{tag}
 ```
 
 ## 同时关注两个能力的构建：
@@ -30,28 +44,27 @@ docker pull --platform=amd64 swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend
 本仓的目的主要是围绕易用性和性能方面，提供昇腾上开箱即用和易用的大模型的配套软件能力支持。
 
 ## 最新版本进展
-- [2025.1.29] 支持昇腾首个多模态音视频一体生成模型MOVA的推理和训练，参考：[MOVA](https://github.com/OpenMOSS/MOVA/blob/feat/npu/ASCEND_SUPPORTS.md)
-- [2025.1.29] 支持昇腾常用的精度工具tensorboard和性能分析[mindstudio insight juypter](https://www.hiascend.com/document/detail/zh/mindstudio/82RC1/GUI_baseddevelopmenttool/msascendinsightug/Insight_userguide_0130.html)插件集成，方便用户/开发者进行模型调试和性能分析。
-- [2025.1.8] 支持一键运行模型的modelscope模型自动下载和加载;
-- [2025.1.5] 支持amd64/arm64架构, 同时支持pull latest和指定tag版本;
-- [2025.12.27] 首次公开并且开源发布，支持综合性的镜像昇腾A2的构建以及配套的大模型推理用例，支持20+大模型场景;
-
-
-
+- [2026.02.26] 发布v3.1版本，支持A3镜像构建，更新软件环境至transformers:4.57.6、sglang:0.5.9、vllm:0.14.1等
+- [2026.02.26] 发布v3.0版本，更新软件环境至transformers:5.2.0、sglang:0.5.9、vllm:0.14.1等
+- [2026.01.29] 支持昇腾首个多模态音视频一体生成模型MOVA的推理和训练，参考：[MOVA](https://github.com/OpenMOSS/MOVA/blob/feat/npu/ASCEND_SUPPORTS.md)
+- [2026.01.29] 支持昇腾常用的精度工具tensorboard和性能分析[mindstudio insight juypter](https://www.hiascend.com/document/detail/zh/mindstudio/82RC1/GUI_baseddevelopmenttool/msascendinsightug/Insight_userguide_0130.html)插件集成，方便用户/开发者进行模型调试和性能分析
+- [2026.01.08] 支持一键运行模型的modelscope模型自动下载和加载
+- [2026.01.05] 支持amd64/arm64架构, 同时支持pull latest和指定tag版本
+- [2025.12.27] 首次公开并且开源发布，支持综合性的镜像昇腾A2的构建以及配套的大模型推理用例，支持20+大模型场景
 
 ## RoadMap
-[2026.02.15] 
+[2026.03-2026.06] 
 1. CANN/Python/Ubuntu版本能力协同开源社区[cann-container-image](https://github.com/Ascend/cann-container-image)
 2. 大批量支持昇腾自研mind系列训练框架
 3. 切换基于github/action 或者gitcode的CI/CD流程
-4. 支持A3的镜像构建
-5. 支持verl的强化学习组建
+5. 支持verl的强化学习组件
+6. 扩展更多模型的支持和优化
 
 ## 整体项目介绍
 容器镜像对外支持三种环境不同场景下的隔离运行：
 - 昇腾自研训推软件栈：`ascend-mind`系列，包括mindspeed-mm、mindspeed、mindie等
 - 昇腾开源推理软件栈：`ascend-infer`系列，包括mindspore、vllm等，当前最典型的应用场景
-- 原生torch类软件栈：`ascend-torch`系列，包括多模态生成、小模型以及三方框架系列训推场景，基于原生pytorch使能。
+- 原生torch类软件栈：`ascend-torch`系列，包括多模态生成、小模型以及三方框架系列训推场景，基于原生pytorch使能
 
 <p align="center">
   <img src="assets/image-arch.png" alt="容器分层架构" width="200">
@@ -62,25 +75,37 @@ docker pull --platform=amd64 swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend
 在容器任何位置执行如下的命令，来进行模型的推理和训练。
 整体使用说明参考：
 ```bash
-usage: run [-h] -e ENGINE [-b] [-c CASE]
+sage: main.py [-h] [-e ENGINE] [-b] [-s] [-m [MULTI_ENGINE_TEST ...]] [-f] [-r] [-p RESUME_FILE]
+               [-l]
+               [case_spec]
 
-昇腾快速拉起训练和推理
+昇腾快速拉起推理和训练
+
+positional arguments:
+  case_spec             模型序号或名称，通过 run -e ${engine} 查询可用模型
 
 options:
   -h, --help            show this help message and exit
   -e ENGINE, --engine ENGINE
-                        引擎名称, 可选值: torch, vllm, sglang, mindie, mindspeed-mm等
-  -b, --batch           是否开启批量运行, 如果开启则 -c 参数不生效
-  -c CASE, --case CASE  模型用例名称, 通过 run -e ${engine} 查询
+                        引擎名称, 可选值: torch, vllm, sglang, mindie-sd, mindie-llm, mindspeed-mm
+  -b, --batch           是否开启全量运行
+  -s, --server          服务端的方式启动,当前支持sglang和vllm, 通过 run -e ${engine} 查询具体的模型
+  -m [MULTI_ENGINE_TEST ...], --multi-engine-test [MULTI_ENGINE_TEST ...]
+                        跨引擎全量模型测试，优先级最高，可指定引擎列表，不指定则默认全量引擎，启用后其他参数均不生效
+  -f, --fast-validation
+                        开启快速验证模式，使用dummy模型和减少推理步骤以加快测试速度
+  -r, --resume          启用断点续跑功能，从上次中断的位置继续运行测试
+  -p RESUME_FILE, --resume-file RESUME_FILE
+                        指定断点续跑状态文件路径
+  -l, --list            查询所有引擎的所有模型，或者指定引擎的模型
 ```
 
 ``` bash
 ### 基于vllm引擎做MiMo-VL-7B-RL-2508模型推理
 
-run -e vllm -c MiMo-VL-7B-RL-2508
+run -e vllm MiMo-VL-7B-RL-2508
 ```
 对于预置模型参考上述命令说明`run -e ${engine}`进行查询, 扩展的模型参考[ascend-test](https://gitcode.com/Ascend-SACT/ascend-test)社区协同共建。
-
 
 **原生方式运行**
 1. 切换到对应的conda环境，当前支持的环境有：`ascend-mind`、`ascend-infer`、`ascend-torch`
@@ -116,7 +141,7 @@ sglang generate --model-path ${model_path} \
 ```bash
 docker --version
 
-### 显示如下版本新新，建议docker使用29.1.3及以上版本
+### 显示如下版本信息，建议docker使用29.1.3及以上版本
 Docker version 29.1.3, build f52814d
 ```
 
@@ -130,7 +155,7 @@ docker buildx create \
   --name multi-arch-builder \
   --driver docker-container \
   --driver-opt "env.BUILDKIT_PROGRESS=plain" \
-  --platform linux/amd64\
+  --platform linux/amd64 \
   --use
 
 ## 配置arm64架构下的构建环境，x86机器需要与arm机器通过ssh互信远程访问
@@ -139,20 +164,21 @@ docker buildx create --append --name multi-arch-builder --driver docker-containe
 ## 初始化镜像构建环境
 docker buildx inspect multi-arch-builder --bootstrap
 ```
+
 ### 执行构建脚本
-拉取最新代码并且进入到dockerfile目录下
+拉取最新代码并且进入到dockerfiles目录下
 ```bash
-git clone https://github.com/ascend/ascend-docker.git && cd ascend-docker/dockerfile
+git clone https://github.com/ascend/ascend-docker.git && cd ascend-docker/dockerfiles
 ```
-整体dockerfile的目录包括docker的描述文件，以及构建代码。
-- 入口是`build.py`, 该脚本会根据用户指定的参数，来构建对应的docker镜像。
+整体dockerfiles的目录包括docker的描述文件，以及构建代码。
+- 入口是`build.py`, 该脚本会根据用户指定的参数，来构建对应的docker镜像
 - `tools.py`当前被`build.py`调用，提供构建前的软件下载并且缓存等工具能力
-- `software.json`是软件栈的描述文件，包括软件栈的名称，版本。
-- `config.json`是构建不同层次镜像的依赖描述文件。
+- `software.json`是软件栈的描述文件，包括软件栈的名称，版本
+- `config.json`是构建不同层次镜像的依赖描述文件
 
 **构建说明**
 ```bash
-usage: build.py [--arch {amd64,arm64}] [-h] [{1,2,3,4,5,6,test,npu} ...]
+usage: build.py [-a {amd64,arm64}] [-d {a2,a3,all}] [-p] [--no-parallel] [-w WORKERS] [-h] [{1,2,3,4,5,6,test,npu} ...]
 
 Docker 镜像批量构建脚本
 
@@ -161,7 +187,14 @@ positional arguments:
                         指定要构建的版本，可一次指定多个，留空则默认构建 npu [1-6]序列
 
 options:
-  --arch {amd64,arm64}  指定构建的目标架构，若不指定则使用默认多架构配置,并且推送SWR仓库; 开发环境选择amd64或者arm64
+  -a, --arch {amd64,arm64}
+                        指定构建的目标架构，若不指定则使用默认多架构配置,并且推送SWR仓库; 开发环境选择amd64或者arm64
+  -d, --device {a2,a3,all}
+                        指定设备类型，默认为 all（同时构建 a2 和 a3），特殊情况可指定单个设备类型
+  -p, --parallel        启用并行构建模式（默认启用），使用 --no-parallel 禁用
+  --no-parallel         禁用并行构建模式，使用串行构建
+  -w, --workers WORKERS
+                        并行构建的最大工作线程数，默认为2
   -h, --help            显示帮助信息并退出
 ```
 镜像 1-6 参数说明, npu即表示1,2,4,5,6
