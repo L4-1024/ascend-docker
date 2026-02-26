@@ -1,22 +1,27 @@
-# ascend-docker
-
 ## 写在开始
 本项目配套昇腾的容器镜像提供，围绕昇腾已支持的模型，提供开箱即用、一站式、可复现、可持续演进的昇腾容器镜像能力，以期给到用户/开发者更好的易用体验和性能体验。**易用性、性能是该仓库的主要目标排序原则，让昇腾没有难跑的模型。**
 
-**镜像支持的模型**：[supported-model](https://gitcode.com/Ascend-SACT/ascend-test/blob/main/reports/total-report.md)
+
+### 镜像支持的模型
+
+[supported-model](https://gitcode.com/Ascend-SACT/ascend-test/blob/main/reports/total-report.md)
+
 
 ## 开箱即用的昇腾容器镜像
-最新版本自适应架构（推荐）, latest版本会指向最新的容器镜像版本[supported-image](supported-image.md),同时支持x86_64和aarch64架构： 
 
-### A2镜像
+最新版本自适应架构, latest版本会指向最新的容器镜像版本，同时支持x86_64和aarch64架构： 
+
+### A2镜像（推荐）
 ```bash
 docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:latest
 ```
 
-### A3镜像
+### A3镜像（推荐）
 ```bash
 docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:latest
 ```
+
+**容器镜像版本管理参考：** [supported-image](supported-image.md),
 
 其他获取方式：
 ```bash
