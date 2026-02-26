@@ -26,7 +26,7 @@ logger = logging.getLogger(__name__)
 
 set_project_root(PROJECT_ROOT)
 
-GLOBAL_TAG = "v3.0"
+GLOBAL_TAG = "v3.1"
 
 COMMON_SYSTEM_PARAM = [
     "--provenance=false",
