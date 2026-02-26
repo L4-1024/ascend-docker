@@ -3,6 +3,8 @@
 ## 写在开始
 本项目配套昇腾的容器镜像提供，围绕昇腾已支持的模型，提供开箱即用、一站式、可复现、可持续演进的昇腾容器镜像能力，以期给到用户/开发者更好的易用体验和性能体验。**易用性、性能是该仓库的主要目标排序原则，让昇腾没有难跑的模型。**
 
+**镜像支持的模型**：[supported-model](https://gitcode.com/Ascend-SACT/ascend-test/blob/main/reports/total-report.md)
+
 ## 开箱即用的昇腾容器镜像
 最新版本自适应架构（推荐）, latest版本会指向最新的容器镜像版本[supported-image](supported-image.md),同时支持x86_64和aarch64架构： 
 
@@ -37,7 +39,7 @@ docker pull --platform=amd64 swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend
 
 ## 同时关注两个能力的构建：
 1. **容器镜像的自动化构建[ascend-docker](https://github.com/ascend/ascend-docker)** ，提供产品最新昇腾软件版本的打包，覆盖本仓库描述的模型训练和推理的典型场景，方便用户/开发者快速上手昇腾做模型和应用创新。
-2. **跑在该镜像上的大模型质量看护[ascend-test](https://gitcode.com/Ascend-SACT/ascend-test)**，提供自动化用例覆盖地图中模型清单[supported-model](supported-model.md)，同时给到用户简单的快速上手昇腾跑模型的用例。
+2. **跑在该镜像上的大模型质量看护[ascend-test](https://gitcode.com/Ascend-SACT/ascend-test)**，提供自动化用例覆盖地图中模型清单[supported-model](https://gitcode.com/Ascend-SACT/ascend-test/blob/main/reports/total-report.md)，同时给到用户简单的快速上手昇腾跑模型的用例。
 
 ## 免责说明
 本代码仓提供示例镜像构建脚本和Dockerfile用于给到开发者进行参考学习，当前提供内容不建议直接用于生产环境，使用者需要结合各自的客户场景，识别潜在的风险。
