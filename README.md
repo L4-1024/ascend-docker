@@ -134,6 +134,71 @@ sglang generate --model-path ${model_path} \
     --save-output
 ```
 
+## 工程代码结构
+
+ascend-docker工程采用模块化设计，清晰组织了镜像构建的各个组件。以下是工程的主要目录结构：
+
+```
+ascend-docker/
+├── README.md              # 项目说明文档
+├── supported-image.md     # 支持的镜像版本说明
+├── build.sh               # 构建脚本
+├── FAQ.md                 # 常见问题解答
+├── LICENSE                # 许可证文件
+├── dockerfiles/           # Dockerfile文件目录
+│   ├── 1-ubuntu.dockerfile        # 基础Ubuntu镜像
+│   ├── 2-python.dockerfile        # Python环境
+│   ├── 3-torch-cuda.dockerfile    # CUDA环境
+│   ├── 4-ascend-torch.dockerfile  # Ascend Torch环境
+│   ├── 5-ascend-mind.dockerfile   # Ascend Mind环境
+│   ├── 6-ascend-infer.dockerfile  # Ascend推理环境
+│   └── test.dockerfile            # 测试镜像
+├── scripts/               # 构建脚本目录
+│   ├── build.py                  # 主构建脚本
+│   ├── tools.py                  # 工具脚本
+│   ├── parallel_builder.py       # 并行构建脚本
+│   ├── dependency_manager.py     # 依赖管理脚本
+│   └── multi_device_builder.py   # 多设备构建脚本
+├── config/                # 配置文件目录
+│   ├── software.json             # 软件栈配置
+│   └── config.json               # 构建配置
+├── requirements/          # 依赖文件目录
+│   ├── common.txt                # 通用依赖
+│   ├── ascend-infer.txt          # 推理环境依赖
+│   ├── ascend-mind.txt           # Mind环境依赖
+│   ├── amd64.txt                 # AMD64架构依赖
+│   └── exclude.txt               # 排除依赖
+├── test/                  # 测试文件目录
+│   ├── test_build_logic.py       # 构建逻辑测试
+│   ├── test_multi_device.py      # 多设备测试
+│   ├── test_log_separation.py    # 日志分离测试
+│   ├── test_refactored_build.py  # 重构构建测试
+│   └── README.md                 # 测试说明
+└── assets/                # 资源文件目录
+    └── image-arch.png            # 架构图
+```
+
+### 目录说明
+
+1. **dockerfiles/**：包含不同阶段的Dockerfile，按照构建顺序编号，从基础Ubuntu镜像到完整的Ascend环境镜像。
+
+2. **scripts/**：包含构建相关的脚本，其中：
+   - `build.py`：主构建脚本，负责协调整个构建过程
+   - `tools.py`：提供构建前的软件下载和缓存等工具能力
+   - `parallel_builder.py`：支持并行构建，提高构建效率
+   - `dependency_manager.py`：管理构建依赖
+   - `multi_device_builder.py`：支持多设备类型的构建
+
+3. **config/**：包含配置文件，其中：
+   - `software.json`：定义软件栈的名称和版本
+   - `config.json`：定义构建不同层次镜像的依赖关系
+
+4. **requirements/**：包含不同环境的依赖文件，用于安装必要的软件包。
+
+5. **test/**：包含测试文件，用于验证构建过程的正确性。
+
+6. **assets/**：包含项目所需的资源文件，如架构图等。
+
 ## 开发者镜像构建说明
 
 遵循两个步骤即可构建最新的镜像：
