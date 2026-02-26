@@ -1,7 +1,7 @@
 **约定**
 
-1. 镜像坐标是固定的`swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:latest`，一直指向的最新版本
-2. 软件构建详细信息参考镜像内文件：**/opt/install.info**
+1. 镜像坐标是固定的`swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:latest`，,`swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:latest` 一直指向的最新版本
+2. 软件构建详细信息参考镜像内文件：**/opt/ascend_install.md**
 3. `ascend-torch`、`ascend-mind`、`ascend-infer`等环境软件配套说明参考: **/opt/requirements/ascend-{env}.txt**
 
 **镜像获取**
