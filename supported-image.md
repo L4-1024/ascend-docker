@@ -16,9 +16,9 @@ docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:latest
 ```
 
 
-| 镜像版本 | 架构支持 | 操作系统 | 软件环境 |发布日期| 备注 |
+| 镜像版本 | 架构支持 | 操作系统 | 软件环境 |发布日期|  备注 |
 | -------- | ---- | -------- | -------- | ---- | ---- |
-| latest  | amd64/arm64 | ubuntu:24.04 | sglang:0.5.9、vllm:0.14.1、mindspeed:2.3.0、mindie:2.3、torch:2.9.0、cann:8.5.0|2026-2-26| 指向v3.0版本 |
-| v3.0  | amd64/arm64 | ubuntu:24.04 | sglang:0.5.9、vllm:0.14.1、mindspeed:2.3.0、mindie:2.3、torch:2.9.0、cann:8.5.0|2026-2-26 | 暂无 |
+| latest  | amd64/arm64 | ubuntu:24.04 | sglang:0.5.9、vllm:0.14.1、vllm-ascend:v0.14.04c1、mindspeed:2.3.0、mindie:2.3、torch:2.9.0、cann:8.5.0|2026-2-26| 指向v3.0版本 |
+| v3.0  | amd64/arm64 | ubuntu:24.04 | sglang:0.5.9、vllm:0.14.1、vllm-ascend:v0.14.04c1、mindspeed:2.3.0、mindie:2.3、torch:2.9.0、cann:8.5.0|2026-2-26 | 暂无 |
 | v2.8| amd64/arm64 | ubuntu:24.04 | sglang:0.5.5.post3、vllm:0.13.0、mindspeed:2.2.0、mindie:2.2.rc1、torch:2.8.0、cann:8.3.rc2| 2026-01-29 | 支持首个开源音视频一体`MOVA`模型lora微调和推理 |
 | v2.0| amd64/arm64 | ubuntu:24.04 | sglang:0.5.5.post3、vllm:0.13.0、mindspeed:2.2.0、mindie:2.2.rc1、torch:2.8.0、cann:8.3.rc2| 2026-01-09 | 暂无 |
