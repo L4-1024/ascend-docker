@@ -21,7 +21,7 @@ docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:latest
 docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:latest
 ```
 
-**容器镜像版本管理参考：** [supported-image](supported-image.md),
+**容器镜像版本管理参考：** [supported-image](supported-image.md)
 
 其他获取方式：
 ```bash
