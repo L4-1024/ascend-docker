@@ -76,10 +76,10 @@ def get_dest_image(build_params, tag, arch=None):
         software_info = json.load(f)
         assert isinstance(software_info, dict)
         softwares = build_params["softwares"]
-        custom_image_name = build_params["custom_image_name"]
+        custom_image_name = build_params.get("custom_image_name")
         if custom_image_name is not None and custom_image_name != "":
              dest_image=f"swr.cn-north-4.myhuaweicloud.com/ascend-sact/{custom_image_name}:{tag}"
-             device=build_params["device"]
+             device=build_params.get("device")
              if device is not None and device != "":
                 dest_image=f"swr.cn-north-4.myhuaweicloud.com/ascend-sact/{custom_image_name}-{device}:{tag}"
         else:
