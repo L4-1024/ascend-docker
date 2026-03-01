@@ -10,7 +10,7 @@ ARG thirdparty_dir=/usr/local/Ascend/thirdparty
 RUN mkdir -p $thirdparty_dir
 
 ARG MAMBA_INFER=ascend-infer
-ARG ASCEND_INFER=$thirdparty_dir/$MAMBA_INFER
+ARG WORKSPACE=/workspace
 ## 获取当前pkgs目录下的所有文件信息，后续使用作为增量对比
 RUN ls -l /opt/mamba/pkgs/ | awk '{print $6, $7, $8, $9}' | sort > /tmp/before_pkgs
 RUN conda create -n $MAMBA_INFER --clone $MAMBA_ENV
@@ -21,13 +21,13 @@ ENV UV_HTTP_TIMEOUT=120
 RUN uv pip install -r ${REQUIREMENTS_DIR}/${MAMBA_INFER}.txt
 
 # sglang安装
-RUN mkdir -p $ASCEND_INFER && cd $ASCEND_INFER && \
+RUN mkdir -p $WORKSPACE && cd $WORKSPACE && \
     git clone -b v0.5.9 https://gitcode.com/GitHub_Trending/sg/sglang.git && \
     cd sglang/python && git checkout 27d394a6a51f4a3fa168bf7c63f51a48204dcb52 && rm -rf pyproject.toml && mv pyproject_npu.toml pyproject.toml && \
     uv pip install -e .[all_npu] --exclude ${REQUIREMENTS_DIR}/exclude.txt
 
 # sgl-kernel-npu安装
-RUN cd $ASCEND_INFER && \
+RUN cd $WORKSPACE && \
     git clone https://gitcode.com/leland17/sgl-kernel-npu.git && \
     source /usr/local/Ascend/ascend-toolkit/set_env.sh && \
     cd sgl-kernel-npu && \
@@ -38,7 +38,7 @@ RUN cd $ASCEND_INFER && \
 
 # vllm安装
 # In x86, triton will be installed by vllm. But in Ascend, triton doesn't work correctly. we need to uninstall it.
-RUN cd $ASCEND_INFER && git clone -b v0.14.1 https://gitcode.com/GitHub_Trending/vl/vllm.git &&  cd vllm && \
+RUN cd $WORKSPACE && git clone -b v0.14.1 https://gitcode.com/GitHub_Trending/vl/vllm.git &&  cd vllm && \
     VLLM_TARGET_DEVICE="empty" uv pip install -e .[audio] --exclude ${REQUIREMENTS_DIR}/exclude.txt
 
 # RUN uv pip install vllm-ascend==0.14.0rc1 --exclude ${REQUIREMENTS_DIR}/exclude.txt --index-url https://mirrors.huaweicloud.com/repository/pypi/simple
@@ -52,7 +52,7 @@ RUN if [ "${DEVICE}" = "a2" ]; then \
     source /usr/local/Ascend/ascend-toolkit/set_env.sh && \
     source /usr/local/Ascend/nnal/atb/set_env.sh && \
     export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/usr/local/Ascend/ascend-toolkit/latest/`uname -i`-linux/devlib && \
-    cd $ASCEND_INFER && git clone -b v0.14.0rc1 https://gitcode.com/gh_mirrors/vl/vllm-ascend.git && cd vllm-ascend && \
+    cd $WORKSPACE && git clone -b v0.14.0rc1 https://gitcode.com/gh_mirrors/vl/vllm-ascend.git && cd vllm-ascend && \
     uv pip install -e . --exclude ${REQUIREMENTS_DIR}/exclude.txt
     
 # RUN uv pip install vllm==0.14.1 --exclude ${REQUIREMENTS_DIR}/exclude.txt --index-url https://mirrors.huaweicloud.com/repository/pypi/simple && \
@@ -83,8 +83,7 @@ FROM ${BASE_IMAGE}
 ARG DEST_IMAGE=place_holder \
     DEST_DESCRIPTION=place_holder \
     AUTHOR=place_holder \
-    MAMBA_INFER=ascend-infer \
-    ASCEND_INFER=/usr/local/Ascend/thirdparty/$MAMBA_INFER 
+    MAMBA_INFER=ascend-infer
 
 COPY tmp/ascend_install.md /opt/ascend_install.md
 LABEL name="${DEST_IMAGE}" \
@@ -92,7 +91,12 @@ LABEL name="${DEST_IMAGE}" \
       authors="${AUTHOR}"
 
 ## 拷贝ascend-infer三方软件安装包
-COPY --from=builder $ASCEND_INFER $ASCEND_INFER
+COPY --from=builder $WORKSPACE/sglang $WORKSPACE/sglang
+COPY --from=builder $WORKSPACE/sgl-kernel-npu $WORKSPACE/sgl-kernel-npu
+COPY --from=builder $WORKSPACE/vllm $WORKSPACE/vllm
+COPY --from=builder $WORKSPACE/vllm-ascend $WORKSPACE/vllm-ascend
+
+
 ##拷贝mamba的ascend-infer环境
 COPY --from=builder ${MAMBA_INSTALL_PATH}/envs/${MAMBA_INFER} ${MAMBA_INSTALL_PATH}/envs/${MAMBA_INFER}
 # COPY --from=builder /vllm/ /opt/mamba/envs/${MAMBA_INFER}/lib/python3.11/site-packages/vllm/

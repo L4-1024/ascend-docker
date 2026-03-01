@@ -7,6 +7,8 @@ FROM ${BASE_IMAGE} AS builder
 
 ARG TARGETARCH  # Docker Buildx自动注入的架构变量,值为amd64/arm64等
 
+ENV WORKSPACE=/workspace
+
 ARG CANN_VERSION=place_holder
 ARG MAMBA_ENV=place_holder
 ARG DEVICE=place_holder
@@ -76,12 +78,12 @@ RUN if [ "$TARGETARCH" = "amd64" ]; then \
         uv pip install /tmp/mindstudio_insight_jupyterlab-8.2.1-py3-none-linux_aarch64.whl; \
     fi
 
-RUN mkdir -p /usr/local/Ascend/thirdparty/$MAMBA_ENV && cd /usr/local/Ascend/thirdparty/$MAMBA_ENV && \
+RUN mkdir -p $WORKSPACE && cd $WORKSPACE && \
     git clone https://gitcode.com/leland17/yunchang.git && \
     cd yunchang && \
     uv pip install -e .
 
-RUN cd /usr/local/Ascend/thirdparty/$MAMBA_ENV && \
+RUN cd $WORKSPACE && \
     git clone https://gitcode.com/GitHub_Trending/di/diffusers.git && \
     cd diffusers && \
     uv pip install -e .
@@ -108,8 +110,7 @@ ARG DEST_IMAGE=place_holder \
     AUTHOR=place_holder \
     MAMBA_ENV=place_holder \
     CANN_VERSION=place_holder \
-    DEVICE=place_holder \
-    ASCEND_TORCH=/usr/local/Ascend/thirdparty/$MAMBA_ENV 
+    DEVICE=place_holder
 
 COPY tmp/ascend_install.md /opt/ascend_install.md
 LABEL name="${DEST_IMAGE}" \
@@ -137,8 +138,9 @@ COPY --from=builder /usr/local/Ascend/nnal /usr/local/Ascend/nnal
 COPY --from=builder /etc/Ascend /etc/Ascend
 RUN ln -s /usr/local/Ascend/cann-${CANN_VERSION} /usr/local/Ascend/cann
 
-## thirdparty/ascend-torch间接依赖安装
-COPY --from=builder $ASCEND_TORCH $ASCEND_TORCH
+## 间接依赖安装搬动
+COPY --from=builder $WORKSPACE/yunchang $WORKSPACE/yunchang
+COPY --from=builder $WORKSPACE/diffusers $WORKSPACE/diffusers
 
 ENV ASCEND_TOOLKIT_HOME=/usr/local/Ascend/ascend-toolkit/latest
 ENV LD_LIBRARY_PATH=/usr/local/Ascend/driver/lib64/common/:/usr/local/Ascend/driver/lib64/driver/:$LD_LIBRARY_PATH \

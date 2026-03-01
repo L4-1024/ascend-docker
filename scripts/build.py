@@ -113,7 +113,12 @@ def get_build_args(key_value):
         build_args.append("--build-arg")
         build_args.append(f"{key}={value}")
     return build_args
-get_dest_imagem/ascend-sact/test:v1"
+
+def build_single_image(arg, arch=None, device="a2"):
+    """构建单个镜像"""		  
+    build_args = []		  
+    if arg == "test":		  
+        dest_image = "swr.cn-north-4.myhuaweicloud.com/ascend-sact/test:v1"
         dockerfile = os.path.join(PROJECT_ROOT, "dockerfiles", "test.dockerfile")
         release_image = False
     else:
