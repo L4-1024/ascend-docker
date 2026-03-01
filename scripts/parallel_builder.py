@@ -42,7 +42,7 @@ def build_parallel_with_dependencies(targets, arch, device, max_workers, build_s
                     else:
                         logger.error(f"❌ 镜像 {task_index} 构建失败")
                 except Exception as exc:
-                    logger.error(f"❌ 镜像 {task_index} 构建时发生异常: {exc}")
+                    logger.error(f"❌ 镜像 {task_index} 构建时发生异常: {exc}", exc_info=True)
                     level_results[task_index] = False
                     all_results[task_index] = False
         

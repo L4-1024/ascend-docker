@@ -105,6 +105,8 @@ FROM ${BASE_IMAGE}
 
 ARG TARGETARCH  # Docker Buildx自动注入的架构变量,值为amd64/arm64等
 
+ENV WORKSPACE=/workspace
+
 ARG DEST_IMAGE=place_holder \
     DEST_DESCRIPTION=place_holder \
     AUTHOR=place_holder \
@@ -139,8 +141,7 @@ COPY --from=builder /etc/Ascend /etc/Ascend
 RUN ln -s /usr/local/Ascend/cann-${CANN_VERSION} /usr/local/Ascend/cann
 
 ## 间接依赖安装搬动
-COPY --from=builder $WORKSPACE/yunchang $WORKSPACE/yunchang
-COPY --from=builder $WORKSPACE/diffusers $WORKSPACE/diffusers
+COPY --from=builder $WORKSPACE $WORKSPACE
 
 ENV ASCEND_TOOLKIT_HOME=/usr/local/Ascend/ascend-toolkit/latest
 ENV LD_LIBRARY_PATH=/usr/local/Ascend/driver/lib64/common/:/usr/local/Ascend/driver/lib64/driver/:$LD_LIBRARY_PATH \

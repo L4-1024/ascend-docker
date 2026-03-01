@@ -202,8 +202,7 @@ def build_single_image(arg, arch=None, device="a2"):
 
     logs_dir = os.path.join(PROJECT_ROOT, "logs")
     os.makedirs(logs_dir, exist_ok=True)
-    
-    is_device_specific = arg in ["4", "5", "6"] and device in ["a2", "a3"]
+    is_device_specific = arg in ["4", "5", "6","7"] and device in ["a2", "a3"]
     log_filename = f"{arg}-{device}.log" if is_device_specific else f"{arg}.log"
     try:
         with open(os.path.join(logs_dir, log_filename), "a", encoding="utf-8") as log_file:
@@ -231,7 +230,7 @@ def prepare_build_targets(args):
     build_targets = []
     for target in args.targets:
         if target == "npu":
-            build_targets.extend(["1", "2", "4", "5", "6"])
+            build_targets.extend(["1", "2", "4", "5", "6","7"])
         else:
             build_targets.append(target)
     return build_targets
@@ -245,7 +244,7 @@ def main():
     parser.add_argument(
         "targets",
         nargs="*",
-        choices=["1", "2", "3", "4", "5", "6", "test", "npu"],
+        choices=["1", "2", "3", "4", "5", "6", "7", "test", "npu"],
         help="指定要构建的版本，可一次指定多个，留空则默认构建 npu [1-6]序列",
     )
     parser.add_argument('-a',"--arch", 

@@ -143,6 +143,7 @@
             "MAMBA_ENV":"ascend3.11"
         },
         "base": {
+            "index": 6
         }
     }
 ]

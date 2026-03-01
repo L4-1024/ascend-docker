@@ -122,5 +122,6 @@ RUN mkdir -p /usr/local/Ascend/thirdparty && cd /usr/local/Ascend/thirdparty && 
     git clone https://modelers.cn/MindIE/Qwen-Image.git && \
     git clone https://gitcode.com/leland17/MOVA.git -b feat/npu && \
     git clone https://gitcode.com/leland17/ascend-inference.git && \
-    git clone https://gitcode.com/Ascend/msprof-analyze.git
+    git clone https://gitcode.com/Ascend/msprof-analyze.git && \
+    git clone -b Test_Branch https://gitcode.com/Ascend-SACT/Run_Benchmark.git
 
