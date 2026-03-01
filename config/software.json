@@ -1,4 +1,5 @@
 {
+    "global_tag": {"version": "v3.2", "description": "镜像全局版本"},
     "ubuntu": {"version": "24.04", "description": "操作系统"},
     "a2": {"version": "", "description": "当前软件支持在Ascend A2服务器上运行"},
     "a3": {"version": "", "description": "当前软件支持在Ascend A3服务器上运行"},

@@ -20,13 +20,18 @@ from tools import download_if_neccessary
 from dependency_manager import set_project_root, has_device_place
 from parallel_builder import build_parallel_with_dependencies
 from multi_device_builder import build_multi_device_parallel
+import json
+import os
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)
 
 set_project_root(PROJECT_ROOT)
 
-GLOBAL_TAG = "v3.1"
+software_path = os.path.join(PROJECT_ROOT, "config", "software.json")
+with open(software_path, "r", encoding="utf-8") as f:
+    software_info = json.load(f)
+    GLOBAL_TAG = software_info.get("global_tag", {}).get("version", "test")
 
 COMMON_SYSTEM_PARAM = [
     "--provenance=false",
@@ -101,6 +106,7 @@ def get_base_image(index, arch, device):
         base_params = get_build_params(index, device)["base"]
         base_image_index = base_params["index"]
         tag = base_params.get("tag", "")
+        print(f"base_image_index: {base_image_index}, tag: {tag}, arch: {arch}, device: {device}")
         base_image = get_dest_image(
             get_build_params(base_image_index, device), tag, arch
         )
