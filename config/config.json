@@ -113,7 +113,7 @@
             "ubuntu"
         ],
         "custom_image_name":"ascend",
-        "release_image": true,
+        "release_image": false,
         "tag": "",
         "arg":{
             "MAMBA_ENV":"ascend-torch"
