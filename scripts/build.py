@@ -64,9 +64,10 @@ def get_build_params(index, device):
             device if item == "device_place" else item 
             for item in build_config["softwares"]
         ]
+        build_config["device"] = device
         return build_config
 
-def get_dest_image(softwares, tag, arch=None):
+def get_dest_image(build_params, tag, arch=None):
     """获取目标镜像名称"""
     if tag is None or tag == "":
         tag = GLOBAL_TAG
@@ -74,10 +75,18 @@ def get_dest_image(softwares, tag, arch=None):
     with open(software_path, "r", encoding="utf-8") as f:
         software_info = json.load(f)
         assert isinstance(software_info, dict)
-        softwares_with_version = list(
-            map(lambda s: f"{s}{software_info[s]['version'].lower()}", softwares)
-        )
-        dest_image = f"swr.cn-north-4.myhuaweicloud.com/ascend-sact/{'-'.join(softwares_with_version)}:{tag}"
+        softwares = build_params["softwares"]
+        custom_image_name = build_params["custom_image_name"]
+        if custom_image_name is not None and custom_image_name != "":
+             dest_image=f"swr.cn-north-4.myhuaweicloud.com/ascend-sact/{custom_image_name}:{tag}"
+             device=build_params["device"]
+             if device is not None and device != "":
+                dest_image=f"swr.cn-north-4.myhuaweicloud.com/ascend-sact/{custom_image_name}-{device}:{tag}"
+        else:
+            softwares_with_version = list(
+                map(lambda s: f"{s}{software_info[s]['version'].lower()}", softwares)
+            )
+            dest_image = f"swr.cn-north-4.myhuaweicloud.com/ascend-sact/{'-'.join(softwares_with_version)}:{tag}"
         if arch is not None:
             dest_image = f"{'-'.join(softwares_with_version)}:{tag}-{arch}"
         return dest_image
@@ -93,7 +102,7 @@ def get_base_image(index, arch, device):
         base_image_index = base_params["index"]
         tag = base_params.get("tag", "")
         base_image = get_dest_image(
-            get_build_params(base_image_index, device)["softwares"], tag, arch
+            get_build_params(base_image_index, device), tag, arch
         )
         return base_image
 
@@ -104,19 +113,14 @@ def get_build_args(key_value):
         build_args.append("--build-arg")
         build_args.append(f"{key}={value}")
     return build_args
-
-def build_single_image(arg, arch=None, device="a2"):
-    """构建单个镜像"""
-    build_args = []
-    if arg == "test":
-        dest_image = "swr.cn-north-4.myhuaweicloud.com/ascend-sact/test:v1"
+get_dest_imagem/ascend-sact/test:v1"
         dockerfile = os.path.join(PROJECT_ROOT, "dockerfiles", "test.dockerfile")
         release_image = False
     else:
         index = int(arg)
         build_params = get_build_params(index, device)
         download_if_neccessary(index, arch)
-        dest_image = get_dest_image(build_params['softwares'], build_params['tag'], arch)
+        dest_image = get_dest_image(build_params, build_params['tag'], arch)
         dockerfile = os.path.join(
             PROJECT_ROOT, "dockerfiles", 
             f"{build_params['index']}-{build_params['name']}.dockerfile"

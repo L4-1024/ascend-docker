@@ -87,7 +87,6 @@
             "py311",
             "ubuntu"
         ],
-        "custom_image_name":"ascend-mind",
         "release_image": false,
         "tag": "",
         "arg":{
@@ -112,7 +111,6 @@
             "py311",
             "ubuntu"
         ],
-        "custom_image_name":"ascend",
         "release_image": false,
         "tag": "",
         "arg":{
@@ -124,9 +122,10 @@
     },
     {
         "index": 7,
-        "name": "vllm",
+        "name": "ascend-agent",
         "type": "npu",
         "softwares": [
+            "openclaw",
             "vllm",
             "sglang",
             "mindspeed",
@@ -138,12 +137,12 @@
             "ubuntu"
         ],
         "release_image": false,
+        "custom_image_name": "ascend-agent",
         "tag": "",
         "arg":{
             "MAMBA_ENV":"ascend3.11"
         },
         "base": {
-            "index": 6
         }
     }
 ]
