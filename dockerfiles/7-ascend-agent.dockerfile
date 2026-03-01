@@ -7,7 +7,7 @@ ARG MAMBA_ENV=place_holder
 ARG DEVICE=place_holder
 
 ## 替代systemctl做进管理
-npm install -g pm2
+RUN npm install -g pm2
 
 ## codex
 RUN npm i -g @openai/codex
