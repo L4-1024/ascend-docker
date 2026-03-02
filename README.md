@@ -77,6 +77,53 @@ docker pull --platform=amd64 swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend
   <img src="assets/image-arch.png" alt="容器分层架构" width="200">
 </p>
 
+```mermaid
+flowchart TD
+    %% 最底层：昇腾硬件
+    subgraph "Layer 1: ascend A2/A3"
+        AscendHardware["ascend A2/A3"]
+    end
+
+    %% 第二层：操作系统
+    subgraph "Layer 2: ubuntu(amd64/arm64)"
+        OperationSystem["ubuntu(amd64/arm64)"]
+    end
+
+    %% 第三层：基础软件栈
+    subgraph "Layer 3: cann/python"
+        CANN["CANN"]
+        PY["python"]
+    end
+
+    %% 第四层：框架适配层
+    subgraph "Layer 4: ascend-torch"
+        AscendTorch["ascend-torch"]
+    end
+
+    %% 第五层：核心组件层
+    subgraph "Layer 5: ascend-mind, ascend-infer"
+        AscendMind["ascend-mind"]
+        AscnedInfer["ascend-infer"]
+    end
+
+    %% 最顶层：代理服务
+    subgraph "Layer 6: ascend-agent"
+        AscendAgent["ascend-agent"]
+    end
+
+    %% 正确的依赖流向：底层支撑上层
+    AscendHardware --> OperationSystem
+    OperationSystem --> CANN
+    OperationSystem --> PY
+    CANN --> AscendTorch
+    PY --> AscendTorch
+    AscendTorch --> AscendMind
+    AscendTorch --> AscnedInfer
+    AscendMind --> AscendAgent
+    AscnedInfer --> AscendAgent
+```
+
+
 ### 容器使用
 **run-model方式运行（推荐）**
 在容器任何位置执行如下的命令，来进行模型的推理和训练。
