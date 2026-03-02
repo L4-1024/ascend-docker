@@ -75,7 +75,7 @@ docker pull --platform=amd64 swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend
 - 昇腾智能体软件栈：`ascend-agent`系列，包括openclaw,opencode等智能体软件，使能底层模型的推理和训练
 
 
-<p align="center">
+
 ```mermaid
 flowchart TD
     %% 最底层：昇腾硬件
@@ -121,7 +121,6 @@ flowchart TD
     AscendMind --> AscendAgent
     AscnedInfer --> AscendAgent
 ```
-</p>
 
 ### 容器使用
 **run-model方式运行（推荐）**
