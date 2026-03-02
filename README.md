@@ -72,11 +72,10 @@ docker pull --platform=amd64 swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend
 - 昇腾自研训推软件栈：`ascend-mind`系列，包括mindspeed-mm、mindspeed、mindie等
 - 昇腾开源推理软件栈：`ascend-infer`系列，包括mindspore、vllm等，当前最典型的应用场景
 - 原生torch类软件栈：`ascend-torch`系列，包括多模态生成、小模型以及三方框架系列训推场景，基于原生pytorch使能
+- 昇腾智能体软件栈：`ascend-agent`系列，包括openclaw,opencode等智能体软件，使能底层模型的推理和训练
+
 
 <p align="center">
-  <img src="assets/image-arch.png" alt="容器分层架构" width="200">
-</p>
-
 ```mermaid
 flowchart TD
     %% 最底层：昇腾硬件
@@ -114,15 +113,15 @@ flowchart TD
     %% 正确的依赖流向：底层支撑上层
     AscendHardware --> OperationSystem
     OperationSystem --> CANN
-    OperationSystem --> PY
-    CANN --> AscendTorch
+    CANN --> PY
     PY --> AscendTorch
     AscendTorch --> AscendMind
     AscendTorch --> AscnedInfer
+    AscendTorch --> AscendAgent
     AscendMind --> AscendAgent
     AscnedInfer --> AscendAgent
 ```
-
+</p>
 
 ### 容器使用
 **run-model方式运行（推荐）**
