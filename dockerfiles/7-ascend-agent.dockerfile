@@ -25,3 +25,4 @@ RUN export ASCEND_AGENT=/usr/local/Ascend/ascend-agent/ && \
     git clone https://gitcode.com/gh_mirrors/na/nanoclaw.git
 RUN npm install -g openclaw@latest
 
+COPY tmp/sii/sii /usr/local/bin/

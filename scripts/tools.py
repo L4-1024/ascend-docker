@@ -188,6 +188,14 @@ def download_nullclaw(cpu_arch):
     run_command(f"chmod +x {pkg_file}")
     package_name_2_container_arch(pkg_file)
 
+def download_sii():
+    logger.info(f"开始下载SII包")
+    os.makedirs(f"{SOFTWARE_PATH}/sii", exist_ok=True)
+    download_url = f"https://dc-sh-public.tos-cn-shanghai.volces.com/sii-cli-linux"
+    pkg_file = f"{SOFTWARE_PATH}/sii/sii"
+    download_cpu_arch_file(download_url, pkg_file)
+    run_command(f"chmod +x {pkg_file}")
+
 def download_if_neccessary(index, container_arch):
     cpu_archs = []
     if container_arch is None:
@@ -209,5 +217,7 @@ def download_if_neccessary(index, container_arch):
             download_torch_npu()
         elif index == 5:
             download_mindie(cpu_arch)
+        elif index == 7:
+            download_sii()
         else:
             logger.info(f"do not need to download package, current index is {index}, cpu arch is {cpu_arch}")
