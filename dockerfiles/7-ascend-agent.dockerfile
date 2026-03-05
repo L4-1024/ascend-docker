@@ -31,4 +31,15 @@ RUN export ASCEND_AGENT=/usr/local/Ascend/ascend-agent/ && \
     git clone https://gitcode.com/gh_mirrors/na/nanoclaw.git
 RUN npm install -g openclaw@2026.3.2
 
-COPY tmp/sii/sii /usr/local/bin/    
+COPY tmp/sii/sii /usr/local/bin/
+
+# 创建 .ssh 目录并设置安全权限
+RUN mkdir -p ~/.ssh && chmod 700 ~/.ssh
+
+# 拷贝公钥并设置只读权限
+COPY config/id_ed25519_ascend.pub ~/.ssh/id_ed25519_ascend.pub
+RUN chmod 400 ~/.ssh/id_ed25519_ascend.pub
+
+# 追加公钥到 authorized_keys 并限制权限
+RUN cat ~/.ssh/id_ed25519_ascend.pub >> ~/.ssh/authorized_keys \
+    && chmod 600 ~/.ssh/authorized_keys
