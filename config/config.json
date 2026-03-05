@@ -136,7 +136,8 @@
             "py311",
             "ubuntu"
         ],
-        "release_image": false,
+        "release_image": true,
+        "release_latest": true,
         "custom_image_name": "ascend-agent",
         "tag": "",
         "arg":{

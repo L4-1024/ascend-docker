@@ -120,6 +120,28 @@ def get_build_args(key_value):
         build_args.append(f"{key}={value}")
     return build_args
 
+def write_ascend_install_md(dest_image, build_params):
+    """生成 ascend_install.md 文件，记录镜像信息及软件清单"""
+    tmp_dir = os.path.join(PROJECT_ROOT, "tmp")
+    os.makedirs(tmp_dir, exist_ok=True)
+    md_path = os.path.join(tmp_dir, "ascend_install.md")
+    with open(md_path, "w", encoding="utf-8") as f:
+        f.write(f"**一键获取镜像**\n\n")
+        f.write(f"```docker pull {dest_image}```\n\n")
+        f.write(f"**构建时间:** {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime())}\n\n")
+        # 追加软件信息表格
+        f.write("## 软件信息\n")
+        f.write("| 软件名称 | 版本 | 备注 |\n")
+        f.write("|----------|------|------|\n")
+        software_path = os.path.join(PROJECT_ROOT, "config", "software.json")
+        with open(software_path, "r", encoding="utf-8") as sf:
+            software_info = json.load(sf)
+            for sw in build_params['softwares']:
+                if sw in software_info:
+                    version = software_info[sw]['version'] if software_info[sw]['version'] else '-'
+                    description = software_info[sw].get('description', '-')
+                    f.write(f"| {sw} | {version} | {description} |\n")
+
 def build_single_image(arg, arch=None, device="a2"):
     """构建单个镜像"""		  
     build_args = []		  
@@ -144,59 +166,57 @@ def build_single_image(arg, arch=None, device="a2"):
             tmp_dockerfile = os.path.join(PROJECT_ROOT, "tmp", f"tmp-{device}.dockerfile")
             os.system(f"sed 's/DEVICE_PLACE_HOLDER/{ops}/g' {dockerfile} > {tmp_dockerfile}")
             dockerfile = tmp_dockerfile
-
-    logger.info(f"开始构建镜像: {dest_image}，设备类型: {device}")
-    start_time = time.time()
-
-    tmp_dir = os.path.join(PROJECT_ROOT, "tmp")
-    os.makedirs(tmp_dir, exist_ok=True)
-    with open(os.path.join(tmp_dir, "ascend_install.md"), "w", encoding="utf-8") as f:
-        f.write(f"**一键获取镜像**\n\n")
-        f.write(f"```docker pull {dest_image}```\n\n")
-        f.write(f"**构建时间:** {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime())}\n\n")
-        # 追加软件信息表格
-        f.write("## 软件信息\n")
-        f.write("| 软件名称 | 版本 | 备注 |\n")
-        f.write("|----------|------|------|\n")
-        software_path = os.path.join(PROJECT_ROOT, "config", "software.json")
-        with open(software_path, "r", encoding="utf-8") as sf:
-            software_info = json.load(sf)
-            for sw in build_params['softwares']:
-                if sw in software_info:
-                    version = software_info[sw]['version'] if software_info[sw]['version'] else '-'
-                    description = software_info[sw].get('description', '-')
-                    f.write(f"| {sw} | {version} | {description} |\n")
-
+        
     system_params = []
     system_params = [
         param.replace("DEST_ARCH", arch) for param in SYSTEM_PARAM_WITH_ARCH
     ] if arch is not None else SYSTEM_PARAM_WITH_DOUBLE_ARCH.copy()
     system_params += COMMON_SYSTEM_PARAM
     
+    ### release image 代表发布 swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:{GLOBAL_TAG}
+    ### release latest 代表发布 swr.cn-north-4.myhuaweicloud.com/ascend-sact/{custom_image_name}-{device}:latest
+    ### custome image 代表发布 swr.cn-north-4.myhuaweicloud.com/ascend-sact/{custom_image_name}-{device}:{tag}
+   
+    image_build_params = [
+        "-t", dest_image,
+    ]
+
+    release_latest = build_params.get("release_latest", False)
     if release_image:
         if device == "a2":
-            system_params += [
-                "-t", f"swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:{GLOBAL_TAG}",
-                "-t", f"swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:latest",
+            dest_image = f"swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:{GLOBAL_TAG}"
+            image_build_params += [
+                "-t", dest_image
             ]
+            if release_latest:
+                image_build_params += [
+                    "-t", f"swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:latest",
+                ]
         elif device == "a3":
-            system_params += [
-                "-t", f"swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:{GLOBAL_TAG}",
-                "-t", f"swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:latest",
+            dest_image = f"swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:{GLOBAL_TAG}"
+            image_build_params += [
+                "-t", dest_image
             ]
+            if release_latest:
+                image_build_params += [
+                    "-t", f"swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:latest",
+                ]
     
     docker_cmd = [
         "docker", "buildx", "build"
-    ] + system_params + build_args + [
+    ] + system_params + image_build_params + build_args + [
         "--build-arg", f"BASE_IMAGE={get_base_image(arg, arch, device)}",
         "--build-arg", f"DEST_IMAGE={dest_image}",
         "--build-arg", "DEST_DESCRIPTION=''",
         "--build-arg", "AUTHOR='Liao lile'",
         "--build-arg", f"DEVICE={device}",
-        "-t", dest_image,
         "-f", dockerfile,
         PROJECT_ROOT
     ]
+
+    logger.info(f"开始构建镜像: {dest_image}，设备类型: {device}")
+    start_time = time.time()
+    write_ascend_install_md(dest_image, build_params)
 
     logger.info(f"\n执行命令: {' '.join(docker_cmd)}")
 
