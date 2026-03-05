@@ -138,7 +138,6 @@
         ],
         "release_image": true,
         "release_latest": false,
-        "custom_image_name": "ascend-agent",
         "tag": "",
         "arg":{
             "MAMBA_ENV":"ascend3.11"
