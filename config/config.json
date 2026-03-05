@@ -137,7 +137,7 @@
             "ubuntu"
         ],
         "release_image": true,
-        "release_latest": true,
+        "release_latest": false,
         "custom_image_name": "ascend-agent",
         "tag": "",
         "arg":{
