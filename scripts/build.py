@@ -141,6 +141,10 @@ def write_ascend_install_md(dest_image, build_params):
                     version = software_info[sw]['version'] if software_info[sw]['version'] else '-'
                     description = software_info[sw].get('description', '-')
                     f.write(f"| {sw} | {version} | {description} |\n")
+    
+    image_path = os.path.join(tmp_dir, "image.conf")
+    with open(image_path, "w", encoding="utf-8") as f:
+        f.write(f"{dest_image}\n")
 
 def build_single_image(arg, arch=None, device="a2"):
     """构建单个镜像"""		  

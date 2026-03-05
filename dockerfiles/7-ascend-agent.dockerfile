@@ -3,6 +3,12 @@
 ARG BASE_IMAGE=place_holder
 FROM ${BASE_IMAGE} AS builder
 
+COPY tmp/ascend_install.md /opt/ascend_install.md
+COPY tmp/image.conf /etc/image.conf
+LABEL name="${DEST_IMAGE}" \
+      description="${DEST_DESCRIPTION}" \
+      authors="${AUTHOR}"
+
 ARG MAMBA_ENV=place_holder
 ARG DEVICE=place_holder
 
