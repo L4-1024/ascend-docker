@@ -108,7 +108,8 @@ RUN mkdir -p /opt/requirements && /opt/mamba/envs/${MAMBA_INFER}/bin/pip freeze 
 
 ## 配套模型验证运行
 RUN cd /usr/local/Ascend && \
-    git clone https://gitcode.com/Ascend-SACT/ascend-test.git
+    git clone https://gitcode.com/Ascend-SACT/ascend-test.git && \
+    git clone https://gitcode.com/leland17/efficient-ai-infrastructure.git
 RUN echo "alias run='cd /tmp && python /usr/local/Ascend/ascend-test/main.py'" >> ~/.bashrc
 
 ## 三方/usr/local/Ascend/thirdparty软件安装
