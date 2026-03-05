@@ -4,7 +4,7 @@ ARG BASE_IMAGE=place_holder
 FROM ${BASE_IMAGE} AS builder
 
 COPY tmp/ascend_install.md /opt/ascend_install.md
-COPY tmp/image.conf /etc/image.conf
+COPY tmp/image.info /etc/Ascend/image.info
 LABEL name="${DEST_IMAGE}" \
       description="${DEST_DESCRIPTION}" \
       authors="${AUTHOR}"

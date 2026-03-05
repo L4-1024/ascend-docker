@@ -142,7 +142,7 @@ def write_ascend_install_md(dest_image, build_params):
                     description = software_info[sw].get('description', '-')
                     f.write(f"| {sw} | {version} | {description} |\n")
     
-    image_path = os.path.join(tmp_dir, "image.conf")
+    image_path = os.path.join(tmp_dir, "image.info")
     with open(image_path, "w", encoding="utf-8") as f:
         f.write(f"{dest_image}\n")
 
