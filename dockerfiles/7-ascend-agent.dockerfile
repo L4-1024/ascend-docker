@@ -20,6 +20,7 @@ RUN npm i -g @openai/codex
 
 ## claude code
 RUN npm install -g @anthropic-ai/claude-code
+RUN npm install -g @musistudio/claude-code-router
    
 ## opencode
 RUN npm i -g opencode-ai

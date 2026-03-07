@@ -77,6 +77,7 @@ RUN stdbuf -oL -eL bash -c 'apt-get update && DEBIAN_FRONTEND=noninteractive apt
         libblas3 \
         bzip2 \
         aria2 \
+        telnet \
         trash-cli \
         patchutils \
         build-essential \
