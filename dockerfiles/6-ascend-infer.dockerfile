@@ -107,10 +107,12 @@ COPY --from=builder /pkgs/ ${MAMBA_INSTALL_PATH}/pkgs/
 RUN mkdir -p /opt/requirements && /opt/mamba/envs/${MAMBA_INFER}/bin/pip freeze > /opt/requirements/${MAMBA_INFER}.txt
 
 ## 配套模型验证运行
-RUN cd /usr/local/Ascend && \
-    git clone https://gitcode.com/Ascend-SACT/ascend-test.git && \
-    git clone https://gitcode.com/leland17/efficient-ai-infrastructure.git
-RUN echo "alias run='cd /tmp && python /usr/local/Ascend/ascend-test/main.py'" >> ~/.bashrc
+RUN cd $WORKSPACE/ && \
+    git clone https://gitcode.com/Ascend-SACT/ascend-test.git && pip install -e . \
+    git clone https://gitcode.com/leland17/efficient-ai-infrastructure.git && pip install -e . && \
+    git clone https://gitcode.com/leland17/ascend-registry.git && \
+    git clone https://gitcode.com/leland17/ascend-inference.git
+# RUN echo "alias run='cd /tmp && python /usr/local/Ascend/ascend-test/main.py'" >> ~/.bashrc
 
 ## 三方/usr/local/Ascend/thirdparty软件安装
 ## 安装Qwen-Image/MOVA/Wan2.2
@@ -122,7 +124,6 @@ RUN mkdir -p /usr/local/Ascend/thirdparty && cd /usr/local/Ascend/thirdparty && 
     sed -i 's/fused=True/fused=False/g' /usr/local/Ascend/thirdparty/Wan2.2/wan/modules/model.py && \
     git clone https://modelers.cn/MindIE/Qwen-Image.git && \
     git clone https://gitcode.com/leland17/MOVA.git -b feat/npu && \
-    git clone https://gitcode.com/leland17/ascend-inference.git && \
     git clone https://gitcode.com/Ascend/msprof-analyze.git && \
     git clone -b Test_Branch https://gitcode.com/Ascend-SACT/Run_Benchmark.git
 
