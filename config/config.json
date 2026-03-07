@@ -70,8 +70,7 @@
             "MAMBA_ENV":"ascend-torch"
         },
         "base": {
-            "index": 2,
-            "tag": "v3.1"
+            "index": 2
         }
     },
     {
