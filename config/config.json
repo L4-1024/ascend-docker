@@ -66,7 +66,7 @@
         "release_image": false,
         "tag": "",
         "arg":{
-            "CANN_VERSION":"8.5.0",
+            "CANN_VERSION":"8.5.1",
             "MAMBA_ENV":"ascend-torch"
         },
         "base": {

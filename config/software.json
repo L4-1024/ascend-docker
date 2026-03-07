@@ -6,7 +6,7 @@
     "python": {"version": "3.11_3.12", "description": "安装路径: /opt/mamba/env/ascend-torch, /opt/mamba/env/ascend3.12"},
     "py311": {"version": "", "description": "使用`conda activate ascend-torch`激活, 使用基于torch推理的场景, 包括大模型和小模型"},
     "py312": {"version": "", "description": "使用`conda activate ascend3.12`激活"},
-    "cann": {"version": "8.5.0", "description": "CANN 8.5.0, 安装路径: /usr/local/Ascend"},
+    "cann": {"version": "8.5.1", "description": "CANN 8.5.1, 安装路径: /usr/local/Ascend"},
     "torch": {"version": "2.9.0", "description": "PyTorch 2.9.0, pip安装, npu场景需要配套torch_npu 2.9.0"},
     "cuda": {"version": "12.9", "description": "CUDA 12.9"},
     "mindspeed": {"version": "2.3.0", "description": "Mindspeed 2.3.0,安装路径: /usr/local/Ascend/MindSpeed-MM, 使用`conda activate ascend-mind`切换环境"},
