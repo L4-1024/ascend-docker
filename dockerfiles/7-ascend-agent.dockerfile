@@ -34,12 +34,13 @@ RUN npm install -g openclaw@2026.3.2
 COPY tmp/sii/sii /usr/local/bin/
 
 # 创建 .ssh 目录并设置安全权限
-RUN mkdir -p ~/.ssh && chmod 700 ~/.ssh
+RUN mkdir -p /root/.ssh && chmod 700 /root/.ssh
 
 # 拷贝公钥并设置只读权限
-COPY config/id_ed25519_ascend.pub ~/.ssh/id_ed25519_ascend.pub
-RUN chmod 400 ~/.ssh/id_ed25519_ascend.pub
+COPY config/id_ed25519_ascend.pub /root/.ssh/
+RUN ls -l /root/.ssh/
+RUN chmod 400 /root/.ssh/id_ed25519_ascend.pub
 
 # 追加公钥到 authorized_keys 并限制权限
-RUN cat ~/.ssh/id_ed25519_ascend.pub >> ~/.ssh/authorized_keys \
-    && chmod 600 ~/.ssh/authorized_keys
+RUN cat /root/.ssh/id_ed25519_ascend.pub >> /root/.ssh/authorized_keys \
+    && chmod 600 /root/.ssh/authorized_keys
