@@ -11,10 +11,20 @@ import time
 import json
 import argparse
 import logging
+import re
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
 sys.path.insert(0, SCRIPT_DIR)
+
+def resolve_env_var(value):
+    """解析环境变量"""
+    pattern = r'\$\{([^:}]+)(?::-(.*?))?\}'
+    def replace_var(match):
+        var_name = match.group(1)
+        default_value = match.group(2) if match.group(2) else ''
+        return os.environ.get(var_name, default_value)
+    return re.sub(pattern, replace_var, value)
 
 from tools import download_if_neccessary
 from dependency_manager import set_project_root, has_device_place
@@ -31,7 +41,9 @@ set_project_root(PROJECT_ROOT)
 software_path = os.path.join(PROJECT_ROOT, "config", "software.json")
 with open(software_path, "r", encoding="utf-8") as f:
     software_info = json.load(f)
-    GLOBAL_TAG = software_info.get("global_tag", {}).get("version", "test")
+    global_tag_version = software_info.get("global_tag", {}).get("version", "test")
+    # 解析GLOBAL_TAG中的环境变量
+    GLOBAL_TAG = resolve_env_var(global_tag_version)
 
 COMMON_SYSTEM_PARAM = [
     "--provenance=false",
@@ -76,6 +88,8 @@ def get_dest_image(build_params, tag, arch=None):
     """获取目标镜像名称"""
     if tag is None or tag == "":
         tag = GLOBAL_TAG
+    # 解析tag中的环境变量
+    tag = resolve_env_var(tag)
     software_path = os.path.join(PROJECT_ROOT, "config", "software.json")
     with open(software_path, "r", encoding="utf-8") as f:
         software_info = json.load(f)
@@ -83,17 +97,32 @@ def get_dest_image(build_params, tag, arch=None):
         softwares = build_params["softwares"]
         custom_image_name = build_params.get("custom_image_name")
         if custom_image_name is not None and custom_image_name != "":
-             dest_image=f"swr.cn-north-4.myhuaweicloud.com/ascend-sact/{custom_image_name}:{tag}"
-             device=build_params.get("device")
-             if device is not None and device != "":
+            # 解析custom_image_name中的环境变量
+            custom_image_name = resolve_env_var(custom_image_name)
+            dest_image=f"swr.cn-north-4.myhuaweicloud.com/ascend-sact/{custom_image_name}:{tag}"
+            device=build_params.get("device")
+            if device is not None and device != "":
                 dest_image=f"swr.cn-north-4.myhuaweicloud.com/ascend-sact/{custom_image_name}-{device}:{tag}"
         else:
-            softwares_with_version = list(
-                map(lambda s: f"{s}{software_info[s]['version'].lower()}", softwares)
-            )
+            softwares_with_version = []
+            for s in softwares:
+                if s in software_info:
+                    version = software_info[s]['version']
+                    # 解析version中的环境变量
+                    version = resolve_env_var(version)
+                    softwares_with_version.append(f"{s}{version.lower()}")
+                else:
+                    softwares_with_version.append(s)
             dest_image = f"swr.cn-north-4.myhuaweicloud.com/ascend-sact/{'-'.join(softwares_with_version)}:{tag}"
         if arch is not None:
-            dest_image = f"{'-'.join(softwares_with_version)}:{tag}-{arch}"
+            # 构建不带仓库地址的镜像名称
+            if custom_image_name is not None and custom_image_name != "":
+                base_name = f"{custom_image_name}"
+                if build_params.get("device"):
+                    base_name = f"{base_name}-{build_params.get('device')}"
+            else:
+                base_name = f"{'-'.join(softwares_with_version)}"
+            dest_image = f"{base_name}:{tag}-{arch}"
         return dest_image
 
 def get_base_image(index, arch, device):
@@ -106,6 +135,8 @@ def get_base_image(index, arch, device):
         base_params = get_build_params(index, device)["base"]
         base_image_index = base_params["index"]
         tag = base_params.get("tag", "")
+        # 解析tag中的环境变量
+        tag = resolve_env_var(tag)
         print(f"base_image_index: {base_image_index}, tag: {tag}, arch: {arch}, device: {device}")
         base_image = get_dest_image(
             get_build_params(base_image_index, device), tag, arch
@@ -115,9 +146,30 @@ def get_base_image(index, arch, device):
 def get_build_args(key_value):
     """获取构建参数"""
     build_args = []
+    # 加载software.json中的默认值
+    software_path = os.path.join(PROJECT_ROOT, "config", "software.json")
+    with open(software_path, "r", encoding="utf-8") as f:
+        software_info = json.load(f)
+    
     for key, value in key_value.items():
+        # 解析value中的环境变量
+        resolved_value = resolve_env_var(value)
+        # 如果解析后的值为空，尝试从software.json中获取默认值
+        if not resolved_value:
+            # 尝试从software.json中查找对应的默认值
+            for sw_name, sw_info in software_info.items():
+                if isinstance(sw_info, dict) and "version" in sw_info:
+                    version = sw_info["version"]
+                    # 检查version中是否包含当前key的默认值
+                    if f"${key}:-" in version:
+                        # 提取默认值
+                        import re
+                        match = re.search(rf'\${key}:-([^}]*)', version)
+                        if match:
+                            resolved_value = match.group(1)
+                            break
         build_args.append("--build-arg")
-        build_args.append(f"{key}={value}")
+        build_args.append(f"{key}={resolved_value}")
     return build_args
 
 def write_ascend_install_md(dest_image, build_params):

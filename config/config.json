@@ -68,7 +68,7 @@
         "release_image": false,
         "tag": "${DOCKER_TAG:-}",
         "arg":{
-            "CANN_VERSION":"${CANN_VERSION:-8.5.1}",
+            "CANN_VERSION":"${CANN_VERSION}",
             "MAMBA_ENV":"${MAMBA_ENV:-ascend-torch}"
         },
         "base": {
@@ -92,7 +92,7 @@
         "release_image": false,
         "tag": "${DOCKER_TAG:-}",
         "arg":{
-            "MINDIE_VERSION":"${MINDIE_VERSION:-2.3.0}",
+            "MINDIE_VERSION":"${MINDIE_VERSION}",
             "MAMBA_ENV":"${MAMBA_ENV:-ascend-torch}"
         },
         "base": {
