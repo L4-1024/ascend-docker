@@ -20,7 +20,6 @@ RUN cd $WORKSPACE/ && git clone https://gitcode.com/Ascend-SACT/ascend-test.git 
     cd $WORKSPACE/ && git clone https://gitcode.com/leland17/efficient-ai-infrastructure.git && cd efficient-ai-infrastructure && uv pip install -e . && \
     cd $WORKSPACE/ && git clone https://gitcode.com/leland17/ascend-registry.git && \
     cd $WORKSPACE/ && git clone https://gitcode.com/leland17/ascend-inference.git
-# RUN echo "alias run='cd /tmp && python /usr/local/Ascend/ascend-test/main.py'" >> ~/.bashrc
 
 ## 三方/usr/local/Ascend/thirdparty软件安装
 ## 安装Qwen-Image/MOVA/Wan2.2

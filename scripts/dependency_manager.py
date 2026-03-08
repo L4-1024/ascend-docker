@@ -6,33 +6,57 @@
 """
 import json
 import logging
+import os
 
 logger = logging.getLogger(__name__)
 
 PROJECT_ROOT = None
+# 缓存依赖关系，避免重复读取文件
+_dependencies_cache = None
+_config_cache = None
 
 def set_project_root(root):
     """设置项目根目录"""
     global PROJECT_ROOT
     PROJECT_ROOT = root
+    # 重置缓存
+    global _dependencies_cache
+    global _config_cache
+    _dependencies_cache = None
+    _config_cache = None
+
+def _load_config():
+    """加载配置文件并缓存结果"""
+    global _config_cache
+    if _config_cache is None:
+        config_path = os.path.join(PROJECT_ROOT, "config", "config.json")
+        try:
+            with open(config_path, "r", encoding="utf-8") as f:
+                build_data = json.load(f)
+                if not isinstance(build_data, list):
+                    logger.error("config.json 必须是列表格式")
+                    return []
+                _config_cache = build_data
+        except Exception as e:
+            logger.error(f"加载配置文件失败: {str(e)}")
+            return []
+    return _config_cache
 
 def get_build_dependencies():
     """获取所有镜像的依赖关系"""
-    config_path = f"{PROJECT_ROOT}/config/config.json"
-    with open(config_path, "r", encoding="utf-8") as f:
-        build_data = json.load(f)
-        assert isinstance(build_data, list)
-    
-    dependencies = {}
-    for config in build_data:
-        index = str(config.get("index", ""))
-        base_config = config.get("base", {})
-        if base_config and "index" in base_config:
-            dependencies[index] = str(base_config["index"])
-        else:
-            dependencies[index] = None
-    
-    return dependencies
+    global _dependencies_cache
+    if _dependencies_cache is None:
+        build_data = _load_config()
+        dependencies = {}
+        for config in build_data:
+            index = str(config.get("index", ""))
+            base_config = config.get("base", {})
+            if base_config and "index" in base_config:
+                dependencies[index] = str(base_config["index"])
+            else:
+                dependencies[index] = None
+        _dependencies_cache = dependencies
+    return _dependencies_cache
 
 def topological_sort_with_levels(targets):
     """对构建任务进行拓扑排序，并返回构建层级"""
@@ -69,16 +93,22 @@ def has_device_place(index):
     if index == "test":
         return False
     try:
-        config_path = f"{PROJECT_ROOT}/config/config.json"
-        with open(config_path, "r", encoding="utf-8") as f:
-            build_data = json.load(f)
-            assert isinstance(build_data, list)
-            build_config = next(
-                build_config for build_config in build_data 
-                if build_config.get("index") == int(index)
-            )
-            return "device_place" in build_config.get("softwares", [])
-    except:
+        build_data = _load_config()
+        index_int = int(index)
+        build_config = next(
+            (build_config for build_config in build_data 
+             if build_config.get("index") == index_int),
+            None
+        )
+        if not build_config:
+            logger.warning(f"未找到索引为 {index} 的配置")
+            return False
+        return "device_place" in build_config.get("softwares", [])
+    except ValueError:
+        logger.warning(f"无效的索引值: {index}")
+        return False
+    except Exception as e:
+        logger.error(f"检查 device_place 失败: {str(e)}")
         return False
 
 def classify_images_by_device(targets, devices):

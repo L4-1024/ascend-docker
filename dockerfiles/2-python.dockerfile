@@ -56,9 +56,9 @@ RUN echo 'always_copy: false' > ~/.condarc && \
     pip3 config set global.index-url https://mirrors.huaweicloud.com/repository/pypi/simple && \
     pip3 config set global.trusted-host mirrors.huaweicloud.com && \
     if [ ${TARGETARCH} = "amd64" ]; then \
-        echo "x86_64" > /tmp/cpu_arch_${TARGETARCH}; \
+        echo "x86_64" > /opt/cpu_arch_${TARGETARCH}; \
     else \
-        echo "aarch64" > /tmp/cpu_arch_${TARGETARCH}; \
+        echo "aarch64" > /opt/cpu_arch_${TARGETARCH}; \
     fi;
 
 RUN mkdir -p ~/.config/uv && cat > ~/.config/uv/uv.toml <<EOF

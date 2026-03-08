@@ -4,6 +4,7 @@ import json
 import ssl
 import subprocess
 import logging
+import concurrent.futures
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
@@ -12,6 +13,8 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(
 logger = logging.getLogger(__name__)
 
 SOFTWARE_PATH = os.path.join(PROJECT_ROOT, "tmp")
+# 增加并行下载的线程数
+MAX_DOWNLOAD_WORKERS = 4
 
 def run_command(cmd, check=True):
     """Execute shell command with proper error handling"""
@@ -38,7 +41,8 @@ def download_file(download_url, cpu_arch_file_path):
     if os.path.exists(container_arch_file_path):
         logger.info(f"文件 {container_arch_file_path} 已存在，跳过下载")
         return
-    wget_cmd = ["wget", "--no-check-certificate", "--progress=dot:giga", "-O", container_arch_file_path, download_url]
+    # 添加超时和重试机制
+    wget_cmd = ["wget", "--no-check-certificate", "--progress=dot:giga", "--timeout=30", "--tries=3", "-O", container_arch_file_path, download_url]
     run_command(" ".join(wget_cmd))
 
 def download_cpu_arch_file(download_url, cpu_arch_file_path):
@@ -46,8 +50,24 @@ def download_cpu_arch_file(download_url, cpu_arch_file_path):
     if os.path.exists(cpu_arch_file_path):
         logger.info(f"文件 {cpu_arch_file_path} 已存在，跳过下载")
         return
-    wget_cmd = ["wget", "--no-check-certificate", "--progress=dot:giga", "-O", cpu_arch_file_path, download_url]
+    # 添加超时和重试机制
+    wget_cmd = ["wget", "--no-check-certificate", "--progress=dot:giga", "--timeout=30", "--tries=3", "-O", cpu_arch_file_path, download_url]
     run_command(" ".join(wget_cmd))
+
+def batch_download(files):
+    """批量并行下载文件"""
+    with concurrent.futures.ThreadPoolExecutor(max_workers=MAX_DOWNLOAD_WORKERS) as executor:
+        future_to_file = {
+            executor.submit(download_file, url, path): (url, path)
+            for url, path in files
+        }
+        for future in concurrent.futures.as_completed(future_to_file):
+            url, path = future_to_file[future]
+            try:
+                future.result()
+                logger.info(f"✅ 下载完成: {os.path.basename(path)}")
+            except Exception as exc:
+                logger.error(f"❌ 下载失败 {url}: {exc}")
 
 def conntainer_2_cpu(arch: str) -> str:
     """
@@ -103,18 +123,23 @@ def download_cann(cann_version, cpu_arch):
 
     logger.info(f"开始下载CANN包, 版本: {cann_version}, 架构: {cpu_arch}")
     
-    def download_single(pkg):
+    # 准备下载任务列表
+    download_tasks = []
+    for pkg in pkgs:
         pkg_name = f"{cann_prefix}-{pkg}_{cann_version}_{cann_suffix}"
         pkg_file = f"{SOFTWARE_PATH}/cann{cann_version}/{pkg_name}"
         download_url = f"https://ascend-repo.obs.cn-east-2.myhuaweicloud.com/CANN/CANN%20{cann_version}/{pkg_name}?response-content-type=application/octet-stream"
         logger.info(f"当前下载的CANN包名为: {pkg_name} 下载全路径地址为: {download_url}")
-        download_file(download_url, pkg_file)
+        download_tasks.append((download_url, pkg_file))
+    
+    # 使用批量并行下载
+    batch_download(download_tasks)
+    
+    # 批量处理文件重命名
+    for pkg in pkgs:
+        pkg_name = f"{cann_prefix}-{pkg}_{cann_version}_{cann_suffix}"
+        pkg_file = f"{SOFTWARE_PATH}/cann{cann_version}/{pkg_name}"
         package_name_2_container_arch(pkg_file)
-
-    import concurrent.futures
-    with concurrent.futures.ThreadPoolExecutor() as executor:
-        futures = [executor.submit(download_single, pkg) for pkg in pkgs]
-        concurrent.futures.wait(futures)
 
 def download_cpu_torch(cpu_arch):
     logger.info(f"开始下载CPU版本的torch包, 架构: {cpu_arch}")
