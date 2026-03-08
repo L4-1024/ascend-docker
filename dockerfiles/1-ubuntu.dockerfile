@@ -67,6 +67,7 @@ RUN stdbuf -oL -eL bash -c 'apt-get update && DEBIAN_FRONTEND=noninteractive apt
         zlib1g \
         openssl \
         unzip \
+        rsync \
         jq \
         pciutils \
         net-tools \

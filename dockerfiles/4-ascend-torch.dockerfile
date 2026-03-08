@@ -56,6 +56,7 @@ RUN pkg_name="${CANN_PREFIX}nnal_${CANN_VERSION}${PACKAGE_SUFFIX}"; \
 ## 当前ascend-toolkit这一层安装包太大了，拆分多层copy，避免占用太多空间,尽量控制每层大小在 3G 以下
 ## 当前opp整体5.1G,把其拆分多份，分别copy到新的layer
 ## DEVICE_PLACE_HOLDER 替换为实际的设备类型，为了兼容A2/A3的构建，实际会临时生成tmp.dockerfile
+## 可以考虑使用rsync -av进行优化
 RUN mv /usr/local/Ascend/cann-${CANN_VERSION}/opp/built-in/op_impl/ai_core/tbe/kernel/DEVICE_PLACE_HOLDER/ops_legacy /tmp/ops_legacy && \
     mv /usr/local/Ascend/cann-${CANN_VERSION}/opp/built-in/op_impl/ai_core/tbe/kernel/DEVICE_PLACE_HOLDER /tmp/ops && \
     mv /usr/local/Ascend/cann-${CANN_VERSION}/opp /tmp/ && \
