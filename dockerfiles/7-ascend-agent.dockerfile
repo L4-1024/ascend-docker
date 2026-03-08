@@ -13,6 +13,15 @@ ARG MAMBA_ENV=place_holder
 ARG DEVICE=place_holder
 
 SHELL ["mamba","run","-n","ascend-torch","/bin/bash", "-c"]
+
+## 配套模型验证运行
+RUN cd $WORKSPACE/ && git clone https://gitcode.com/Ascend-SACT/ascend-test.git && cd ascend-test && \
+    uv pip install -e . && \
+    cd $WORKSPACE/ && git clone https://gitcode.com/leland17/efficient-ai-infrastructure.git && cd efficient-ai-infrastructure && uv pip install -e . && \
+    cd $WORKSPACE/ && git clone https://gitcode.com/leland17/ascend-registry.git && \
+    cd $WORKSPACE/ && git clone https://gitcode.com/leland17/ascend-inference.git
+# RUN echo "alias run='cd /tmp && python /usr/local/Ascend/ascend-test/main.py'" >> ~/.bashrc
+
 ## 三方/usr/local/Ascend/thirdparty软件安装
 ## 安装Qwen-Image/MOVA/Wan2.2
 ## ascend-inference推理代码, 不依赖推理引擎的推理场景集合
@@ -26,18 +35,11 @@ RUN mkdir -p /usr/local/Ascend/thirdparty && cd /usr/local/Ascend/thirdparty && 
     git clone https://gitcode.com/Ascend/msprof-analyze.git && \
     git clone -b Test_Branch https://gitcode.com/Ascend-SACT/Run_Benchmark.git
 
-## 配套模型验证运行
-RUN cd $WORKSPACE/ && git clone https://gitcode.com/Ascend-SACT/ascend-test.git && cd ascend-test && \
-    uv pip install -e . && \
-    cd $WORKSPACE/ && git clone https://gitcode.com/leland17/efficient-ai-infrastructure.git && uv pip install -e . && \
-    cd $WORKSPACE/ && git clone https://gitcode.com/leland17/ascend-registry.git && \
-    cd $WORKSPACE/ && git clone https://gitcode.com/leland17/ascend-inference.git
-# RUN echo "alias run='cd /tmp && python /usr/local/Ascend/ascend-test/main.py'" >> ~/.bashrc
 
 ### 把当前的pip软件导出存档
 RUN mkdir -p /opt/requirements && \
     for env in ascend-torch ascend-mind ascend-infer; do \
-        /opt/mamba/envs/$${env}/bin/pip freeze > /opt/requirements/$${env}.txt; \
+        /opt/mamba/envs/${env}/bin/pip freeze > /opt/requirements/${env}.txt; \
     done
 
 ## 替代systemctl做进管理
