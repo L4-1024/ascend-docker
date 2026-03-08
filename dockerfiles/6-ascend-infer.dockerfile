@@ -102,28 +102,3 @@ COPY --from=builder ${MAMBA_INSTALL_PATH}/envs/${MAMBA_INFER} ${MAMBA_INSTALL_PA
 # COPY --from=builder /vllm/ /opt/mamba/envs/${MAMBA_INFER}/lib/python3.11/site-packages/vllm/
 COPY --from=builder /torch/ /opt/mamba/envs/${MAMBA_INFER}/lib/python3.11/site-packages/torch/
 COPY --from=builder /pkgs/ ${MAMBA_INSTALL_PATH}/pkgs/
-
-### 把当前的pip软件导出存档
-RUN mkdir -p /opt/requirements && /opt/mamba/envs/${MAMBA_INFER}/bin/pip freeze > /opt/requirements/${MAMBA_INFER}.txt
-
-## 配套模型验证运行
-RUN cd $WORKSPACE/ && \
-    git clone https://gitcode.com/Ascend-SACT/ascend-test.git && pip install -e . \
-    git clone https://gitcode.com/leland17/efficient-ai-infrastructure.git && pip install -e . && \
-    git clone https://gitcode.com/leland17/ascend-registry.git && \
-    git clone https://gitcode.com/leland17/ascend-inference.git
-# RUN echo "alias run='cd /tmp && python /usr/local/Ascend/ascend-test/main.py'" >> ~/.bashrc
-
-## 三方/usr/local/Ascend/thirdparty软件安装
-## 安装Qwen-Image/MOVA/Wan2.2
-## ascend-inference推理代码, 不依赖推理引擎的推理场景集合
-## msprof-analyze性能分析工具
-RUN mkdir -p /usr/local/Ascend/thirdparty && cd /usr/local/Ascend/thirdparty && \
-    git clone https://modelers.cn/MindIE/Wan2.2.git && \
-    sed -i 's/fused=True/fused=False/g' /usr/local/Ascend/thirdparty/Wan2.2/wan/distributed/sequence_parallel.py && \
-    sed -i 's/fused=True/fused=False/g' /usr/local/Ascend/thirdparty/Wan2.2/wan/modules/model.py && \
-    git clone https://modelers.cn/MindIE/Qwen-Image.git && \
-    git clone https://gitcode.com/leland17/MOVA.git -b feat/npu && \
-    git clone https://gitcode.com/Ascend/msprof-analyze.git && \
-    git clone -b Test_Branch https://gitcode.com/Ascend-SACT/Run_Benchmark.git
-

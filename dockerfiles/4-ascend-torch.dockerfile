@@ -127,7 +127,7 @@ RUN mkdir -p /usr/local/Ascend && \
     echo 'export PATH=/opt/mamba/envs/ascend-torch/bin:$PATH' >> ~/.bashrc
 
 RUN mkdir -p /etc/Ascend/ && echo "Install_Path=/usr/local/Ascend" > /etc/Ascend/ascend_cann_install.info && \
-    INFO=Toolkit_InstallPath=/usr/local/Ascend/cann-${CANN_VERSION}
+    INFO=Toolkit_InstallPath=/usr/local/Ascend/cann-${CANN_VERSION} \
     echo ${INFO} >> /etc/Ascend/ascend_cann_install.info
 
 

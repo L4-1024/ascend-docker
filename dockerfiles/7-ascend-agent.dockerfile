@@ -12,6 +12,34 @@ LABEL name="${DEST_IMAGE}" \
 ARG MAMBA_ENV=place_holder
 ARG DEVICE=place_holder
 
+SHELL ["mamba","run","-n","ascend-torch","/bin/bash", "-c"]
+## 三方/usr/local/Ascend/thirdparty软件安装
+## 安装Qwen-Image/MOVA/Wan2.2
+## ascend-inference推理代码, 不依赖推理引擎的推理场景集合
+## msprof-analyze性能分析工具
+RUN mkdir -p /usr/local/Ascend/thirdparty && cd /usr/local/Ascend/thirdparty && \
+    git clone https://modelers.cn/MindIE/Wan2.2.git && \
+    sed -i 's/fused=True/fused=False/g' /usr/local/Ascend/thirdparty/Wan2.2/wan/distributed/sequence_parallel.py && \
+    sed -i 's/fused=True/fused=False/g' /usr/local/Ascend/thirdparty/Wan2.2/wan/modules/model.py && \
+    git clone https://modelers.cn/MindIE/Qwen-Image.git && \
+    git clone https://gitcode.com/leland17/MOVA.git -b feat/npu && \
+    git clone https://gitcode.com/Ascend/msprof-analyze.git && \
+    git clone -b Test_Branch https://gitcode.com/Ascend-SACT/Run_Benchmark.git
+
+## 配套模型验证运行
+RUN cd $WORKSPACE/ && git clone https://gitcode.com/Ascend-SACT/ascend-test.git && cd ascend-test && \
+    uv pip install -e . && \
+    cd $WORKSPACE/ && git clone https://gitcode.com/leland17/efficient-ai-infrastructure.git && uv pip install -e . && \
+    cd $WORKSPACE/ && git clone https://gitcode.com/leland17/ascend-registry.git && \
+    cd $WORKSPACE/ && git clone https://gitcode.com/leland17/ascend-inference.git
+# RUN echo "alias run='cd /tmp && python /usr/local/Ascend/ascend-test/main.py'" >> ~/.bashrc
+
+### 把当前的pip软件导出存档
+RUN mkdir -p /opt/requirements && \
+    for env in ascend-torch ascend-mind ascend-infer; do \
+        /opt/mamba/envs/$${env}/bin/pip freeze > /opt/requirements/$${env}.txt; \
+    done
+
 ## 替代systemctl做进管理
 RUN npm install -g pm2
 
@@ -19,9 +47,8 @@ RUN npm install -g pm2
 RUN npm i -g @openai/codex
 
 ## claude code
-RUN npm install -g @anthropic-ai/claude-code
-RUN npm install -g @musistudio/claude-code-router
-   
+RUN npm install -g @anthropic-ai/claude-code && npm install -g @musistudio/claude-code-router
+
 ## opencode
 RUN npm i -g opencode-ai
 
@@ -32,14 +59,15 @@ RUN export ASCEND_AGENT=/usr/local/Ascend/ascend-agent/ && \
     git clone https://gitcode.com/gh_mirrors/na/nanoclaw.git
 RUN npm install -g openclaw@2026.3.2
 
+## sii客户端
 COPY tmp/sii/sii /usr/local/bin/
 
+### 后续直接搬移到1-ubuntu.dockfile中
 # 创建 .ssh 目录并设置安全权限
 RUN mkdir -p /root/.ssh && chmod 700 /root/.ssh
 
 # 拷贝公钥并设置只读权限
 COPY config/id_ed25519_ascend.pub /root/.ssh/
-RUN ls -l /root/.ssh/
 RUN chmod 400 /root/.ssh/id_ed25519_ascend.pub
 
 # 追加公钥到 authorized_keys 并限制权限
