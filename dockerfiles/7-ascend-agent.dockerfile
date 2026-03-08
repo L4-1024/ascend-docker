@@ -55,9 +55,7 @@ RUN npm install -g @anthropic-ai/claude-code && npm install -g @musistudio/claud
 RUN npm i -g opencode-ai
 
 ## nanoclaw/openclaw/nullclaw
-RUN export ASCEND_AGENT=/usr/local/Ascend/ascend-agent/ && \
-    mkdir -p $ASCEND_AGENT && \
-    cd $ASCEND_AGENT && \
+RUN cd $WORKSPACE && \
     git clone https://gitcode.com/gh_mirrors/na/nanoclaw.git
 RUN npm install -g openclaw@2026.3.2
 
