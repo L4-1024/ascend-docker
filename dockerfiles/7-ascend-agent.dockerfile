@@ -72,3 +72,7 @@ RUN chmod 400 /root/.ssh/id_ed25519_ascend.pub
 # 追加公钥到 authorized_keys 并限制权限
 RUN cat /root/.ssh/id_ed25519_ascend.pub >> /root/.ssh/authorized_keys \
     && chmod 600 /root/.ssh/authorized_keys
+
+
+RUN groupadd -g 100 ma-group && useradd -d /home/ma-user -g 100 -u 1000 ma-user -s /bin/bash ma-user && chmod -R 750 /home/ma-user && chown -R 1000:100 /home/ma-user && usermod -aG root ma-user
+RUN echo "source /usr/local/Ascend/ascend-toolkit/set_env.sh" >> /home/ma-user/.bashrc && echo "source /usr/local/Ascend/ascend-toolkit/latest/share/info/ascendnpu-ir/bin/set_env.sh" >> /home/ma-user/.bashrc && echo "export source /usr/local/Ascend/nnal/atb/set_env.sh" >> /home/ma-user/.bashrc
