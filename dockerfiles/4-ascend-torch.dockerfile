@@ -245,9 +245,10 @@ COPY --from=builder /root/.conda/environments.txt /root/.conda/environments.txt
 COPY --from=builder /pkgs/ ${MAMBA_INSTALL_PATH}/pkgs/
 COPY --from=builder ${MAMBA_INSTALL_PATH}/envs/${MAMBA_ENV} ${MAMBA_INSTALL_PATH}/envs/${MAMBA_ENV}
 
-## 归档保存让在容器内可以获取到pip的依赖，以便后续使用
+# 设置 REQUIREMENTS_DIR 环境变量并复制 requirements 目录
 ENV REQUIREMENTS_DIR=/tmp/requirements
-COPY requirements/ ${REQUIREMENTS_DIR}/
+RUN mkdir -p ${REQUIREMENTS_DIR}
+COPY requirements/* ${REQUIREMENTS_DIR}/
 
 ## npm install的时候依赖python的环境，prebuild-install避免wstunnel的源码安装
 COPY tmp/nodejs/node-linux-${TARGETARCH} /usr/share/node-linux-${TARGETARCH}
@@ -258,19 +259,3 @@ RUN echo "registry=https://mirrors.huaweicloud.com/repository/npm/" > ~/.npmrc &
     npm install -g wstunnel && \
     # 清理npm缓存
     npm cache clean --force
-
-### 把当前的pip软件导出存档
-RUN mkdir -p /opt/requirements && \
-    /opt/mamba/envs/${MAMBA_ENV}/bin/pip freeze > /opt/requirements/${MAMBA_ENV}.txt && \
-    # 清理临时文件
-    rm -rf /tmp/* /var/tmp/* ~/.npmrc ~/.bash_history
-
-# 构建完成后执行健康检查
-RUN echo "健康检查: 验证环境配置" && \
-    echo "ASCEND_TOOLKIT_HOME: $ASCEND_TOOLKIT_HOME" && \
-    echo "ATB_HOME_PATH: $ATB_HOME_PATH" && \
-    echo "Python版本: $(python --version)" && \
-    echo "构建成功完成！"
-
-# 设置工作目录
-WORKDIR /workspace

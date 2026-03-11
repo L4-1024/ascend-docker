@@ -326,12 +326,13 @@ def build_single_image(arg, arch=None, device="a2"):
             # 将 subprocess.run 的结果写入日志文件并添加时间戳
             timestamp = time.strftime('%Y-%m-%d %H:%M:%S', time.localtime())
             log_file.write(f"\n--- 构建结果 [{timestamp}] ---\n")
-            log_file.write(f"returncode: {result.returncode}\n")
-            log_file.write(f"args: {result.args}\n")
+            log_file.write(f"构建状态: {'成功' if result.returncode == 0 else '失败'}\n")
+            log_file.write(f"返回码: {result.returncode}\n")
+            log_file.write(f"构建命令: {' '.join(result.args)}\n")
             if result.stdout is not None:
-                log_file.write(f"stdout: {result.stdout}\n")
+                log_file.write(f"标准输出: {result.stdout}\n")
             if result.stderr is not None:
-                log_file.write(f"stderr: {result.stderr}\n")
+                log_file.write(f"标准错误: {result.stderr}\n")
     except Exception as e:
         logger.error(f"执行Docker命令时发生异常: {str(e)}")
         return False
