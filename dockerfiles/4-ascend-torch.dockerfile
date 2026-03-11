@@ -3,12 +3,13 @@
 # syntax=docker/dockerfile:1.4
 
 # 设置错误处理和日志记录
-SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 ARG BASE_IMAGE=place_holder
 FROM ${BASE_IMAGE} AS builder
 
 ARG TARGETARCH  # Docker Buildx自动注入的架构变量,值为amd64/arm64等
+
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 ENV WORKSPACE=/workspace
 
@@ -18,44 +19,22 @@ ARG DEVICE=place_holder
 ARG PACKAGE_SUFFIX=_linux-${TARGETARCH}.run \
     CANN_PREFIX="Ascend-cann-"
 
-# 设置mamba缓存目录，后续清理
-ENV MAMBA_CACHE_DIR=/tmp/mamba_cache
-
-# 错误处理函数
-RUN echo '\n# 错误处理函数\nset -e\nset -x\n\n# 日志函数\nlog_info() {\n    echo "[INFO] $(date +\"%Y-%m-%d %H:%M:%S\") $1"\n}\n\nlog_error() {\n    echo "[ERROR] $(date +\"%Y-%m-%d %H:%M:%S\") $1" >&2\n}\n\n# 错误处理函数\nhandle_error() {\n    log_error "构建失败: $1"\n    log_error "错误发生在: $(caller)"\n    # 清理资源\n    rm -rf /tmp/* /var/tmp/*\n    exit 1\n}\n\n# 设置错误陷阱\ntrap "handle_error \"命令执行失败\"" ERR\n' > /etc/profile.d/error_handling.sh && \
-    chmod +x /etc/profile.d/error_handling.sh && \
-    source /etc/profile.d/error_handling.sh
-
-# 安装基础依赖并更新系统包
-RUN log_info "更新系统包" && \
-    apt-get update && \
-    apt-get upgrade -y && \
-    apt-get install -y --no-install-recommends \n        ca-certificates \n        curl \n        git \n        && \
-    apt-get clean && \
-    rm -rf /var/lib/apt/lists/*
-
-# 创建非root用户
-RUN log_info "创建非root用户" && \
-    groupadd -r ascend && \
-    useradd -r -g ascend -m -d /home/ascend -s /bin/bash ascend && \
-    chown -R ascend:ascend /home/ascend
+# 设置环境变量
+ENV CANN_VERSION=${CANN_VERSION}
 
 COPY tmp/cann${CANN_VERSION}/${CANN_PREFIX}*${PACKAGE_SUFFIX} /tmp/
 
 ## 获取当前pkgs目录下的所有文件信息，后续使用作为增量对比
-RUN log_info "获取初始pkgs目录信息" && \
-    ls -l /opt/mamba/pkgs/ | awk '{print $6, $7, $8, $9}' | sort > /tmp/before_pkgs || handle_error "获取初始pkgs目录信息失败"
+RUN ls -l /opt/mamba/pkgs/ | awk '{print $6, $7, $8, $9}' | sort > /tmp/before_pkgs || handle_error "获取初始pkgs目录信息失败"
 
 # 创建mamba环境并设置shell
-RUN log_info "创建mamba环境: ${MAMBA_ENV}" && \
-    mamba create -n $MAMBA_ENV python=3.11 -y && \
-    mamba clean -a -y || handle_error "创建mamba环境失败"
+RUN mamba create -n $MAMBA_ENV python=3.11 -y && \
+    mamba clean -a -y
 
 SHELL ["mamba","run","-n","ascend-torch","/bin/bash", "-o", "pipefail", "-c"]
 
 ### ascend-toolkit安装依赖python环境
-RUN log_info "安装ascend-toolkit" && \
-    pkg_name="${CANN_PREFIX}toolkit_${CANN_VERSION}${PACKAGE_SUFFIX}" && \
+RUN pkg_name="${CANN_PREFIX}toolkit_${CANN_VERSION}${PACKAGE_SUFFIX}" && \
     pkg_file="/tmp/${pkg_name}" && \
     if [ ! -f "$pkg_file" ]; then \
         handle_error "CANN包文件不存在: $pkg_file"; \
@@ -65,8 +44,7 @@ RUN log_info "安装ascend-toolkit" && \
     "$pkg_file" --install --install-for-all --quiet && \
     rm -f "$pkg_file" || handle_error "安装ascend-toolkit失败"
 
-RUN log_info "安装CANN ops包" && \
-    if [ "${DEVICE}" = "a2" ]; then \
+RUN if [ "${DEVICE}" = "a2" ]; then \
         pkg_name="${CANN_PREFIX}910b-ops_${CANN_VERSION}${PACKAGE_SUFFIX}"; \
     else \
         pkg_name="${CANN_PREFIX}A3-ops_${CANN_VERSION}${PACKAGE_SUFFIX}"; \
@@ -80,8 +58,7 @@ RUN log_info "安装CANN ops包" && \
     "$pkg_file" --install --install-for-all --quiet && \
     rm -f "$pkg_file" || handle_error "安装CANN ops包失败"
 
-RUN log_info "安装CANN nnal包" && \
-    pkg_name="${CANN_PREFIX}nnal_${CANN_VERSION}${PACKAGE_SUFFIX}" && \
+RUN pkg_name="${CANN_PREFIX}nnal_${CANN_VERSION}${PACKAGE_SUFFIX}" && \
     pkg_file="/tmp/${pkg_name}" && \
     if [ ! -f "$pkg_file" ]; then \
         handle_error "CANN nnal包文件不存在: $pkg_file"; \
@@ -100,8 +77,7 @@ RUN log_info "安装CANN nnal包" && \
 ## 当前opp整体5.1G,把其拆分多份，分别copy到新的layer
 ## DEVICE_PLACE_HOLDER 替换为实际的设备类型，为了兼容A2/A3的构建，实际会临时生成tmp.dockerfile
 ## 可以考虑使用rsync -av进行优化
-RUN log_info "拆分CANN包文件" && \
-    mv /usr/local/Ascend/cann-${CANN_VERSION}/opp/built-in/op_impl/ai_core/tbe/kernel/DEVICE_PLACE_HOLDER/ops_legacy /tmp/ops_legacy && \
+RUN mv /usr/local/Ascend/cann-${CANN_VERSION}/opp/built-in/op_impl/ai_core/tbe/kernel/DEVICE_PLACE_HOLDER/ops_legacy /tmp/ops_legacy && \
     mv /usr/local/Ascend/cann-${CANN_VERSION}/opp/built-in/op_impl/ai_core/tbe/kernel/DEVICE_PLACE_HOLDER /tmp/ops && \
     mv /usr/local/Ascend/cann-${CANN_VERSION}/opp /tmp/ && \
     mv /usr/local/Ascend/cann-${CANN_VERSION}/tools /tmp/ || handle_error "拆分CANN包文件失败"
@@ -113,8 +89,7 @@ RUN log_info "创建requirements目录" && \
 
 COPY requirements/* ${REQUIREMENTS_DIR}/
 
-RUN log_info "安装Python基础依赖" && \
-    if [ ! -f "${REQUIREMENTS_DIR}/common.txt" ]; then \
+RUN if [ ! -f "${REQUIREMENTS_DIR}/common.txt" ]; then \
         handle_error "common.txt文件不存在"; \
     fi && \
     uv pip install -r ${REQUIREMENTS_DIR}/common.txt --no-cache-dir && \
@@ -124,8 +99,7 @@ RUN log_info "安装Python基础依赖" && \
 COPY tmp/torch_npu/. /tmp/
 COPY tmp/mindstudio_jupyter/. /tmp/
 
-RUN log_info "安装torch_npu和mindstudio_jupyter" && \
-    if [ "$TARGETARCH" = "amd64" ]; then \
+RUN if [ "$TARGETARCH" = "amd64" ]; then \
         torch_whl=$(ls /tmp/torch_npu-2.9.0*_x86_64.whl 2>/dev/null) && \
         jupyter_whl=$(ls /tmp/mindstudio_insight_jupyterlab-8.2.1-py3-none-linux_x86_64.whl 2>/dev/null) && \
         if [ -z "$torch_whl" ]; then \
@@ -158,8 +132,7 @@ RUN log_info "安装torch_npu和mindstudio_jupyter" && \
     rm -rf /tmp/torch_npu-*.whl /tmp/mindstudio_insight_jupyterlab-*.whl || handle_error "安装torch_npu和mindstudio_jupyter失败"
 
 # 克隆并安装yunchang和diffusers
-RUN log_info "克隆并安装yunchang和diffusers" && \
-    mkdir -p $WORKSPACE && cd $WORKSPACE && \
+RUN mkdir -p $WORKSPACE && cd $WORKSPACE && \
     git clone --depth 1 https://gitcode.com/leland17/yunchang.git && \
     cd yunchang && \
     uv pip install -e . --no-cache-dir && \
@@ -173,8 +146,7 @@ RUN log_info "克隆并安装yunchang和diffusers" && \
     uv cache clean || handle_error "克隆并安装yunchang和diffusers失败"
 
 ### 增量复制对应mamba pkgs的内容到新的layer
-RUN log_info "增量复制mamba pkgs" && \
-    ls -l /opt/mamba/pkgs/ | awk '{print $6, $7, $8, $9}' | sort > /tmp/after_pkgs && \
+RUN ls -l /opt/mamba/pkgs/ | awk '{print $6, $7, $8, $9}' | sort > /tmp/after_pkgs && \
     add_files=$(comm -13 /tmp/before_pkgs /tmp/after_pkgs | awk '{print $4}') && \
     echo "当前新增的pkgs文件为: ${add_files}" && \
     mkdir -p /pkgs && \
@@ -202,19 +174,13 @@ ARG DEST_IMAGE=place_holder \
     CANN_VERSION=place_holder \
     DEVICE=place_holder
 
-# 错误处理函数
-RUN echo '\n# 错误处理函数\nset -e\nset -x\n\n# 日志函数\nlog_info() {\n    echo "[INFO] $(date +\"%Y-%m-%d %H:%M:%S\") $1"\n}\n\nlog_error() {\n    echo "[ERROR] $(date +\"%Y-%m-%d %H:%M:%S\") $1" >&2\n}\n\n# 错误处理函数\nhandle_error() {\n    log_error "构建失败: $1"\n    log_error "错误发生在: $(caller)"\n    # 清理资源\n    rm -rf /tmp/* /var/tmp/*\n    exit 1\n}\n\n# 设置错误陷阱\ntrap "handle_error \"命令执行失败\"" ERR\n' > /etc/profile.d/error_handling.sh && \
-    chmod +x /etc/profile.d/error_handling.sh && \
-    source /etc/profile.d/error_handling.sh
-
 COPY tmp/ascend_install.md /opt/ascend_install.md
 LABEL name="${DEST_IMAGE}" \
       description="${DEST_DESCRIPTION}" \
       authors="${AUTHOR}"
 
 # 设置环境变量和配置
-RUN log_info "设置环境变量和配置" && \
-    mkdir -p /usr/local/Ascend /etc/Ascend && \
+RUN mkdir -p /usr/local/Ascend /etc/Ascend && \
     echo "Install_Path=/usr/local/Ascend" > /etc/Ascend/ascend_cann_install.info && \
     INFO=Toolkit_InstallPath=/usr/local/Ascend/cann-${CANN_VERSION} && \
     echo ${INFO} >> /etc/Ascend/ascend_cann_install.info && \
@@ -225,8 +191,7 @@ RUN log_info "设置环境变量和配置" && \
     echo 'export PATH=/opt/mamba/envs/ascend-torch/bin:$PATH' >> ~/.bashrc || handle_error "设置环境变量和配置失败"
 
 # 复制CANN相关文件
-RUN log_info "复制CANN相关文件" && \
-    mkdir -p /usr/local/Ascend/ascend-toolkit /usr/local/Ascend/cann-${CANN_VERSION} /usr/local/Ascend/nnal /etc/Ascend || handle_error "创建CANN目录结构失败"
+RUN mkdir -p /usr/local/Ascend/ascend-toolkit /usr/local/Ascend/cann-${CANN_VERSION} /usr/local/Ascend/nnal /etc/Ascend || handle_error "创建CANN目录结构失败"
 
 COPY --from=builder /usr/local/Ascend/ascend-toolkit /usr/local/Ascend/ascend-toolkit
 COPY --from=builder /usr/local/Ascend/cann-${CANN_VERSION}/ /usr/local/Ascend/cann-${CANN_VERSION}/
@@ -244,8 +209,7 @@ RUN log_info "创建CANN符号链接" && \
 COPY --from=builder $WORKSPACE $WORKSPACE
 
 # 设置环境变量
-RUN log_info "设置ASCEND环境变量" && \
-    export ASCEND_TOOLKIT_HOME=/usr/local/Ascend/ascend-toolkit/latest && \
+RUN export ASCEND_TOOLKIT_HOME=/usr/local/Ascend/ascend-toolkit/latest && \
     export LD_LIBRARY_PATH=/usr/local/Ascend/driver/lib64/common/:/usr/local/Ascend/driver/lib64/driver/:$LD_LIBRARY_PATH && \
     export LD_LIBRARY_PATH=${ASCEND_TOOLKIT_HOME}/lib64:${ASCEND_TOOLKIT_HOME}/lib64/plugin/opskernel:${ASCEND_TOOLKIT_HOME}/lib64/plugin/nnengine:${ASCEND_TOOLKIT_HOME}/opp/built-in/op_impl/ai_core/tbe/op_tiling:$LD_LIBRARY_PATH && \
     export LD_LIBRARY_PATH=${ASCEND_TOOLKIT_HOME}/tools/aml/lib64:${ASCEND_TOOLKIT_HOME}/tools/aml/lib64/plugin:$LD_LIBRARY_PATH && \
@@ -317,40 +281,24 @@ COPY requirements/ ${REQUIREMENTS_DIR}/
 COPY tmp/nodejs/node-linux-${TARGETARCH} /usr/share/node-linux-${TARGETARCH}
 ENV PATH=$PATH:/usr/share/node-linux-${TARGETARCH}/bin
 
-RUN log_info "安装npm包" && \
-    echo "registry=https://mirrors.huaweicloud.com/repository/npm/" > ~/.npmrc && \
+RUN echo "registry=https://mirrors.huaweicloud.com/repository/npm/" > ~/.npmrc && \
     npm install -g prebuild-install --build-from-source=false && \
     npm install -g wstunnel && \
     # 清理npm缓存
     npm cache clean --force || handle_error "安装npm包失败"
 
 ### 把当前的pip软件导出存档
-RUN log_info "导出pip依赖" && \
-    mkdir -p /opt/requirements && \
+RUN mkdir -p /opt/requirements && \
     /opt/mamba/envs/${MAMBA_ENV}/bin/pip freeze > /opt/requirements/${MAMBA_ENV}.txt && \
     # 清理临时文件
     rm -rf /tmp/* /var/tmp/* ~/.npmrc ~/.bash_history || handle_error "导出pip依赖失败"
 
-# 创建并设置必要的目录权限
-RUN log_info "设置目录权限" && \
-    mkdir -p /workspace /tmp /var/tmp && \
-    chown -R ascend:ascend /workspace /tmp /var/tmp && \
-    chmod -R 755 /workspace /tmp /var/tmp
-
 # 构建完成后执行健康检查
-RUN log_info "构建完成，执行健康检查" && \
-    echo "健康检查: 验证环境配置" && \
+RUN echo "健康检查: 验证环境配置" && \
     echo "ASCEND_TOOLKIT_HOME: $ASCEND_TOOLKIT_HOME" && \
     echo "ATB_HOME_PATH: $ATB_HOME_PATH" && \
     echo "Python版本: $(python --version)" && \
     echo "构建成功完成！"
 
-# 切换到非root用户
-USER ascend
-
 # 设置工作目录
 WORKDIR /workspace
-
-# 健康检查
-HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-    CMD python -c "import torch; import torch_npu; print('Environment check passed')" || exit 1

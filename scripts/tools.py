@@ -69,7 +69,7 @@ def batch_download(files):
             except Exception as exc:
                 logger.error(f"❌ 下载失败 {url}: {exc}")
 
-def conntainer_2_cpu(arch: str) -> str:
+def container_2_cpu(arch: str) -> str:
     """
     将常见架构字符串映射为内部使用的架构名。
     amd64 -> x86_64
@@ -221,13 +221,23 @@ def download_sii():
     download_cpu_arch_file(download_url, pkg_file)
     run_command(f"chmod +x {pkg_file}")
 
+def resolve_env_var(value):
+    """解析环境变量"""
+    import re
+    pattern = r'\$\{([^:}]+)(?::-([^}]*))?\}'
+    def replace_var(match):
+        var_name = match.group(1)
+        default_value = match.group(2) if match.group(2) else ''
+        return os.environ.get(var_name, default_value)
+    return re.sub(pattern, replace_var, value)
+
 def download_if_neccessary(index, container_arch):
     cpu_archs = []
     if container_arch is None:
         cpu_archs.append("x86_64")
         cpu_archs.append("aarch64")
     else:
-        cpu_archs.append(conntainer_2_cpu(container_arch))
+        cpu_archs.append(container_2_cpu(container_arch))
     
     for cpu_arch in cpu_archs:
         if index == 1:
@@ -237,7 +247,9 @@ def download_if_neccessary(index, container_arch):
         elif index == 2:
             download_latest_miniforge(cpu_arch)
         elif index == 4:
-            download_cann(get_software_version("cann").upper(), cpu_arch)
+            cann_version = get_software_version("cann")
+            resolved_cann_version = resolve_env_var(cann_version)
+            download_cann(resolved_cann_version, cpu_arch)
             download_mindstudio_jupyterlab(cpu_arch)
             download_torch_npu()
         elif index == 5:
