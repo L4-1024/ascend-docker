@@ -161,6 +161,7 @@ def download_mindie(cpu_arch):
     prefix = "Ascend"
     linux_arch = f"linux-{cpu_arch}"
     mindie_version = get_software_version("mindie")
+    mindie_version = resolve_env_var(mindie_version)
     
     for pkg in pkgs:
         pkg_name = f"{prefix}-{pkg}_{mindie_version}_{linux_arch}_abi1.run"
