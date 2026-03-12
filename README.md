@@ -52,8 +52,12 @@ docker pull --platform=amd64 swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend
 
 ## 最新版本进展
 - [2026.03.12] 
-   - 发布v3.2版本，更新软件环境至PyTorch:2.9.0、CANN:8.5.1、OpenClaw:2026.3.2等
+   - 发布v3.2版本，支持ascend-agent能力，更新软件环境至CANN:8.5.1、OpenClaw:2026.3.2等
    - 支持ModelArts平台上运行
+   - 新增ascend-agent镜像配置（7号镜像），集成openclaw智能体软件
+   - 添加claude-code-router、efficient-ai-infrastructure等依赖
+   - 优化构建系统，支持并行构建和多设备构建
+   - 完善容器环境，添加SSH公钥配置、SII二进制文件等
 - [2026.02.26] 发布v3.1版本，支持A3镜像构建，更新软件环境至transformers:4.57.6、sglang:0.5.9、vllm:0.14.1等
 - [2026.02.26] 发布v3.0版本，更新软件环境至transformers:5.2.0、sglang:0.5.9、vllm:0.14.1等
 - [2026.01.29] 支持昇腾首个多模态音视频一体生成模型MOVA的推理和训练，参考：[MOVA](https://github.com/OpenMOSS/MOVA/blob/feat/npu/ASCEND_SUPPORTS.md)
@@ -237,6 +241,7 @@ ascend-docker/
    - `parallel_builder.py`：支持并行构建，提高构建效率
    - `dependency_manager.py`：管理构建依赖
    - `multi_device_builder.py`：支持多设备类型的构建
+   - `config_manager.py`：配置管理脚本
 
 3. **config/**：包含配置文件，其中：
    - `software.json`：定义软件栈的名称和版本
@@ -326,7 +331,7 @@ git clone https://gitcode.com/Ascend-SACT/ascend-docker.git && cd ascend-docker
 - 4. 叠加cann镜像构建，并提供`ascend-torch`环境
 - 5. 叠加ascend mind系列软件镜像构建，并提供`ascend-mind`环境
 - 6. 叠加ascend sglang/vllm等软件镜像构建，并提供`ascend-infer`环境
-- 7. 叠加ascend openclaw等智能体软件构建
+- 7. 叠加ascend openclaw等智能体软件构建，并提供`ascend-agent`环境
 
 **构建示例：**
 本地构建amd64架构下的test镜像, 如果宿主机是amd64则构建完成后docker image ls可以查看; 如果是arm64则需要在arm64架构下运行。
@@ -337,4 +342,15 @@ git clone https://gitcode.com/Ascend-SACT/ascend-docker.git && cd ascend-docker
 构建双架构(x86/arm64)镜像test, 并且推送SWR仓库；注：当前推送SWR仓库swr.cn-north-4.myhuaweicloud.com/ascend-sact)需要先认证，暂不开放。
 ```bash
 ./build.sh test
+```
+
+构建npu相关镜像（包括1,2,4,5,6,7）：
+```bash
+./build.sh npu
+```
+
+构建特定设备类型的镜像：
+```bash
+./build.sh --device a2 npu  # 构建A2设备的npu镜像
+./build.sh --device a3 npu  # 构建A3设备的npu镜像
 ```
