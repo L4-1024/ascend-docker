@@ -1,12 +1,12 @@
 # 构建完成后可使用以下命令保存镜像，此处仅为示例说明，实际使用需在命令行执行
 ## 参考 https://github.com/docker/buildx/releases
 
-# 设置错误处理和日志记录
-SHELL ["/bin/bash", "-o", "pipefail", "-c"]
-
 # 基于镜像仓库的Ubuntu 24.04基础镜像构建
 ARG BASE_IMAGE=place_holder
 FROM ${BASE_IMAGE}
+
+# 设置错误处理和日志记录
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 ARG TARGETARCH  # Docker Buildx自动注入的架构变量,值为amd64/arm64等
 
@@ -14,10 +14,6 @@ ARG DEST_IMAGE=place_holder \
     DEST_DESCRIPTION=place_holder \
     AUTHOR=place_holder
 
-# 错误处理函数
-RUN echo '\n# 错误处理函数\nset -e\nset -x\n\n# 日志函数\nlog_info() {\n    echo "[INFO] $(date +\"%Y-%m-%d %H:%M:%S\") $1"\n}\n\nlog_error() {\n    echo "[ERROR] $(date +\"%Y-%m-%d %H:%M:%S\") $1" >&2\n}\n\n# 错误处理函数\nhandle_error() {\n    log_error "构建失败: $1"\n    log_error "错误发生在: $(caller)"\n    # 清理资源\n    rm -rf /tmp/* /var/tmp/*\n    exit 1\n}\n\n# 设置错误陷阱\ntrap "handle_error \"命令执行失败\"" ERR\n' > /etc/profile.d/error_handling.sh && \
-    chmod +x /etc/profile.d/error_handling.sh && \
-    source /etc/profile.d/error_handling.sh
 
 COPY tmp/ascend_install.md /opt/ascend_install.md
 LABEL name="${DEST_IMAGE}" \
@@ -29,8 +25,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 
 # 更新系统软件源并安装基础依赖
 # 备份原有的软件源配置文件
-RUN log_info "配置软件源" && \
-    mv /etc/apt/sources.list /etc/apt/sources.list.bak && \
+RUN mv /etc/apt/sources.list /etc/apt/sources.list.bak && \
     mkdir -p /etc/apt/sources.list.d && \
     { \
       echo 'Types: deb deb-src'; \
@@ -57,8 +52,7 @@ location = "docker.io"
   location = "hub-mirror.c.163.com"
 EOF
 
-RUN log_info "安装基础依赖" && \
-    stdbuf -oL -eL bash -c 'apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y \
+RUN stdbuf -oL -eL bash -c 'apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y \
         git \
         git-lfs \
         openssh-server \
@@ -104,21 +98,22 @@ RUN log_info "安装基础依赖" && \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* \
     && rm -rf /var/tmp/* \
-    && rm -rf /tmp/*' || handle_error "安装基础依赖失败"
+    && rm -rf /tmp/*' 
 
-RUN log_info "复制工具文件" && \
-    if [ ! -f "tmp/uv/uv-${TARGETARCH}-unknown-linux-gnu/uv" ]; then \
-        handle_error "uv工具文件不存在"; \
+# 复制工具文件到容器内
+COPY tmp/uv /tmp/uv
+COPY tmp/nullclaw /tmp/nullclaw
+
+# 复制工具文件
+RUN if [ "$TARGETARCH" = "amd64" ]; then \
+        UV_ARCH="x86_64"; \
+    elif [ "$TARGETARCH" = "arm64" ]; then \
+        UV_ARCH="aarch64"; \
     fi && \
-    if [ ! -f "tmp/nullclaw/nullclaw-linux-${TARGETARCH}.bin" ]; then \
-        handle_error "nullclaw工具文件不存在"; \
-    fi || handle_error "检查工具文件失败"
+    cp -f /tmp/uv/uv-${UV_ARCH}-unknown-linux-gnu/* /usr/local/bin/ && \
+    cp -f /tmp/nullclaw/nullclaw-linux-${TARGETARCH}.bin /usr/local/bin/nullclaw
 
-COPY tmp/uv/uv-${TARGETARCH}-unknown-linux-gnu/* /usr/local/bin/
-COPY tmp/nullclaw/nullclaw-linux-${TARGETARCH}.bin /usr/local/bin/nullclaw
-
-RUN log_info "配置系统环境" && \
-    echo '[storage]' > /etc/containers/storage.conf && \
+RUN echo '[storage]' > /etc/containers/storage.conf && \
     echo 'driver = "vfs"' >> /etc/containers/storage.conf && \
     echo 'runroot = "/run/containers/storage"' >> /etc/containers/storage.conf && \
     echo 'graphroot = "/var/lib/containers/storage"' >> /etc/containers/storage.conf && \
@@ -133,11 +128,10 @@ RUN log_info "配置系统环境" && \
     echo 'LC_ALL=C.UTF-8' >> /etc/locale.conf && \
     dpkg -l > /opt/apt_packages.txt && \
     touch /usr/local/bin/start.sh && \
-    chmod +x /usr/local/bin/start.sh || handle_error "配置系统环境失败"
+    chmod +x /usr/local/bin/start.sh
 
 # 构建完成后执行健康检查
-RUN log_info "构建完成，执行健康检查" && \
-    echo "健康检查: 验证系统配置" && \
+RUN echo "健康检查: 验证系统配置" && \
     echo "系统版本: $(lsb_release -a 2>/dev/null || cat /etc/os-release)" && \
     echo "架构: $TARGETARCH" && \
     echo "UV版本: $(uv --version 2>/dev/null || echo 'UV not found')" && \
