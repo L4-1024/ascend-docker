@@ -51,6 +51,7 @@ docker pull --platform=amd64 swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend
 本仓的目的主要是围绕易用性和性能方面，提供昇腾上开箱即用和易用的大模型的配套软件能力支持。
 
 ## 最新版本进展
+- [2026.03.12] 发布v3.2版本，更新软件环境至PyTorch:2.9.0、CANN:8.5.1、OpenClaw:2026.3.2等
 - [2026.02.26] 发布v3.1版本，支持A3镜像构建，更新软件环境至transformers:4.57.6、sglang:0.5.9、vllm:0.14.1等
 - [2026.02.26] 发布v3.0版本，更新软件环境至transformers:5.2.0、sglang:0.5.9、vllm:0.14.1等
 - [2026.01.29] 支持昇腾首个多模态音视频一体生成模型MOVA的推理和训练，参考：[MOVA](https://github.com/OpenMOSS/MOVA/blob/feat/npu/ASCEND_SUPPORTS.md)
@@ -64,15 +65,15 @@ docker pull --platform=amd64 swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend
 1. CANN/Python/Ubuntu版本能力协同开源社区[cann-container-image](https://github.com/Ascend/cann-container-image)
 2. 大批量支持昇腾自研mind系列训练框架
 3. 切换基于github/action 或者gitcode的CI/CD流程
-5. 支持verl的强化学习组件
-6. 扩展更多模型的支持和优化
+4. 支持verl的强化学习组件
+5. 扩展更多模型的支持和优化
 
 ## 整体项目介绍
-容器镜像对外支持三种环境不同场景下的隔离运行：
+容器镜像对外支持四种环境不同场景下的隔离运行：
 - 昇腾自研训推软件栈：`ascend-mind`系列，包括mindspeed-mm、mindspeed、mindie等
 - 昇腾开源推理软件栈：`ascend-infer`系列，包括mindspore、vllm等，当前最典型的应用场景
 - 原生torch类软件栈：`ascend-torch`系列，包括多模态生成、小模型以及三方框架系列训推场景，基于原生pytorch使能
-- 昇腾智能体软件栈：`ascend-agent`系列，包括openclaw,opencode等智能体软件，使能底层模型的推理和训练
+- 昇腾智能体软件栈：`ascend-agent`系列，包括openclaw、opencode等智能体软件，使能底层模型的推理和训练
 
 
 
@@ -197,6 +198,7 @@ ascend-docker/
 │   ├── 4-ascend-torch.dockerfile  # Ascend Torch环境
 │   ├── 5-ascend-mind.dockerfile   # Ascend Mind环境
 │   ├── 6-ascend-infer.dockerfile  # Ascend推理环境
+│   ├── 7-ascend-agent.dockerfile  # Ascend智能体环境
 │   └── test.dockerfile            # 测试镜像
 ├── scripts/               # 构建脚本目录
 │   ├── build.py                  # 主构建脚本
@@ -283,52 +285,54 @@ docker buildx inspect multi-arch-builder --bootstrap
 ```
 
 ### 执行构建脚本
-拉取最新代码并且进入到dockerfiles目录下
+拉取最新代码并且进入到项目根目录下
 ```bash
-git clone https://github.com/ascend/ascend-docker.git && cd ascend-docker/dockerfiles
+git clone https://github.com/ascend/ascend-docker.git && cd ascend-docker
 ```
-整体dockerfiles的目录包括docker的描述文件，以及构建代码。
-- 入口是`build.py`, 该脚本会根据用户指定的参数，来构建对应的docker镜像
-- `tools.py`当前被`build.py`调用，提供构建前的软件下载并且缓存等工具能力
+整体项目目录包括docker的描述文件，以及构建代码。
+- 入口是`build.sh`, 该脚本会根据用户指定的参数，来构建对应的docker镜像
 - `software.json`是软件栈的描述文件，包括软件栈的名称，版本
 - `config.json`是构建不同层次镜像的依赖描述文件
 
 **构建说明**
 ```bash
-usage: build.py [-a {amd64,arm64}] [-d {a2,a3,all}] [-p] [--no-parallel] [-w WORKERS] [-h] [{1,2,3,4,5,6,test,npu} ...]
+用法: ./build.sh [选项] [构建目标...]
 
-Docker 镜像批量构建脚本
+构建目标:
+  1        ubuntu基础镜像
+  2        叠加python镜像构建
+  3        叠加cuda镜像构建
+  4        叠加cann镜像构建，并提供ascend-torch环境
+  5        叠加ascend mind系列软件镜像构建，并提供ascend-mind环境
+  6        叠加ascend sglang/vllm等软件镜像构建，并提供ascend-infer环境
+  7        叠加ascend openclaw等智能体软件构建，并提供ascend-agent环境
+  test     测试镜像
+  npu      构建npu相关镜像 [1,2,4,5,6,7]
 
-positional arguments:
-  {1,2,3,4,5,6,test,npu}
-                        指定要构建的版本，可一次指定多个，留空则默认构建 npu [1-6]序列
-
-options:
-  -a, --arch {amd64,arm64}
-                        指定构建的目标架构，若不指定则使用默认多架构配置,并且推送SWR仓库; 开发环境选择amd64或者arm64
-  -d, --device {a2,a3,all}
-                        指定设备类型，默认为 all（同时构建 a2 和 a3），特殊情况可指定单个设备类型
-  -p, --parallel        启用并行构建模式（默认启用），使用 --no-parallel 禁用
-  --no-parallel         禁用并行构建模式，使用串行构建
-  -w, --workers WORKERS
-                        并行构建的最大工作线程数，默认为2
-  -h, --help            显示帮助信息并退出
+选项:
+  -a, --arch {amd64,arm64}    指定构建的目标架构，若不指定则使用默认多架构配置
+  -d, --device {a2,a3,all}     指定设备类型，默认为 all（同时构建 a2 和 a3）
+  -p, --parallel               启用并行构建模式（默认启用）
+  --no-parallel                禁用并行构建模式，使用串行构建
+  -w, --workers WORKERS        并行构建的最大工作线程数，默认为2
+  -h, --help                   显示帮助信息并退出
 ```
-镜像 1-6 参数说明, npu即表示1,2,4,5,6
+镜像 1-7 参数说明, npu即表示1,2,4,5,6,7
 - 1. ubuntu基础镜像
 - 2. 叠加python镜像构建
 - 3. 叠加cuda镜像构建
 - 4. 叠加cann镜像构建，并提供`ascend-torch`环境
 - 5. 叠加ascend mind系列软件镜像构建，并提供`ascend-mind`环境
 - 6. 叠加ascend sglang/vllm等软件镜像构建，并提供`ascend-infer`环境
+- 7. 叠加ascend openclaw等智能体软件构建，并提供`ascend-agent`环境
 
 **构建示例：**
 本地构建amd64架构下的test镜像, 如果宿主机是amd64则构建完成后docker image ls可以查看; 如果是arm64则需要在arm64架构下运行。
 ```bash
-python build.py --arch amd64 test
+./build.sh --arch amd64 test
 ```
 
 构建双架构(x86/arm64)镜像test, 并且推送SWR仓库；注：当前推送SWR仓库swr.cn-north-4.myhuaweicloud.com/ascend-sact)需要先认证，暂不开放。
 ```bash
-python build.py test
+./build.sh test
 ```
