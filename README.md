@@ -51,7 +51,9 @@ docker pull --platform=amd64 swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend
 本仓的目的主要是围绕易用性和性能方面，提供昇腾上开箱即用和易用的大模型的配套软件能力支持。
 
 ## 最新版本进展
-- [2026.03.12] 发布v3.2版本，更新软件环境至PyTorch:2.9.0、CANN:8.5.1、OpenClaw:2026.3.2等
+- [2026.03.12] 
+   - 发布v3.2版本，更新软件环境至PyTorch:2.9.0、CANN:8.5.1、OpenClaw:2026.3.2等
+   - 支持ModelArts平台上运行
 - [2026.02.26] 发布v3.1版本，支持A3镜像构建，更新软件环境至transformers:4.57.6、sglang:0.5.9、vllm:0.14.1等
 - [2026.02.26] 发布v3.0版本，更新软件环境至transformers:5.2.0、sglang:0.5.9、vllm:0.14.1等
 - [2026.01.29] 支持昇腾首个多模态音视频一体生成模型MOVA的推理和训练，参考：[MOVA](https://github.com/OpenMOSS/MOVA/blob/feat/npu/ASCEND_SUPPORTS.md)
