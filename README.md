@@ -287,7 +287,7 @@ docker buildx inspect multi-arch-builder --bootstrap
 ### 执行构建脚本
 拉取最新代码并且进入到项目根目录下
 ```bash
-git clone https://github.com/ascend/ascend-docker.git && cd ascend-docker
+git clone https://gitcode.com/Ascend-SACT/ascend-docker.git && cd ascend-docker
 ```
 整体项目目录包括docker的描述文件，以及构建代码。
 - 入口是`build.sh`, 该脚本会根据用户指定的参数，来构建对应的docker镜像
@@ -324,7 +324,7 @@ git clone https://github.com/ascend/ascend-docker.git && cd ascend-docker
 - 4. 叠加cann镜像构建，并提供`ascend-torch`环境
 - 5. 叠加ascend mind系列软件镜像构建，并提供`ascend-mind`环境
 - 6. 叠加ascend sglang/vllm等软件镜像构建，并提供`ascend-infer`环境
-- 7. 叠加ascend openclaw等智能体软件构建，并提供`ascend-agent`环境
+- 7. 叠加ascend openclaw等智能体软件构建
 
 **构建示例：**
 本地构建amd64架构下的test镜像, 如果宿主机是amd64则构建完成后docker image ls可以查看; 如果是arm64则需要在arm64架构下运行。
