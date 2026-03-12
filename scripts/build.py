@@ -51,9 +51,6 @@ COMMON_SYSTEM_PARAM = [
     "--network=host",
     "--memory=64g",
     "--memory-swap=-1",
-    "--cache-from=type=local,src=/root/.cache/docker_buildx",
-    "--cache-to=type=local,dest=/root/.cache/docker_buildx,mode=max",
-    "--build-arg", "BUILDKIT_INLINE_CACHE=1",
     "--build-arg", "BUILDKIT_KEEP_DIRS=1",
 ]
 
@@ -86,10 +83,11 @@ def get_build_params(index, device):
 
 def get_dest_image(build_params, tag, arch=None):
     """获取目标镜像名称"""
+    # 先解析tag中的环境变量
+    if tag is not None:
+        tag = resolve_env_var(tag)
     if tag is None or tag == "":
         tag = GLOBAL_TAG
-    # 解析tag中的环境变量
-    tag = resolve_env_var(tag)
     software_path = os.path.join(PROJECT_ROOT, "config", "software.json")
     with open(software_path, "r", encoding="utf-8") as f:
         software_info = json.load(f)
@@ -143,6 +141,46 @@ def get_base_image(index, arch, device):
         )
         return base_image
 
+def extract_default_version(software_info, key):
+    """从software.json中提取默认版本值"""
+    logger.info(f"{key} is empty, trying to get default from software.json")
+    # 首先尝试直接从软件名称对应的条目获取
+    sw_name = key.lower().replace("_version", "")
+    if sw_name in software_info:
+        version_str = software_info[sw_name]["version"]
+        logger.info(f"{sw_name}_version from software.json: {version_str}")
+        # 使用字符串分割的方法提取默认值，避免正则表达式匹配失败的问题
+        if f"${key}:-" in version_str:
+            resolved_value = version_str.split(f"${key}:-" )[1].split("}")[0]
+            logger.info(f"Extracted default {key}: {resolved_value}")
+        else:
+            # 如果没有默认值格式，直接使用版本值
+            resolved_value = resolve_env_var(version_str)
+            logger.info(f"Resolved {key}: {resolved_value}")
+        return resolved_value
+    
+    # 如果直接找不到，尝试遍历所有软件条目
+    for sw_name, sw_info in software_info.items():
+        if isinstance(sw_info, dict) and "version" in sw_info:
+            version = sw_info["version"]
+            # 检查version中是否包含当前key的默认值
+            if f"${key}:-" in version:
+                # 提取默认值
+                import re
+                pattern = r'\$\{' + key + r':-([^}]*)\}'
+                match = re.search(pattern, version)
+                if match:
+                    resolved_value = match.group(1)
+                    logger.info(f"Extracted default {key} from {sw_name}: {resolved_value}")
+                    return resolved_value
+            elif f"${key}" in version:
+                # 如果只是简单的环境变量引用，尝试解析它
+                temp_value = resolve_env_var(version)
+                if temp_value:
+                    logger.info(f"Resolved {key} from {sw_name}: {temp_value}")
+                    return temp_value
+    return ""
+
 def get_build_args(key_value):
     """获取构建参数"""
     build_args = []
@@ -154,22 +192,14 @@ def get_build_args(key_value):
     for key, value in key_value.items():
         # 解析value中的环境变量
         resolved_value = resolve_env_var(value)
+        logger.info(f"Processing key: {key}, value: {value}, resolved_value: {resolved_value}")
         # 如果解析后的值为空，尝试从software.json中获取默认值
         if not resolved_value:
-            # 尝试从software.json中查找对应的默认值
-            for sw_name, sw_info in software_info.items():
-                if isinstance(sw_info, dict) and "version" in sw_info:
-                    version = sw_info["version"]
-                    # 检查version中是否包含当前key的默认值
-                    if f"${key}:-" in version:
-                        # 提取默认值
-                        import re
-                        match = re.search(rf'\${key}:-([^}]*)', version)
-                        if match:
-                            resolved_value = match.group(1)
-                            break
+            resolved_value = extract_default_version(software_info, key)
+        logger.info(f"Final value for {key}: {resolved_value}")
         build_args.append("--build-arg")
         build_args.append(f"{key}={resolved_value}")
+    logger.info(f"Final build args: {build_args}")
     return build_args
 
 def write_ascend_install_md(dest_image, build_params):
@@ -220,6 +250,9 @@ def build_single_image(arg, arch=None, device="a2"):
         if index == 4:
             ops = "ascend910b" if device == "a2" else "ascend910_93"
             tmp_dockerfile = os.path.join(PROJECT_ROOT, "tmp", f"tmp-{device}.dockerfile")
+            # 删除现有的临时文件，确保每次生成新的文件
+            if os.path.exists(tmp_dockerfile):
+                os.remove(tmp_dockerfile)
             os.system(f"sed 's/DEVICE_PLACE_HOLDER/{ops}/g' {dockerfile} > {tmp_dockerfile}")
             dockerfile = tmp_dockerfile
         
@@ -228,6 +261,8 @@ def build_single_image(arg, arch=None, device="a2"):
         param.replace("DEST_ARCH", arch) for param in SYSTEM_PARAM_WITH_ARCH
     ] if arch is not None else SYSTEM_PARAM_WITH_DOUBLE_ARCH.copy()
     system_params += COMMON_SYSTEM_PARAM
+    # 添加--no-cache参数，避免使用缓存的层
+    system_params.append("--no-cache")
     
     ### release image 代表发布 swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:{GLOBAL_TAG}
     ### release latest 代表发布 swr.cn-north-4.myhuaweicloud.com/ascend-sact/{custom_image_name}-{device}:latest
@@ -291,12 +326,13 @@ def build_single_image(arg, arch=None, device="a2"):
             # 将 subprocess.run 的结果写入日志文件并添加时间戳
             timestamp = time.strftime('%Y-%m-%d %H:%M:%S', time.localtime())
             log_file.write(f"\n--- 构建结果 [{timestamp}] ---\n")
-            log_file.write(f"returncode: {result.returncode}\n")
-            log_file.write(f"args: {result.args}\n")
+            log_file.write(f"构建状态: {'成功' if result.returncode == 0 else '失败'}\n")
+            log_file.write(f"返回码: {result.returncode}\n")
+            log_file.write(f"构建命令: {' '.join(result.args)}\n")
             if result.stdout is not None:
-                log_file.write(f"stdout: {result.stdout}\n")
+                log_file.write(f"标准输出: {result.stdout}\n")
             if result.stderr is not None:
-                log_file.write(f"stderr: {result.stderr}\n")
+                log_file.write(f"标准错误: {result.stderr}\n")
     except Exception as e:
         logger.error(f"执行Docker命令时发生异常: {str(e)}")
         return False

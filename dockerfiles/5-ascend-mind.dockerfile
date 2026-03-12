@@ -52,7 +52,7 @@ RUN uv pip install -r ${REQUIREMENTS_DIR}/common.txt
 ### 增量复制对应mamba pkgs的内容到新的layer
 RUN ls -l /opt/mamba/pkgs/ | awk '{print $6, $7, $8, $9}' | sort > /tmp/after_pkgs && \
     add_files=$(comm -13 /tmp/before_pkgs /tmp/after_pkgs |awk '{print $4}') && \
-    echo "当前新增的pkgs文件为: ${add_files}" && \
+    echo "当前新增的pkgs文件为: ${add_files}" && mkdir -p /pkgs/ && \
     for file in ${add_files}; do \
         if [ "$file" != "cache" ] && [ "$file" != "." ]; then \
             echo "当前遍历的增量文件：$file"; \
