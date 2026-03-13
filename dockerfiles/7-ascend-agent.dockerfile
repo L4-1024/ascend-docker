@@ -79,4 +79,4 @@ if [ ! -z ${default_group} ] && [ ${default_group} != "ma-group" ]; then \
     groupdel -f ${default_group}; \
 fi
 RUN groupadd -g 100 ma-group && useradd -d /home/ma-user -m -u 1000 -g 100 -s /bin/bash ma-user && chmod -R 750 /home/ma-user && chown -R 1000:100 /home/ma-user && usermod -aG root ma-user
-RUN echo "source /usr/local/Ascend/ascend-toolkit/set_env.sh" >> /home/ma-user/.bashrc && echo "source /usr/local/Ascend/ascend-toolkit/latest/share/info/ascendnpu-ir/bin/set_env.sh" >> /home/ma-user/.bashrc && echo "export source /usr/local/Ascend/nnal/atb/set_env.sh" >> /home/ma-user/.bashrc
+RUN echo "source /usr/local/Ascend/ascend-toolkit/set_env.sh" >> /home/ma-user/.bashrc && echo "source /usr/local/Ascend/ascend-toolkit/latest/share/info/ascendnpu-ir/bin/set_env.sh" >> /home/ma-user/.bashrc && echo "source /usr/local/Ascend/nnal/atb/set_env.sh" >> /home/ma-user/.bashrc

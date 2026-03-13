@@ -157,11 +157,17 @@ RUN mkdir -p /usr/local/Ascend /etc/Ascend && \
     echo "Install_Path=/usr/local/Ascend" > /etc/Ascend/ascend_cann_install.info && \
     INFO=Toolkit_InstallPath=/usr/local/Ascend/cann-${CANN_VERSION} && \
     echo ${INFO} >> /etc/Ascend/ascend_cann_install.info && \
-    echo 'export LD_LIBRARY_PATH=/usr/local/Ascend/driver/:$LD_LIBRARY_PATH' >> ~/.bashrc && \
-    echo 'export LD_LIBRARY_PATH=/usr/local/Ascend/driver/lib64/driver/:$LD_LIBRARY_PATH' >> ~/.bashrc && \
-    echo 'source /usr/local/Ascend/ascend-toolkit/set_env.sh' >> ~/.bashrc && \
-    echo 'source /usr/local/Ascend/nnal/atb/set_env.sh' >> ~/.bashrc && \
-    echo 'export PATH=/opt/mamba/envs/ascend-torch/bin:$PATH' >> ~/.bashrc
+RUN cat >> ~/.bashrc << 'EOF'
+export LD_LIBRARY_PATH=/usr/local/Ascend/driver/:$LD_LIBRARY_PATH
+export LD_LIBRARY_PATH=/usr/local/Ascend/driver/lib64/driver/:$LD_LIBRARY_PATH
+source /usr/local/Ascend/ascend-toolkit/set_env.sh
+source /usr/local/Ascend/nnal/atb/set_env.sh
+TARGET_PATH="/opt/mamba/envs/ascend-torch/bin"
+# 检查路径是否已存在于 PATH 中，不存在才添加
+if [[ ":$PATH:" != *":$TARGET_PATH:"* ]]; then
+    export PATH="$TARGET_PATH:$PATH"
+fi
+EOF
 
 # 复制CANN相关文件
 RUN mkdir -p /usr/local/Ascend/ascend-toolkit /usr/local/Ascend/cann-${CANN_VERSION} /usr/local/Ascend/nnal /etc/Ascend
