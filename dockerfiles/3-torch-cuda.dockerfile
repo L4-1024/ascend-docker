@@ -24,12 +24,12 @@ RUN wget https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86
     apt-get update && \
     apt-get -y install cuda-toolkit-12-9
     
-RUN pip3 install torch==2.9.0 torchvision torchaudio --index-url https://download.pytorch.org/whl/cu129 && \
-    pip3 install numpy && \
-    pip3 install accelerate==1.11.0 && \
-    pip3 install torchcodec==0.9.0 && \
-    pip3 install diffusers peft librosa audiotools yunchang && \
-    pip3 cache purge && \
+RUN uv pip install torch==2.9.0 torchvision torchaudio --index-url https://download.pytorch.org/whl/cu129 && \
+    uv pip install numpy && \
+    uv pip install accelerate==1.11.0 && \
+    uv pip install torchcodec==0.9.0 && \
+    uv pip install diffusers peft librosa audiotool yunchang && \
+    uv pip cache purge && \
     echo "conda activate torch" >> ~/.bashrc && \
     echo "export PATH=/usr/local/cuda-12.9/bin:$PATH" >> ~/.bashrc && \
     echo "export LD_LIBRARY_PATH=/usr/local/cuda-12.9/lib64:$LD_LIBRARY_PATH" >> ~/.bashrc
