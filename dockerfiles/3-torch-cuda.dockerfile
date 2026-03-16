@@ -24,7 +24,7 @@ RUN wget https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86
     apt-get update && \
     apt-get -y install cuda-toolkit-12-9
     
-RUN uv pip install torch==2.9.0 torchvision torchaudio --index-url https://download.pytorch.org/whl/cu129 && \
+RUN uv pip install torch==2.9.0 torchvision torchaudio --index-url https://download.pytorch.org/whl/cu129 --extra-index-url https://pypi.tuna.tsinghua.edu.cn/simple && \
     uv pip install numpy && \
     uv pip install accelerate==1.11.0 && \
     uv pip install torchcodec==0.9.0 && \
