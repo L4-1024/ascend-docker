@@ -99,8 +99,6 @@ prepare_build_targets() {
 get_software_version() {
     local software=$1
     local version=$(jq -r ".${software}.version" "$SOFTWARE_FILE" 2>/dev/null || echo "")
-    # 解析环境变量
-    version=$(echo "$version" | sed 's/\$\{\([^:}]*\):-\([^}]*\)\}/${\1:-\2}/g')
     version=$(eval echo "$version")
     echo "$version"
 }
@@ -271,7 +269,7 @@ build_single_image() {
                 else
                     base_softwares_with_version+=("$s")
                 fi
-            done
+            fi
         done
         
         base_image="swr.cn-north-4.myhuaweicloud.com/ascend-sact/$(IFS=-; echo "${base_softwares_with_version[*]}"):${base_tag}"
