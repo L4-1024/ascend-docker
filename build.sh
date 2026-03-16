@@ -167,12 +167,6 @@ build_single_image() {
             dest_image="swr.cn-north-4.myhuaweicloud.com/ascend-sact/$(IFS=-; echo "${softwares_with_version[*]}"):${tag}"
         fi
         
-        # 如果指定了架构，构建本地镜像
-        if [ -n "$arch" ]; then
-            base_name=$(basename "$dest_image" | cut -d: -f1)
-            dest_image="${base_name}:${tag}-${arch}"
-        fi
-        
         # 获取Dockerfile路径
         dockerfile="$PROJECT_ROOT/dockerfiles/${index}-${name}.dockerfile"
         
@@ -273,12 +267,6 @@ build_single_image() {
         done
         
         base_image="swr.cn-north-4.myhuaweicloud.com/ascend-sact/$(IFS=-; echo "${base_softwares_with_version[*]}"):${base_tag}"
-        
-        # 如果指定了架构，使用本地镜像
-        if [ -n "$arch" ]; then
-            base_base_name=$(basename "$base_image" | cut -d: -f1)
-            base_image="${base_base_name}:${base_tag}-${arch}"
-        fi
         
         echo "$base_image"
     }

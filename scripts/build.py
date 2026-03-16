@@ -112,15 +112,6 @@ def get_dest_image(build_params, tag, arch=None):
                 else:
                     softwares_with_version.append(s)
             dest_image = f"swr.cn-north-4.myhuaweicloud.com/ascend-sact/{'-'.join(softwares_with_version)}:{tag}"
-        if arch is not None:
-            # 构建不带仓库地址的镜像名称
-            if custom_image_name is not None and custom_image_name != "":
-                base_name = f"{custom_image_name}"
-                if build_params.get("device"):
-                    base_name = f"{base_name}-{build_params.get('device')}"
-            else:
-                base_name = f"{'-'.join(softwares_with_version)}"
-            dest_image = f"{base_name}:{tag}-{arch}"
         return dest_image
 
 def get_base_image(index, arch, device):
