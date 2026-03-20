@@ -48,6 +48,7 @@ jupyterlab
 modelscope
 dashscope
 evalscope[perf]
+opencompass
 ray
 
 ##测试

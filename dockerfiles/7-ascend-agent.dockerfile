@@ -56,7 +56,7 @@ RUN npm i -g opencode-ai
 ## nanoclaw/openclaw/nullclaw
 RUN cd $WORKSPACE && \
     git clone https://gitcode.com/gh_mirrors/na/nanoclaw.git
-RUN npm install -g openclaw@2026.3.2
+RUN npm install -g openclaw@2026.3.13
 
 ## sii客户端
 COPY tmp/sii/sii /usr/local/bin/
