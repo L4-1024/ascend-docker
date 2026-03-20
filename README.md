@@ -2,6 +2,9 @@
 
 围绕昇腾已支持的模型，提供开箱即用、一站式、可复现、可持续演进的昇腾容器镜像能力。**易用性和性能是本项目的主要目标，让昇腾没有难跑的模型。**
 
+**支持的模型列表** [supported-model](https://gitcode.com/Ascend-SACT/ascend-test/blob/main/reports/total-report.md) 
+**镜像版本-灵镜** [supported-image](supported-image.md)
+
 ## 目录导航
 
 - [快速开始](#快速开始) - 一键拉取镜像
@@ -95,7 +98,7 @@ flowchart TD
 
 ## 镜像版本
 
-### 最新版本 v3.3 (2026.03.20)
+### 最新版本 v3.3 (预计2026.03.25)
 
 - 支持 ascend-agent 能力
 - CANN: 8.5.1
@@ -167,10 +170,11 @@ cd ascend-docker
 ./build.sh --help
 
 # 构建示例
-./build.sh --arch amd64 test              # 构建 test 镜像 (amd64)
-./build.sh npu                             # 构建 npu 镜像 (多架构)
+            
+./build.sh npu                            # 构建 npu 镜像 (多架构)
 ./build.sh --device a2 npu                # 仅构建 A2 设备镜像
 ./build.sh --device a3 npu                # 仅构建 A3 设备镜像
+./build.sh --arch amd64 test              # 构建 test 镜像 (amd64)
 ```
 
 ### 构建参数说明
@@ -234,9 +238,6 @@ ascend-docker/
 ### 方式一：run 命令（推荐）
 
 ```bash
-# 查看可用模型
-run -l
-
 # 查看引擎可用模型
 run -e vllm -l
 
@@ -268,7 +269,7 @@ sglang generate --model-path <model_path> --prompt "your prompt"
 
 ## 免责说明
 
-本代码仓提供示例镜像构建脚本和 Dockerfile，仅供开发者参考学习。当前内容不建议直接用于生产环境，使用者需结合各自场景识别潜在风险。
+本代码仓提供示例镜像构建脚本和 Dockerfile，仅供开发者参考学习。当前内容不建议直接用于生产环境，使用者需结合各自场景识别潜在风险。联系我们：<lileliao@foxmail.com>
 
 ***
 
