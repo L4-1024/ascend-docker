@@ -37,3 +37,4 @@ Thumbs.db
 .idea/
 *.md
 !requirements/*.txt
+nohup.out

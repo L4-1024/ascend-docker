@@ -308,7 +308,7 @@ build_single_image() {
     mkdir -p "$logs_dir"
     
     # 生成日志文件名
-    if [[ "$arg" =~ ^[4567]$ ]] && [[ "$device" =~ ^[a2a3]$ ]]; then
+    if [[ "$arg" =~ ^[4567]$ ]] && [[ "$device" =~ ^(a2|a3)$ ]]; then
         log_filename="${arg}-${device}.log"
     else
         log_filename="${arg}.log"
