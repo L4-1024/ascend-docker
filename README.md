@@ -2,8 +2,8 @@
 
 围绕昇腾已支持的模型，提供开箱即用、一站式、可复现、可持续演进的昇腾容器镜像能力。**易用性和性能是本项目的主要目标，让昇腾没有难跑的模型。**
 
-**支持的模型列表** [supported-model](https://gitcode.com/Ascend-SACT/ascend-test/blob/main/reports/total-report.md) 
-**镜像版本-灵镜** [supported-image](supported-image.md)
+- **<span style="color: red;">支持的模型列表</span>** [supported-model](https://gitcode.com/Ascend-SACT/ascend-test/blob/main/reports/total-report.md) 
+- **<span style="color: red;">镜像版本-灵镜</span>** [supported-image](supported-image.md)
 
 ## 目录导航
 
