@@ -118,7 +118,9 @@
         "release_image": false,
         "tag": "${DOCKER_TAG:-}",
         "arg":{
-            "MAMBA_ENV":"${MAMBA_ENV:-ascend-torch}"
+            "MAMBA_ENV":"${MAMBA_ENV:-ascend-torch}",
+            "VLLM_VERSION":"${VLLM_VERSION}",
+            "VLLM_ASCEND_VERSION":"${VLLM_ASCEND_VERSION}"
         },
         "base": {
             "index": 5,

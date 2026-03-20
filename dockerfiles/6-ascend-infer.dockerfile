@@ -6,6 +6,9 @@ FROM ${BASE_IMAGE} AS builder
 ARG MAMBA_ENV=place_holder
 ARG DEVICE=place_holder
 
+ARG VLLM_VERSION=place_holder
+ARG VLLM_ASCEND_VERSION=place_holder
+
 ARG thirdparty_dir=/usr/local/Ascend/thirdparty
 RUN mkdir -p $thirdparty_dir
 
@@ -38,10 +41,8 @@ RUN cd $WORKSPACE && \
 
 # vllm安装
 # In x86, triton will be installed by vllm. But in Ascend, triton doesn't work correctly. we need to uninstall it.
-RUN cd $WORKSPACE && git clone -b v0.14.1 https://gitcode.com/GitHub_Trending/vl/vllm.git &&  cd vllm && \
+RUN cd $WORKSPACE && git clone -b ${VLLM_VERSION} https://gitcode.com/GitHub_Trending/vl/vllm.git &&  cd vllm && \
     VLLM_TARGET_DEVICE="empty" uv pip install -e .[audio] --exclude ${REQUIREMENTS_DIR}/exclude.txt
-
-# RUN uv pip install vllm-ascend==0.14.0rc1 --exclude ${REQUIREMENTS_DIR}/exclude.txt --index-url https://mirrors.huaweicloud.com/repository/pypi/simple
 
 # vllm-ascend安装
 RUN if [ "${DEVICE}" = "a2" ]; then \
@@ -52,14 +53,9 @@ RUN if [ "${DEVICE}" = "a2" ]; then \
     source /usr/local/Ascend/ascend-toolkit/set_env.sh && \
     source /usr/local/Ascend/nnal/atb/set_env.sh && \
     export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/usr/local/Ascend/ascend-toolkit/latest/`uname -i`-linux/devlib && \
-    cd $WORKSPACE && git clone -b v0.14.0rc1 https://gitcode.com/gh_mirrors/vl/vllm-ascend.git && cd vllm-ascend && \
+    cd $WORKSPACE && git clone -b ${VLLM_ASCEND_VERSION} https://gitcode.com/gh_mirrors/vl/vllm-ascend.git && cd vllm-ascend && \
     uv pip install -e . --exclude ${REQUIREMENTS_DIR}/exclude.txt
     
-# RUN uv pip install vllm==0.14.1 --exclude ${REQUIREMENTS_DIR}/exclude.txt --index-url https://mirrors.huaweicloud.com/repository/pypi/simple && \
-#     uv pip install -r ${REQUIREMENTS_DIR}/torch.txt --index-url https://download.pytorch.org/whl/cpu && \
-#     uv pip install -r ${REQUIREMENTS_DIR}/common.txt && \
-#     uv pip install vllm-ascend==0.14.0rc1 --exclude ${REQUIREMENTS_DIR}/exclude.txt --index-url https://mirrors.huaweicloud.com/repository/pypi/simple
-
 ## 移动vllm相关减少layer size
 # RUN mv /opt/mamba/envs/${MAMBA_INFER}/lib/python3.11/site-packages/vllm /vllm && \
 #     mv /opt/mamba/envs/${MAMBA_INFER}/lib/python3.11/site-packages/torch /torch
