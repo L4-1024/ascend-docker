@@ -26,8 +26,9 @@ RUN npm i -g opencode-ai
 
 ## nanoclaw/openclaw/nullclaw
 RUN cd $WORKSPACE && \
-    git clone https://gitcode.com/gh_mirrors/na/nanoclaw.git
-RUN npm install -g openclaw@2026.3.13
+    git clone https://gitcode.com/gh_mirrors/na/nanoclaw.git && \
+    npm install -g openclaw@2026.3.13 && \
+    curl -fsSL https://skillhub-1388575217.cos.ap-guangzhou.myqcloud.com/install/install.sh | bash && mv /root/.local/bin/* /usr/local/bin/
 
 ## sii客户端
 COPY tmp/sii/sii /usr/local/bin/
