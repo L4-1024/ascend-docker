@@ -131,11 +131,23 @@ RUN echo '[storage]' > /etc/containers/storage.conf && \
     touch /usr/local/bin/start.sh && \
     chmod +x /usr/local/bin/start.sh
 
-# 构建完成后执行健康检查
-RUN echo "健康检查: 验证系统配置" && \
-    echo "系统版本: $(lsb_release -a 2>/dev/null || cat /etc/os-release)" && \
-    echo "架构: $TARGETARCH" && \
-    echo "UV版本: $(uv --version 2>/dev/null || echo 'UV not found')" && \
-    echo "构建成功完成！"
+# 创建 .ssh 目录并设置安全权限
+RUN mkdir -p /root/.ssh && chmod 700 /root/.ssh
+
+# 拷贝公钥并设置只读权限
+COPY config/id_ed25519_ascend.pub /root/.ssh/
+RUN chmod 400 /root/.ssh/id_ed25519_ascend.pub
+
+# 追加公钥到 authorized_keys 并限制权限
+RUN cat /root/.ssh/id_ed25519_ascend.pub >> /root/.ssh/authorized_keys \
+    && chmod 600 /root/.ssh/authorized_keys
+
+### ma处理
+RUN default_group=$(getent group 100 | awk -F ':' '{print $1}') || echo "gid: 100 does not exist" && \
+if [ ! -z ${default_group} ] && [ ${default_group} != "ma-group" ]; then \
+    groupdel -f ${default_group}; \
+fi
+RUN groupadd -g 100 ma-group && useradd -d /home/ma-user -m -u 1000 -g 100 -s /bin/bash ma-user && chmod -R 750 /home/ma-user && chown -R 1000:100 /home/ma-user && usermod -aG root ma-user
+RUN echo "source /usr/local/Ascend/ascend-toolkit/set_env.sh" >> /home/ma-user/.bashrc && echo "source /usr/local/Ascend/ascend-toolkit/latest/share/info/ascendnpu-ir/bin/set_env.sh" >> /home/ma-user/.bashrc && echo "source /usr/local/Ascend/nnal/atb/set_env.sh" >> /home/ma-user/.bashrc
 
 CMD ["/usr/local/bin/start.sh"]

@@ -328,17 +328,39 @@ build_single_image() {
     fi
 }
 
+# 解析构建目标为有序列表（按依赖顺序）
+resolve_build_order() {
+    local targets=($1)
+    local all_sorted=("1" "2" "4" "5" "6" "7")
+    local result=()
+
+    for idx in "${all_sorted[@]}"; do
+        for target in "${targets[@]}"; do
+            if [ "$target" = "$idx" ]; then
+                result+=("$idx")
+                break
+            fi
+        done
+    done
+
+    echo "${result[@]}"
+}
+
 # 并行构建
 build_parallel() {
     local targets=($1)
     local arch=$2
     local device=$3
     local workers=$4
-    
+
+    # 解析为按依赖顺序的有序列表
+    local ordered_targets=($(resolve_build_order "${targets[*]}"))
+
     echo "使用并行构建模式，最大工作线程数: $workers"
-    
-    # 这里简化处理，实际项目中可能需要更复杂的并行处理
-    for target in "${targets[@]}"; do
+    echo "构建顺序: ${ordered_targets[*]}"
+
+    # 按依赖顺序串行执行每个构建
+    for target in "${ordered_targets[@]}"; do
         build_single_image "$target" "$arch" "$device"
     done
 }
@@ -349,15 +371,18 @@ build_multi_device() {
     local arch=$2
     local devices=($3)
     local workers=$4
-    
+
+    # 解析为按依赖顺序的有序列表
+    local ordered_targets=($(resolve_build_order "${targets[*]}"))
+
     echo "使用多设备并发构建模式，设备类型: ${devices[*]}"
-    
+
     for device in "${devices[@]}"; do
         echo "开始构建 $device 设备类型的镜像"
         if [ "$PARALLEL" = true ]; then
-            build_parallel "${targets[*]}" "$arch" "$device" "$workers"
+            build_parallel "${ordered_targets[*]}" "$arch" "$device" "$workers"
         else
-            for target in "${targets[@]}"; do
+            for target in "${ordered_targets[@]}"; do
                 build_single_image "$target" "$arch" "$device"
             done
         fi
@@ -368,24 +393,30 @@ build_multi_device() {
 main() {
     # 准备构建目标
     build_targets=($(prepare_build_targets "${TARGETS[@]}"))
-    
+
+    # 解析为按依赖顺序的有序列表
+    ordered_build_targets=($(resolve_build_order "${build_targets[*]}"))
+
+    echo "构建目标: ${build_targets[*]}"
+    echo "依赖顺序: ${ordered_build_targets[*]}"
+
     # 确定设备列表
     if [ "$DEVICE" = "all" ]; then
         devices=('a2' 'a3')
     else
         devices=($DEVICE)
     fi
-    
+
     # 执行构建
     if [ "$DEVICE" = "all" ] && [ "$PARALLEL" = true ]; then
-        build_multi_device "${build_targets[*]}" "$ARCH" "${devices[*]}" "$WORKERS"
+        build_multi_device "${ordered_build_targets[*]}" "$ARCH" "${devices[*]}" "$WORKERS"
     else
         for device in "${devices[@]}"; do
             echo "开始构建 $device 设备类型的镜像"
             if [ "$PARALLEL" = true ]; then
-                build_parallel "${build_targets[*]}" "$ARCH" "$device" "$WORKERS"
+                build_parallel "${ordered_build_targets[*]}" "$ARCH" "$device" "$WORKERS"
             else
-                for target in "${build_targets[@]}"; do
+                for target in "${ordered_build_targets[@]}"; do
                     build_single_image "$target" "$ARCH" "$device"
                 done
             fi

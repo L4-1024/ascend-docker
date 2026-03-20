@@ -12,6 +12,26 @@ LABEL name="${DEST_IMAGE}" \
 ARG MAMBA_ENV=place_holder
 ARG DEVICE=place_holder
 
+## 替代systemctl做进管理
+RUN npm install -g pm2
+
+## codex
+RUN npm i -g @openai/codex
+
+## claude code
+RUN npm install -g @anthropic-ai/claude-code && npm install -g @musistudio/claude-code-router
+
+## opencode
+RUN npm i -g opencode-ai
+
+## nanoclaw/openclaw/nullclaw
+RUN cd $WORKSPACE && \
+    git clone https://gitcode.com/gh_mirrors/na/nanoclaw.git
+RUN npm install -g openclaw@2026.3.13
+
+## sii客户端
+COPY tmp/sii/sii /usr/local/bin/
+
 SHELL ["mamba","run","-n","ascend-torch","/bin/bash", "-c"]
 
 ## 配套模型验证运行环境
@@ -41,42 +61,3 @@ RUN mkdir -p /opt/requirements && \
         /opt/mamba/envs/${env}/bin/pip freeze > /opt/requirements/${env}.txt; \
     done
 
-## 替代systemctl做进管理
-RUN npm install -g pm2
-
-## codex
-RUN npm i -g @openai/codex
-
-## claude code
-RUN npm install -g @anthropic-ai/claude-code && npm install -g @musistudio/claude-code-router
-
-## opencode
-RUN npm i -g opencode-ai
-
-## nanoclaw/openclaw/nullclaw
-RUN cd $WORKSPACE && \
-    git clone https://gitcode.com/gh_mirrors/na/nanoclaw.git
-RUN npm install -g openclaw@2026.3.13
-
-## sii客户端
-COPY tmp/sii/sii /usr/local/bin/
-
-### 后续直接搬移到1-ubuntu.dockfile中
-# 创建 .ssh 目录并设置安全权限
-RUN mkdir -p /root/.ssh && chmod 700 /root/.ssh
-
-# 拷贝公钥并设置只读权限
-COPY config/id_ed25519_ascend.pub /root/.ssh/
-RUN chmod 400 /root/.ssh/id_ed25519_ascend.pub
-
-# 追加公钥到 authorized_keys 并限制权限
-RUN cat /root/.ssh/id_ed25519_ascend.pub >> /root/.ssh/authorized_keys \
-    && chmod 600 /root/.ssh/authorized_keys
-
-### ma处理
-RUN default_group=$(getent group 100 | awk -F ':' '{print $1}') || echo "gid: 100 does not exist" && \
-if [ ! -z ${default_group} ] && [ ${default_group} != "ma-group" ]; then \
-    groupdel -f ${default_group}; \
-fi
-RUN groupadd -g 100 ma-group && useradd -d /home/ma-user -m -u 1000 -g 100 -s /bin/bash ma-user && chmod -R 750 /home/ma-user && chown -R 1000:100 /home/ma-user && usermod -aG root ma-user
-RUN echo "source /usr/local/Ascend/ascend-toolkit/set_env.sh" >> /home/ma-user/.bashrc && echo "source /usr/local/Ascend/ascend-toolkit/latest/share/info/ascendnpu-ir/bin/set_env.sh" >> /home/ma-user/.bashrc && echo "source /usr/local/Ascend/nnal/atb/set_env.sh" >> /home/ma-user/.bashrc
