@@ -1,29 +1,19 @@
 <div align="center">
 
 # 昇腾 Docker 镜像仓库
-<span style="color: blue;">**易用性和性能是本项目的主要目标，让昇腾没有难跑的模型。**</span>
+
+让昇腾没有难跑的模型 — 开箱即用、一站式、可复现的昇腾容器镜像。
+
+[![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
+[![Supported Devices](https://img.shields.io/badge/Devices-A2%20%7C%20A3-orange)](https://www.hiascend.com/hardware/ai-server)
+[![Architecture](https://img.shields.io/badge/Architecture-amd64%20%7C%20arm64-green)](https://gitcode.com/Ascend-SACT/ascend-docker)
 
 <br/>
-围绕昇腾已支持的模型，提供开箱即用、一站式、可复现、可持续演进的昇腾容器镜像能力。
-<br/>
-<br/>
 
-**<span style="color: red;">获取支持的模型列表</span>**    [supported-model](https://gitcode.com/Ascend-SACT/ascend-test/blob/main/reports/total-report.md) 
-<br/>
-**<span style="color: red;">获取镜像版本-灵镜</span>**    [supported-image](supported-image.md)
+**获取支持的模型列表** → [supported-model](https://gitcode.com/Ascend-SACT/ascend-test/blob/main/reports/total-report.md)  
+**获取镜像版本** → [supported-image](supported-image.md)
 
 </div>
-
-## 目录导航
-
-- [快速开始](#快速开始) - 一键拉取镜像
-- [支持的环境](#支持的环境) - 四种容器环境介绍
-- [镜像版本](#镜像版本) - 版本管理与更新日志
-- [开发者构建](#开发者构建) - 本地构建镜像
-- [目录结构](#目录结构) - 项目代码结构
-- [容器使用](#容器使用) - 模型推理与训练
-
-***
 
 ## 快速开始
 
@@ -37,12 +27,18 @@ docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:latest
 docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:latest
 ```
 
+**预期输出：**
+```
+latest: Pulling from ascend-sact/ascend-a2-ubuntu
+Status: Image is up to date for swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:latest
+```
+
 ### 指定版本
 
 ```bash
-# 替换 v3.2 为实际版本号
-docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v3.2
-docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:v3.2
+# 替换 v3.3 为实际版本号
+docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v3.3
+docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:v3.3
 ```
 
 ### 指定架构
@@ -57,18 +53,27 @@ docker pull --platform=amd64 swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend
 
 > 完整版本列表请查看 [supported-image](supported-image.md)
 
-***
+## 项目简介
+
+围绕昇腾已支持的模型，提供开箱即用、一站式、可复现、可持续演进的昇腾容器镜像能力。
+
+### 核心能力
+
+- **开箱即用** — 预装 PyTorch、MindSpeed、vLLM、SGLang 等主流框架
+- **多场景覆盖** — 支持模型推理、训练、智能体应用等多种场景
+- **多架构支持** — 同时支持 amd64 和 arm64 架构
+- **持续演进** — 紧跟开源社区版本，定期更新
 
 ## 支持的环境
 
 本项目提供四种容器环境隔离，分别对应不同场景：
 
-| 环境             | 场景            | 关键软件              |
-| -------------- | ------------- | ----------------- |
-| `ascend-torch` | 原生 PyTorch 场景 | PyTorch, CANN     |
-| `ascend-mind`  | 昇腾自研训练框架   | MindSpeed, MindIE |
-| `ascend-infer` | 昇腾大模型推理     | vLLM, SGLang      |
-| `ascend-agent` | 智能体应用场景     | OpenClaw, OpenCode, ClaudeCode|
+| 环境 | 场景 | 关键软件 |
+|------|------|----------|
+| `ascend-torch` | 原生 PyTorch 场景 | PyTorch, CANN |
+| `ascend-mind` | 昇腾自研训练框架 | MindSpeed, MindIE |
+| `ascend-infer` | 昇腾大模型推理 | vLLM, SGLang |
+| `ascend-agent` | 智能体应用场景 | OpenClaw, OpenCode, ClaudeCode |
 
 ### 架构层次
 
@@ -103,54 +108,22 @@ flowchart TD
     INFER --> AGENT
 ```
 
-***
-
-## 镜像版本
-
-### 最新版本 v3.3 (预计2026.03.25)
-
-- 支持 ascend-agent 能力
-- CANN: 8.5.1
-- OpenClaw: 2026.3.13
-- 支持 ModelArts 平台运行
-- 新增 ascend-agent 镜像（7号镜像）
-
-### 版本历史
-
-| 版本   | 日期         | 更新内容                                        |
-| ---- | ---------- | ------------------------------------------- |
-| v3.2 | 2026.03.12 | ascend-agent 能力，OpenClaw:2026.3.2           |
-| v3.1 | 2026.02.26 | A3 镜像支持，transformers:4.57.6，sglang:0.5.9    |
-| v3.0 | 2026.02.26 | transformers:5.2.0，sglang:0.5.9，vllm:0.14.1 |
-| v2.0 | 2026.01.29 | MOVA 多模态音视频生成模型支持                           |
-| v1.0 | 2025.12.27 | 首次发布，支持 20+ 大模型                             |
-
-### RoadMap
-
-- [ ] CANN/Python/Ubuntu 版本能力协同开源社区
-- [ ] 大批量支持昇腾自研 mind 系列训练框架
-- [ ] CI/CD 流程自动化
-- [ ] 支持 VERL 强化学习组件
-- [ ] 扩展更多模型支持
-
-***
-
-## 开发者构建
+## 安装
 
 ### 前置条件
 
-1. Docker 29.1.3 及以上版本
-2. Docker Buildx 插件
+- Docker 29.1.3 及以上版本
+- Docker Buildx 插件（用于多架构构建）
 
 ```bash
-# 安装 Docker（参考官方文档）
-# https://docs.docker.com/engine/install/
-
-# 验证安装
+# 验证 Docker 安装
 docker --version
+
+# 验证 Docker Buildx
+docker buildx version
 ```
 
-### 配置多架构构建
+### 配置多架构构建（可选）
 
 ```bash
 # 注册多架构支持
@@ -168,6 +141,37 @@ docker buildx create \
 docker buildx inspect multi-arch-builder --bootstrap
 ```
 
+## 镜像版本
+
+### 最新版本 v3.3
+
+- 支持 ascend-agent 能力
+- CANN: 8.5.1
+- OpenClaw: 2026.3.13
+- 支持 ModelArts 平台运行
+- 新增 ascend-agent 镜像（7号镜像）
+
+### 版本历史
+
+| 版本 | 日期 | 更新内容 |
+|------|------|----------|
+| v3.3 | 2026.03.xx | ascend-agent 能力，OpenClaw:2026.3.13 |
+| v3.2 | 2026.03.12 | ascend-agent 能力，OpenClaw:2026.3.2 |
+| v3.1 | 2026.02.26 | A3 镜像支持，transformers:4.57.6，sglang:0.5.9 |
+| v3.0 | 2026.02.26 | transformers:5.2.0，sglang:0.5.9，vllm:0.14.1 |
+| v2.0 | 2026.01.29 | MOVA 多模态音视频生成模型支持 |
+| v1.0 | 2025.12.27 | 首次发布，支持 20+ 大模型 |
+
+### RoadMap
+
+- [ ] CANN/Python/Ubuntu 版本能力协同开源社区
+- [ ] 大批量支持昇腾自研 mind 系列训练框架
+- [ ] CI/CD 流程自动化
+- [ ] 支持 VERL 强化学习组件
+- [ ] 扩展更多模型支持
+
+## 开发者构建
+
 ### 构建命令
 
 ```bash
@@ -178,39 +182,42 @@ cd ascend-docker
 # 查看帮助
 ./build.sh --help
 
-# 构建示例
-            
-./build.sh npu                            # 构建 npu 镜像 (多架构)
-./build.sh --device a2 npu                # 仅构建 A2 设备镜像
-./build.sh --device a3 npu                # 仅构建 A3 设备镜像
-./build.sh --arch amd64 test              # 构建 test 镜像 (amd64)
+# 构建 npu 镜像 (多架构)
+./build.sh npu
+
+# 仅构建 A2 设备镜像
+./build.sh --device a2 npu
+
+# 仅构建 A3 设备镜像
+./build.sh --device a3 npu
+
+# 构建 test 镜像 (amd64)
+./build.sh --arch amd64 test
 ```
 
-### 构建参数说明
+### 构建参数
 
-| 参数               | 说明      | 可选值          |
-| ---------------- | ------- | ------------ |
-| `-a, --arch`     | 目标架构    | amd64, arm64 |
-| `-d, --device`   | 设备类型    | a2, a3, all  |
-| `-p, --parallel` | 并行构建    | -            |
-| `--no-parallel`  | 串行构建    | -            |
-| `-w, --workers`  | 并行工作线程数 | 默认 2         |
+| 参数 | 说明 | 可选值 |
+|------|------|--------|
+| `-a, --arch` | 目标架构 | amd64, arm64 |
+| `-d, --device` | 设备类型 | a2, a3, all |
+| `-p, --parallel` | 并行构建 | - |
+| `--no-parallel` | 串行构建 | - |
+| `-w, --workers` | 并行工作线程数 | 默认 2 |
 
 ### 构建目标
 
-| 目标     | 说明                      |
-| ------ | ----------------------- |
-| `1`    | Ubuntu 基础镜像             |
-| `2`    | Python 环境               |
-| `3`    | CUDA 环境                 |
-| `4`    | CANN 环境 + ascend-torch  |
-| `5`    | ascend-mind 环境          |
-| `6`    | ascend-infer 环境         |
-| `7`    | ascend-agent 环境         |
-| `test` | 测试镜像                    |
-| `npu`  | 全部 npu 镜像 (1,2,4,5,6,7) |
-
-***
+| 目标 | 说明 |
+|------|------|
+| `1` | Ubuntu 基础镜像 |
+| `2` | Python 环境 |
+| `3` | CUDA 环境 |
+| `4` | CANN 环境 + ascend-torch |
+| `5` | ascend-mind 环境 |
+| `6` | ascend-infer 环境 |
+| `7` | ascend-agent 环境 |
+| `test` | 测试镜像 |
+| `npu` | 全部 npu 镜像 (1,2,4,5,6,7) |
 
 ## 目录结构
 
@@ -240,8 +247,6 @@ ascend-docker/
 └── assets/                    # 资源文件
 ```
 
-***
-
 ## 容器使用
 
 ### 方式一：run 命令（推荐）
@@ -264,23 +269,19 @@ conda activate ascend-torch   # 或 ascend-mind, ascend-infer
 sglang generate --model-path <model_path> --prompt "your prompt"
 ```
 
-***
-
 ## 相关项目
 
-| 项目                                                                                               | 说明      |
-| ------------------------------------------------------------------------------------------------ | ------- |
-| [ascend-docker](https://gitcode.com/Ascend-SACT/ascend-docker)                                   | 容器镜像构建工具  |
-| [ascend-test](https://gitcode.com/Ascend-SACT/ascend-test)                                       | 镜像配套模型测试验证工具  |
+| 项目 | 说明 |
+|------|------|
+| [ascend-docker](https://gitcode.com/Ascend-SACT/ascend-docker) | 容器镜像构建工具 |
+| [ascend-test](https://gitcode.com/Ascend-SACT/ascend-test) | 镜像配套模型测试验证工具 |
 | [supported-model](https://gitcode.com/Ascend-SACT/ascend-test/blob/main/reports/total-report.md) | 支持的模型清单列表 |
-
-***
 
 ## 免责说明
 
-本代码仓提供示例镜像构建脚本和 Dockerfile，仅供开发者参考学习。当前内容不建议直接用于生产环境，使用者需结合各自场景识别潜在风险。联系我们：<lileliao@foxmail.com>
+本代码仓提供示例镜像构建脚本和 Dockerfile，仅供开发者参考学习。当前内容不建议直接用于生产环境，使用者需结合各自场景识别潜在风险。
 
-***
+联系我们：lileliao@foxmail.com
 
 ## 常见问题
 
