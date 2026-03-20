@@ -19,6 +19,7 @@ docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:latest
 | 镜像版本 | 架构支持 | 操作系统 | 软件环境 |发布日期|  备注 |
 | -------- | ---- | -------- | -------- | ---- | ---- |
 | latest  | amd64/arm64 | ubuntu:24.04 | transformers:4.57.6、sglang:0.5.9、vllm:0.14.1、vllm-ascend:v0.14.04c1、mindspeed:2.3.0、mindie:2.3、torch:2.9.0、cann:8.5.1|2026-3-10 | 暂无 |
+| v3.3  | amd64/arm64 | ubuntu:24.04 | transformers:5.3.0、sglang:0.5.9rc1、vllm:0.17.0、vllm-ascend:v0.17.0rc1、mindspeed:2.3.0、mindie:2.3、torch:2.9.0、cann:8.5.1|2026-3-25 | **构建中** |
 | v3.2  | amd64/arm64 | ubuntu:24.04 | transformers:4.57.6、sglang:0.5.9、vllm:0.14.1、vllm-ascend:v0.14.04c1、mindspeed:2.3.0、mindie:2.3、torch:2.9.0、cann:8.5.1|2026-3-10 | 暂无 |
 | v3.1  | amd64/arm64 | ubuntu:24.04 | transformers:4.57.6、sglang:0.5.9、vllm:0.14.1、vllm-ascend:v0.14.04c1、mindspeed:2.3.0、mindie:2.3、torch:2.9.0、cann:8.5.0|2026-2-26 | 暂无 |
 | v3.0  | amd64/arm64 | ubuntu:24.04 | transformers:5.2.0、sglang:0.5.9、vllm:0.14.1、vllm-ascend:v0.14.04c1、mindspeed:2.3.0、mindie:2.3、torch:2.9.0、cann:8.5.0|2026-2-26 | 暂无 |
