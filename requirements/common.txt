@@ -10,6 +10,27 @@ numpy==1.26.4
 pyyaml
 
 ##小模型
+### 多模态（音频 + 视频）/ 跨模态理解
+laion_clap
+synchformer
+DOVER
+VideoReward
+
+### 视频处理 / 分析
+skvideo
+pytorchvideo
+scenedetect
+StreamingMediaDecoder
+
+### 音频处理 / 语音分析
+torchlibrosa
+python_speech_features
+hear21passt
+
+### 其他
+h5py
+trl
+
 onnxruntime==1.23.2
 gin-config==0.5.0
 #nemo_toolkit[asr]
