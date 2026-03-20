@@ -12,26 +12,21 @@ import json
 import argparse
 import logging
 import re
+from typing import Optional, List, Dict, Any
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
 sys.path.insert(0, SCRIPT_DIR)
 
-def resolve_env_var(value):
-    """解析环境变量"""
-    pattern = r'\$\{([^:}]+)(?::-(.*?))?\}'
-    def replace_var(match):
-        var_name = match.group(1)
-        default_value = match.group(2) if match.group(2) else ''
-        return os.environ.get(var_name, default_value)
-    return re.sub(pattern, replace_var, value)
-
-from tools import download_if_neccessary
-from dependency_manager import set_project_root, has_device_place
+from tools import (
+    download_if_neccessary,
+    resolve_env_var,
+    run_command,
+    container_2_cpu
+)
+from dependency_manager import set_project_root, has_device_place, get_build_dependencies
 from parallel_builder import build_parallel_with_dependencies
 from multi_device_builder import build_multi_device_parallel
-import json
-import os
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 logger = logging.getLogger(__name__)

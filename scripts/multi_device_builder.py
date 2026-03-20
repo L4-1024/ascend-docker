@@ -5,6 +5,7 @@
 负责多设备类型的并发构建和内容复用
 """
 import logging
+from typing import List, Callable, Dict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from dependency_manager import classify_images_by_device
@@ -12,7 +13,13 @@ from parallel_builder import build_parallel_with_dependencies
 
 logger = logging.getLogger(__name__)
 
-def build_multi_device_parallel(targets, arch, devices, max_workers, build_single_image_func):
+def build_multi_device_parallel(
+    targets: List[str],
+    arch: str,
+    devices: List[str],
+    max_workers: int,
+    build_single_image_func: Callable
+) -> Dict[str, bool]:
     """多设备类型并发构建"""
     logger.info(f"开始多设备类型并发构建，设备类型: {devices}，最大并行数: {max_workers}")
     
@@ -22,7 +29,7 @@ def build_multi_device_parallel(targets, arch, devices, max_workers, build_singl
     for device in devices:
         logger.info(f"{device}设备专用镜像: {device_specific_indices[device]}")
     
-    all_results = {}
+    all_results: Dict[str, bool] = {}
     
     if common_indices:
         logger.info(f"\n开始构建共用镜像: {common_indices}")
@@ -35,7 +42,7 @@ def build_multi_device_parallel(targets, arch, devices, max_workers, build_singl
             logger.error("共用镜像构建失败，停止后续构建")
             return all_results
     
-    device_futures = {}
+    device_futures: Dict = {}
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         for device in devices:
             if device_specific_indices[device]:
@@ -56,10 +63,10 @@ def build_multi_device_parallel(targets, arch, devices, max_workers, build_singl
                 results = future.result()
                 all_results.update(results)
                 if all(results.values()):
-                    logger.info(f"✅ {device} 设备镜像构建成功")
+                    logger.info(f"{device} 设备镜像构建成功")
                 else:
-                    logger.error(f"❌ {device} 设备镜像构建失败")
+                    logger.error(f"{device} 设备镜像构建失败")
             except Exception as exc:
-                logger.error(f"❌ {device} 设备构建时发生异常: {exc}")
+                logger.error(f"{device} 设备构建时发生异常: {exc}")
     
     return all_results

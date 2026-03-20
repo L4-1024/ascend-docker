@@ -1,10 +1,17 @@
 
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+工具模块
+提供下载、环境变量解析等通用功能
+"""
 import os
 import json
-import ssl
+import re
 import subprocess
 import logging
 import concurrent.futures
+from typing import Dict, List, Optional, Tuple
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
@@ -13,8 +20,21 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(
 logger = logging.getLogger(__name__)
 
 SOFTWARE_PATH = os.path.join(PROJECT_ROOT, "tmp")
-# 增加并行下载的线程数
 MAX_DOWNLOAD_WORKERS = 4
+
+def resolve_env_var(value: str) -> str:
+    """解析环境变量，支持 ${VAR:-default} 和 $VAR 格式"""
+    if not value:
+        return value
+    pattern = r'\$\{([^:}]+)(?::-([^}]*))?\}'
+    def replace_var(match):
+        var_name = match.group(1)
+        default_value = match.group(2) if match.group(2) else ''
+        return os.environ.get(var_name, default_value)
+    result = re.sub(pattern, replace_var, value)
+    simple_pattern = r'\$(\w+)'
+    result = re.sub(simple_pattern, lambda m: os.environ.get(m.group(1), m.group(0)), result)
+    return result
 
 def run_command(cmd, check=True):
     """Execute shell command with proper error handling"""
@@ -222,15 +242,6 @@ def download_sii():
     download_cpu_arch_file(download_url, pkg_file)
     run_command(f"chmod +x {pkg_file}")
 
-def resolve_env_var(value):
-    """解析环境变量"""
-    import re
-    pattern = r'\$\{([^:}]+)(?::-([^}]*))?\}'
-    def replace_var(match):
-        var_name = match.group(1)
-        default_value = match.group(2) if match.group(2) else ''
-        return os.environ.get(var_name, default_value)
-    return re.sub(pattern, replace_var, value)
 
 def download_if_neccessary(index, container_arch):
     cpu_archs = []

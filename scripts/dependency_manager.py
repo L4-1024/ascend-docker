@@ -7,25 +7,22 @@
 import json
 import logging
 import os
+from typing import Dict, List, Optional, Set
 
 logger = logging.getLogger(__name__)
 
-PROJECT_ROOT = None
-# 缓存依赖关系，避免重复读取文件
-_dependencies_cache = None
-_config_cache = None
+PROJECT_ROOT: Optional[str] = None
+_dependencies_cache: Optional[Dict[str, Optional[str]]] = None
+_config_cache: Optional[List[Dict]] = None
 
-def set_project_root(root):
+def set_project_root(root: str) -> None:
     """设置项目根目录"""
-    global PROJECT_ROOT
+    global PROJECT_ROOT, _dependencies_cache, _config_cache
     PROJECT_ROOT = root
-    # 重置缓存
-    global _dependencies_cache
-    global _config_cache
     _dependencies_cache = None
     _config_cache = None
 
-def _load_config():
+def _load_config() -> List[Dict]:
     """加载配置文件并缓存结果"""
     global _config_cache
     if _config_cache is None:
@@ -42,12 +39,12 @@ def _load_config():
             return []
     return _config_cache
 
-def get_build_dependencies():
+def get_build_dependencies() -> Dict[str, Optional[str]]:
     """获取所有镜像的依赖关系"""
     global _dependencies_cache
     if _dependencies_cache is None:
         build_data = _load_config()
-        dependencies = {}
+        dependencies: Dict[str, Optional[str]] = {}
         for config in build_data:
             index = str(config.get("index", ""))
             base_config = config.get("base", {})
@@ -58,24 +55,24 @@ def get_build_dependencies():
         _dependencies_cache = dependencies
     return _dependencies_cache
 
-def topological_sort_with_levels(targets):
+def topological_sort_with_levels(targets: List[str]) -> List[List[str]]:
     """对构建任务进行拓扑排序，并返回构建层级"""
     dependencies = get_build_dependencies()
     
     target_set = set(targets)
     filtered_deps = {k: v for k, v in dependencies.items() if k in target_set}
     
-    in_degree = {node: 0 for node in filtered_deps}
+    in_degree: Dict[str, int] = {node: 0 for node in filtered_deps}
     for node, dep in filtered_deps.items():
         if dep and dep in filtered_deps:
             in_degree[node] += 1
     
-    levels = []
+    levels: List[List[str]] = []
     current_level = [node for node, degree in in_degree.items() if degree == 0]
     
     while current_level:
         levels.append(current_level)
-        next_level = []
+        next_level: List[str] = []
         
         for node in current_level:
             for next_node, dep in filtered_deps.items():
@@ -88,7 +85,7 @@ def topological_sort_with_levels(targets):
     
     return levels
 
-def has_device_place(index):
+def has_device_place(index: str) -> bool:
     """检查指定index的配置是否包含device_place"""
     if index == "test":
         return False
@@ -111,10 +108,10 @@ def has_device_place(index):
         logger.error(f"检查 device_place 失败: {str(e)}")
         return False
 
-def classify_images_by_device(targets, devices):
+def classify_images_by_device(targets: List[str], devices: List[str]) -> tuple:
     """将镜像分类为共用镜像和设备专用镜像"""
-    common_indices = []
-    device_specific_indices = {device: [] for device in devices}
+    common_indices: List[str] = []
+    device_specific_indices: Dict[str, List[str]] = {device: [] for device in devices}
     
     for index in targets:
         if has_device_place(index):
@@ -125,3 +122,13 @@ def classify_images_by_device(targets, devices):
                 common_indices.append(index)
     
     return common_indices, device_specific_indices
+
+def get_valid_indices() -> List[str]:
+    """获取所有有效的配置索引"""
+    config = _load_config()
+    return [str(item.get("index", "")) for item in config if item.get("index")]
+
+def validate_target(target: str) -> bool:
+    """验证构建目标是否有效"""
+    valid_targets = {"1", "2", "3", "4", "5", "6", "7", "test", "npu"}
+    return target in valid_targets

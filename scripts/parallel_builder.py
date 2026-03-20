@@ -6,15 +6,21 @@
 """
 import logging
 import os
+from typing import List, Callable, Dict, Any
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from dependency_manager import topological_sort_with_levels
 
 logger = logging.getLogger(__name__)
 
-def build_parallel_with_dependencies(targets, arch, device, max_workers, build_single_image_func):
+def build_parallel_with_dependencies(
+    targets: List[str],
+    arch: str,
+    device: str,
+    max_workers: int,
+    build_single_image_func: Callable
+) -> Dict[str, bool]:
     """基于依赖关系的并行构建"""
-    # 自动调整工作线程数，默认为CPU核心数的1.5倍，最多8个
     if max_workers <= 0:
         max_workers = min(8, os.cpu_count() * 3 // 2)
     
@@ -25,13 +31,12 @@ def build_parallel_with_dependencies(targets, arch, device, max_workers, build_s
     for i, level in enumerate(levels):
         logger.info(f"  第 {i+1} 层: {', '.join(level)}")
     
-    all_results = {}
-    # 预先创建线程池，避免重复创建的开销
+    all_results: Dict[str, bool] = {}
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         for level_idx, level_targets in enumerate(levels):
             logger.info(f"\n开始构建第 {level_idx + 1}/{len(levels)} 层镜像: {', '.join(level_targets)}")
             
-            level_results = {}
+            level_results: Dict[str, bool] = {}
             future_to_task = {
                 executor.submit(build_single_image_func, target, arch, device): target
                 for target in level_targets
@@ -44,11 +49,11 @@ def build_parallel_with_dependencies(targets, arch, device, max_workers, build_s
                     level_results[task_index] = result
                     all_results[task_index] = result
                     if result:
-                        logger.info(f"✅ 镜像 {task_index} 构建成功")
+                        logger.info(f"镜像 {task_index} 构建成功")
                     else:
-                        logger.error(f"❌ 镜像 {task_index} 构建失败")
+                        logger.error(f"镜像 {task_index} 构建失败")
                 except Exception as exc:
-                    logger.error(f"❌ 镜像 {task_index} 构建时发生异常: {exc}", exc_info=True)
+                    logger.error(f"镜像 {task_index} 构建时发生异常: {exc}", exc_info=True)
                     level_results[task_index] = False
                     all_results[task_index] = False
             

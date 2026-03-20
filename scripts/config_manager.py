@@ -6,22 +6,34 @@
 """
 import os
 import json
-import re
-from typing import Dict, List, Any, Optional
+import copy
+import logging
+from typing import Dict, List, Any, Optional, Union
+
+logger = logging.getLogger(__name__)
+
+class ConfigValidationError(Exception):
+    """配置验证异常"""
+    pass
 
 class ConfigManager:
     """配置管理类"""
     
-    def __init__(self, project_root: str):
+    VALID_DEVICE_TYPES = {"a2", "a3"}
+    VALID_INDEX_TYPES = {1, 2, 3, 4, 5, 6, 7, "test"}
+    
+    def __init__(self, project_root: str, validate: bool = True):
         """初始化配置管理器"""
         self.project_root = project_root
         self.config_path = os.path.join(project_root, "config", "config.json")
         self.software_path = os.path.join(project_root, "config", "software.json")
-        self.config_data = {}
-        self.software_data = {}
-        self.load_configs()
+        self.config_data: List[Dict] = []
+        self.software_data: Dict = {}
+        self._load_configs()
+        if validate:
+            self.validate_configs()
     
-    def load_configs(self):
+    def _load_configs(self):
         """加载配置文件"""
         self.config_data = self._load_json(self.config_path)
         self.software_data = self._load_json(self.software_path)
@@ -30,40 +42,35 @@ class ConfigManager:
         """加载JSON文件并支持环境变量替换"""
         with open(file_path, 'r', encoding='utf-8') as f:
             content = f.read()
-        
-        # 替换环境变量 ${VAR} 或 $VAR
         content = self._replace_env_variables(content)
-        
         return json.loads(content)
     
     def _replace_env_variables(self, content: str) -> str:
         """替换字符串中的环境变量"""
-        # 匹配 ${VAR:-default} 格式
+        import re
         pattern = r'\$\{([^:-]+)(?::-([^}]+))?\}'
         def replace_var(match):
             var_name = match.group(1)
             default_value = match.group(2) if match.group(2) else match.group(0)
             return os.environ.get(var_name, default_value)
-        
         content = re.sub(pattern, replace_var, content)
-        
-        # 匹配 $VAR 格式
         pattern = r'\$(\w+)'
         def replace_var_simple(match):
             var_name = match.group(1)
             return os.environ.get(var_name, match.group(0))
-        
         content = re.sub(pattern, replace_var_simple, content)
-        
         return content
     
-    def get_config(self, index: str or int) -> Dict:
+    def get_config(self, index: Union[str, int]) -> Dict:
         """获取指定索引的配置"""
         if index == "test":
             return next((item for item in self.config_data if item.get("index") == "test"), {})
-        
         index = int(index)
         return next((item for item in self.config_data if item.get("index") == index), {})
+    
+    def get_all_indices(self) -> List[Union[int, str]]:
+        """获取所有配置索引"""
+        return [item.get("index") for item in self.config_data]
     
     def get_software_info(self, software: str) -> Dict:
         """获取软件信息"""
@@ -73,36 +80,61 @@ class ConfigManager:
         """获取全局标签"""
         return self.software_data.get("global_tag", {}).get("version", "test")
     
-    def validate_config(self) -> bool:
+    def validate_configs(self) -> bool:
         """验证配置的正确性"""
-        try:
-            # 验证config.json
-            assert isinstance(self.config_data, list), "config.json 必须是列表格式"
+        errors = []
+        
+        if not isinstance(self.config_data, list):
+            errors.append("config.json 必须是列表格式")
+            raise ConfigValidationError(errors)
+        
+        indices = set()
+        for item in self.config_data:
+            if not isinstance(item, dict):
+                errors.append("配置项必须是字典格式")
+                continue
             
-            for item in self.config_data:
-                assert isinstance(item, dict), "配置项必须是字典格式"
-                assert "index" in item, "配置项缺少index字段"
-                assert "name" in item, "配置项缺少name字段"
-                assert "softwares" in item, "配置项缺少softwares字段"
-                assert isinstance(item["softwares"], list), "softwares必须是列表格式"
+            if "index" not in item:
+                errors.append("配置项缺少index字段")
+            else:
+                index = item["index"]
+                if index in indices:
+                    errors.append(f"配置索引 {index} 重复")
+                indices.add(index)
                 
-                # 验证base配置
-                if "base" in item:
-                    assert isinstance(item["base"], dict), "base必须是字典格式"
-                    assert "index" in item["base"], "base缺少index字段"
+                if index != "test" and not isinstance(index, int):
+                    errors.append(f"配置项 index 必须是整数或 'test'，当前值: {index}")
             
-            # 验证software.json
-            assert isinstance(self.software_data, dict), "software.json 必须是字典格式"
-            assert "global_tag" in self.software_data, "software.json 缺少global_tag字段"
+            required_fields = ["name", "softwares"]
+            for field in required_fields:
+                if field not in item:
+                    errors.append(f"配置项缺少{field}字段")
             
-            return True
-        except Exception as e:
-            print(f"配置验证失败: {str(e)}")
-            return False
+            if "softwares" in item and not isinstance(item["softwares"], list):
+                errors.append("softwares必须是列表格式")
+            
+            if "base" in item:
+                if not isinstance(item["base"], dict):
+                    errors.append("base必须是字典格式")
+                elif "index" not in item["base"]:
+                    errors.append("base缺少index字段")
+        
+        if not isinstance(self.software_data, dict):
+            errors.append("software.json 必须是字典格式")
+        
+        if "global_tag" not in self.software_data:
+            errors.append("software.json 缺少global_tag字段")
+        
+        if errors:
+            error_msg = "配置验证失败:\n" + "\n".join(f"  - {e}" for e in errors)
+            logger.error(error_msg)
+            raise ConfigValidationError(error_msg)
+        
+        logger.info("配置文件验证通过")
+        return True
     
     def get_dependency_order(self) -> List[int]:
         """获取构建依赖顺序"""
-        # 构建依赖图
         dependency_map = {}
         for item in self.config_data:
             index = item.get("index")
@@ -111,7 +143,6 @@ class ConfigManager:
                 if base_index and isinstance(base_index, int):
                     dependency_map[index] = base_index
         
-        # 拓扑排序
         visited = set()
         result = []
         
@@ -131,16 +162,17 @@ class ConfigManager:
     
     def update_config(self, config_updates: Dict):
         """更新配置"""
-        # 这里可以实现配置的动态更新
         pass
     
     def get_device_specific_config(self, device: str, index: int) -> Dict:
         """获取设备特定的配置"""
-        # 深拷贝配置，避免修改原始配置
-        import copy
         config = copy.deepcopy(self.get_config(index))
-        # 替换device_place
         if "softwares" in config:
             config["softwares"] = [device if item == "device_place" else item for item in config["softwares"]]
         config["device"] = device
         return config
+    
+    def has_device_place(self, index: Union[str, int]) -> bool:
+        """检查指定index的配置是否包含device_place"""
+        config = self.get_config(index)
+        return "device_place" in config.get("softwares", [])
