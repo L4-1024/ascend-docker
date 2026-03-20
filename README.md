@@ -2,7 +2,7 @@
 
 # 灵镜
 
-让昇腾没有难跑的模型 — 开箱即用、一站式、可复现的昇腾容器镜像。
+**让昇腾没有难跑的模型** — 开箱即用、一站式、可复现的昇腾容器镜像。
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 [![Supported Devices](https://img.shields.io/badge/Devices-A2%20%7C%20A3-orange)](https://www.hiascend.com/hardware/ai-server)
