@@ -1,6 +1,7 @@
 # 昇腾 Docker 镜像仓库
 
-围绕昇腾已支持的模型，提供开箱即用、一站式、可复现、可持续演进的昇腾容器镜像能力。<span style="color: blue;">**易用性和性能是本项目的主要目标，让昇腾没有难跑的模型。**</span>
+围绕昇腾已支持的模型，提供开箱即用、一站式、可复现、可持续演进的昇腾容器镜像能力。
+<span style="color: blue;">**易用性和性能是本项目的主要目标，让昇腾没有难跑的模型。**</span>
 
 - **<span style="color: red;">获取支持的模型列表</span>**    [supported-model](https://gitcode.com/Ascend-SACT/ascend-test/blob/main/reports/total-report.md) 
 - **<span style="color: red;">获取镜像版本-灵镜</span>**    [supported-image](supported-image.md)
@@ -52,14 +53,14 @@ docker pull --platform=amd64 swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend
 
 ## 支持的环境
 
-本项目提供四种容器环境，分别对应不同场景：
+本项目提供四种容器环境隔离，分别对应不同场景：
 
 | 环境             | 场景            | 关键软件              |
 | -------------- | ------------- | ----------------- |
 | `ascend-torch` | 原生 PyTorch 场景 | PyTorch, CANN     |
-| `ascend-mind`  | 昇腾自研训练框架      | MindSpeed, MindIE |
-| `ascend-infer` | 大模型推理         | vLLM, SGLang      |
-| `ascend-agent` | 智能体应用         | OpenClaw, vLLM    |
+| `ascend-mind`  | 昇腾自研训练框架   | MindSpeed, MindIE |
+| `ascend-infer` | 昇腾大模型推理     | vLLM, SGLang      |
+| `ascend-agent` | 智能体应用场景     | OpenClaw, OpenCode, ClaudeCode|
 
 ### 架构层次
 
@@ -261,9 +262,9 @@ sglang generate --model-path <model_path> --prompt "your prompt"
 
 | 项目                                                                                               | 说明      |
 | ------------------------------------------------------------------------------------------------ | ------- |
-| [ascend-docker](https://gitcode.com/Ascend-SACT/ascend-docker)                                   | 容器镜像构建  |
-| [ascend-test](https://gitcode.com/Ascend-SACT/ascend-test)                                       | 模型测试验证  |
-| [supported-model](https://gitcode.com/Ascend-SACT/ascend-test/blob/main/reports/total-report.md) | 支持的模型列表 |
+| [ascend-docker](https://gitcode.com/Ascend-SACT/ascend-docker)                                   | 容器镜像构建工具  |
+| [ascend-test](https://gitcode.com/Ascend-SACT/ascend-test)                                       | 镜像配套模型测试验证工具  |
+| [supported-model](https://gitcode.com/Ascend-SACT/ascend-test/blob/main/reports/total-report.md) | 支持的模型清单列表 |
 
 ***
 
