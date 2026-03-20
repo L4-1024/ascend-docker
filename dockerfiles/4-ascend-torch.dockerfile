@@ -60,10 +60,6 @@ RUN pkg_name="${CANN_PREFIX}nnal_${CANN_VERSION}${PACKAGE_SUFFIX}" && \
     "$pkg_file" --install --install-for-all --quiet && \
     rm -f "$pkg_file"
 
-###打个补丁针对atb的set_env.sh
-# RUN git clone https://gitcode.com/cann/ascend-transformer-boost.git && \
-#     cp ascend-transformer-boost/scripts/set_env.sh /usr/local/Ascend/nnal/atb/
-
 ## 当前ascend-toolkit这一层安装包太大了，拆分多层copy，避免占用太多空间,尽量控制每层大小在 3G 以下
 ## 当前opp整体5.1G,把其拆分多份，分别copy到新的layer
 ## DEVICE_PLACE_HOLDER 替换为实际的设备类型，为了兼容A2/A3的构建，实际会临时生成tmp.dockerfile
@@ -79,7 +75,8 @@ RUN mkdir -p ${REQUIREMENTS_DIR}
 
 COPY requirements/* ${REQUIREMENTS_DIR}/
 
-RUN uv pip install -r ${REQUIREMENTS_DIR}/common.txt --no-cache-dir && \
+RUN echo "pyext" > /tmp/exclude.txt && \
+    uv pip install -r ${REQUIREMENTS_DIR}/common.txt --exclude /tmp/exclude.txt --no-cache-dir && \
     uv cache clean
 
 # 安装torch_npu和mindstudio_jupyter
