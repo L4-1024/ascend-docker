@@ -11,6 +11,8 @@
 <br/>
 
 **获取支持的模型列表** → [supported-model](https://gitcode.com/Ascend-SACT/ascend-test/blob/main/reports/total-report.md)  
+<br/>
+
 **获取镜像版本** → [supported-image](supported-image.md)
 
 </div>
