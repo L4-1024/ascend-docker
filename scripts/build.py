@@ -165,6 +165,28 @@ def extract_default_version(software_info, key):
                     return temp_value
     return ""
 
+def _generate_description(build_params, device):
+    """生成镜像描述信息"""
+    software_path = os.path.join(PROJECT_ROOT, "config", "software.json")
+    with open(software_path, "r", encoding="utf-8") as f:
+        software_info = json.load(f)
+    
+    parts = []
+    for sw in build_params.get("softwares", []):
+        if sw == "device_place":
+            sw = device
+        if sw in software_info:
+            version = software_info[sw].get("version", "")
+            if version:
+                version = resolve_env_var(version)
+                parts.append(f"{sw}:{version}")
+            else:
+                parts.append(sw)
+        else:
+            parts.append(sw)
+    
+    return " | ".join(parts)
+
 def get_build_args(key_value):
     """获取构建参数"""
     build_args = []
@@ -277,12 +299,14 @@ def build_single_image(arg, arch=None, device="a2"):
                     "-t", f"swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:latest",
                 ]
     
+    dest_description = _generate_description(build_params, device)
+    
     docker_cmd = [
         "docker", "buildx", "build"
     ] + system_params + image_build_params + build_args + [
         "--build-arg", f"BASE_IMAGE={get_base_image(arg, arch, device)}",
         "--build-arg", f"DEST_IMAGE={dest_image}",
-        "--build-arg", "DEST_DESCRIPTION=''",
+        "--build-arg", f"DEST_DESCRIPTION={dest_description}",
         "--build-arg", "AUTHOR='Liao lile'",
         "--build-arg", f"DEVICE={device}",
         "-f", dockerfile,

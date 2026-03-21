@@ -26,8 +26,8 @@ RUN uv pip install -r ${REQUIREMENTS_DIR}/${MAMBA_INFER}.txt
 
 # sglang安装
 RUN mkdir -p $WORKSPACE && cd $WORKSPACE && \
-    git clone -b ${SGLANG_VERSION} https://gitcode.com/leland17/sglang-ascend.git && \
-    cd sglang-ascend/python && rm -rf pyproject.toml && mv pyproject_npu.toml pyproject.toml && \
+    git clone -b ${SGLANG_VERSION} https://gitcode.com/leland17/sglang-ascend.git sglang && \
+    cd sglang/python && rm -rf pyproject.toml && mv pyproject_npu.toml pyproject.toml && \
     uv pip install -e .[all_npu] --exclude ${REQUIREMENTS_DIR}/exclude.txt
 
 # sgl-kernel-npu安装
