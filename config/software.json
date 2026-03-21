@@ -12,7 +12,7 @@
     "mindspeed": {"version": "${MINDSPEED_VERSION:-2.3.0}", "description": "Mindspeed ${MINDSPEED_VERSION:-2.3.0},安装路径: /usr/local/Ascend/MindSpeed-MM, 使用`conda activate ascend-mind`切换环境"},
     "mindie": {"version": "${MINDIE_VERSION:-2.3.0}", "description": "MindIE ${MINDIE_VERSION:-2.3.0}, 安装路径: /usr/local/Ascend/mindie, 使用`conda activate ascend-mind`切换环境"},
     "vllm": {"version": "${VLLM_VERSION:-v0.17.0}", "description": "vLLM ${VLLM_VERSION:-v0.17.0}, 使用`conda activate ascend-infer` 和`pip list|grep vllm`相关环境"},
-    "vllm-ascend": {"version": "${VLLM_ASCEND_VERSION:-v0.14.0rc1}", "description": "vllm-ascend ${VLLM_ASCEND_VERSION:-v0.14.0rc1}, 使用`conda activate ascend-infer`环境"},
-    "sglang": {"version": "${SGLANG_VERSION:-v0.5.9}", "description": "SGLang ${SGLANG_VERSION:-v0.5.9}, 使用`conda activate ascend-infer` 和`pip list|grep sglang`相关环境"},
+    "vllm-ascend": {"version": "${VLLM_ASCEND_VERSION:-v0.17.0rc1}", "description": "vllm-ascend ${VLLM_ASCEND_VERSION:-v0.17.0rc1}, 使用`conda activate ascend-infer`环境"},
+    "sglang": {"version": "${SGLANG_VERSION:-npu-v0.5.9.rc1}", "description": "SGLang ${SGLANG_VERSION:-npu-v0.5.9.rc1}, 使用`conda activate ascend-infer` 和`pip list|grep sglang`相关环境"},
     "openclaw": {"version": "${OPENCLAW_VERSION:-2026.3.13}", "description": "OpenClaw ${OPENCLAW_VERSION:-2026.3.13}"}
 }

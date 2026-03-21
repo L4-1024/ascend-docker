@@ -130,28 +130,27 @@ def get_base_image(index, arch, device):
 def extract_default_version(software_info, key):
     """从software.json中提取默认版本值"""
     logger.info(f"{key} is empty, trying to get default from software.json")
-    # 首先尝试直接从软件名称对应的条目获取
-    sw_name = key.lower().replace("_version", "")
-    if sw_name in software_info:
-        version_str = software_info[sw_name]["version"]
-        logger.info(f"{sw_name}_version from software.json: {version_str}")
-        # 使用字符串分割的方法提取默认值，避免正则表达式匹配失败的问题
-        if f"${key}:-" in version_str:
-            resolved_value = version_str.split(f"${key}:-" )[1].split("}")[0]
-            logger.info(f"Extracted default {key}: {resolved_value}")
-        else:
-            # 如果没有默认值格式，直接使用版本值
-            resolved_value = resolve_env_var(version_str)
-            logger.info(f"Resolved {key}: {resolved_value}")
-        return resolved_value
+    sw_name_base = key.lower().replace("_version", "")
+    sw_name_dash = sw_name_base.replace("_", "-")
+    sw_name_underscore = sw_name_base.replace("-", "_")
     
-    # 如果直接找不到，尝试遍历所有软件条目
+    candidates = [sw_name_base, sw_name_dash, sw_name_underscore]
+    for sw_name in candidates:
+        if sw_name in software_info:
+            version_str = software_info[sw_name]["version"]
+            logger.info(f"{sw_name} version from software.json: {version_str}")
+            if f"${key}:-" in version_str:
+                resolved_value = version_str.split(f"${key}:-")[1].split("}")[0]
+                logger.info(f"Extracted default {key}: {resolved_value}")
+            else:
+                resolved_value = resolve_env_var(version_str)
+                logger.info(f"Resolved {key}: {resolved_value}")
+            return resolved_value
+    
     for sw_name, sw_info in software_info.items():
         if isinstance(sw_info, dict) and "version" in sw_info:
             version = sw_info["version"]
-            # 检查version中是否包含当前key的默认值
             if f"${key}:-" in version:
-                # 提取默认值
                 import re
                 pattern = r'\$\{' + key + r':-([^}]*)\}'
                 match = re.search(pattern, version)
@@ -160,7 +159,6 @@ def extract_default_version(software_info, key):
                     logger.info(f"Extracted default {key} from {sw_name}: {resolved_value}")
                     return resolved_value
             elif f"${key}" in version:
-                # 如果只是简单的环境变量引用，尝试解析它
                 temp_value = resolve_env_var(version)
                 if temp_value:
                     logger.info(f"Resolved {key} from {sw_name}: {temp_value}")

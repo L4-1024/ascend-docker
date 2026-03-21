@@ -47,7 +47,9 @@ RUN export LD_LIBRARY_PATH=/usr/local/Ascend/driver/:$LD_LIBRARY_PATH && \
     uv pip install mindiesd-*.whl
 
 ### 给当前ascend-torch环境安装通用软件，后续的其他环境均基于此clone出来
-RUN uv pip install -r ${REQUIREMENTS_DIR}/common.txt
+RUN echo "pyext" > /tmp/exclude.txt && \
+    uv pip install -r ${REQUIREMENTS_DIR}/common.txt --exclude /tmp/exclude.txt --no-cache-dir && \
+    uv cache clean
 
 ### 增量复制对应mamba pkgs的内容到新的layer
 RUN ls -l /opt/mamba/pkgs/ | awk '{print $6, $7, $8, $9}' | sort > /tmp/after_pkgs && \

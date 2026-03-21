@@ -148,10 +148,6 @@
         "release_latest": false,
         "tag": "${DOCKER_TAG:-}",
         "arg":{
-            "MAMBA_ENV":"${MAMBA_ENV:-ascend3.11}",
-            "VLLM_VERSION":"${VLLM_VERSION}",
-            "VLLM_ASCEND_VERSION":"${VLLM_ASCEND_VERSION}",
-            "SGLANG_VERSION":"${SGLANG_VERSION}"
         },
         "base": {
             "index": 6,

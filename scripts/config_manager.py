@@ -60,6 +60,20 @@ class ConfigManager:
             return os.environ.get(var_name, match.group(0))
         content = re.sub(pattern, replace_var_simple, content)
         return content
+
+    def _get_software_key(self, key: str) -> str:
+        """获取 software.json 中对应的 key，处理下划线和连字符的转换"""
+        normalized_key = key.lower().replace("_version", "")
+        normalized_key_with_dash = normalized_key.replace("_", "-")
+        normalized_key_with_underscore = normalized_key.replace("-", "_")
+        
+        if normalized_key in self.software_data:
+            return normalized_key
+        if normalized_key_with_dash in self.software_data:
+            return normalized_key_with_dash
+        if normalized_key_with_underscore in self.software_data:
+            return normalized_key_with_underscore
+        return normalized_key
     
     def get_config(self, index: Union[str, int]) -> Dict:
         """获取指定索引的配置"""
