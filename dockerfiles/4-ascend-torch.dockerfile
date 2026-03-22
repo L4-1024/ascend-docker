@@ -251,8 +251,13 @@ COPY requirements/* ${REQUIREMENTS_DIR}/
 COPY tmp/nodejs/node-linux-${TARGETARCH} /usr/share/node-linux-${TARGETARCH}
 ENV PATH=$PATH:/usr/share/node-linux-${TARGETARCH}/bin
 
+## http-proxy-agent最新版本8.0.0出现不兼容问题，指定版本7.0.2解决
 RUN echo "registry=https://mirrors.huaweicloud.com/repository/npm/" > ~/.npmrc && \
     npm install -g prebuild-install --build-from-source=false && \
-    npm install -g wstunnel && \
+    npm install -g wstunnel --force && \
+    cd /usr/share/node-linux-amd64/lib/node_modules/wstunnel && \
+    sed -i 's/"http-proxy-agent":.*"/"http-proxy-agent": "^7.0.2"/' package.json && \
+    sed -i 's/"https-proxy-agent":.*"/"https-proxy-agent": "^7.0.2"/' package.json && \
+    npm install && \
     # 清理npm缓存
     npm cache clean --force
