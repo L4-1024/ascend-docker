@@ -43,7 +43,7 @@ RUN cd $WORKSPACE && \
 # vllm安装
 # In x86, triton will be installed by vllm. But in Ascend, triton doesn't work correctly. we need to uninstall it.
 RUN cd $WORKSPACE && git clone -b ${VLLM_VERSION} https://gitcode.com/GitHub_Trending/vl/vllm.git &&  cd vllm && \
-    VLLM_TARGET_DEVICE="empty" uv pip install -e .[audio] --exclude ${REQUIREMENTS_DIR}/exclude.txt
+    MAX_JOBS=32 VLLM_TARGET_DEVICE="empty" uv pip install -e .[audio] --exclude ${REQUIREMENTS_DIR}/exclude.txt
 
 # vllm-ascend安装
 RUN if [ "${DEVICE}" = "a2" ]; then \
