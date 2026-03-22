@@ -255,7 +255,7 @@ ENV PATH=$PATH:/usr/share/node-linux-${TARGETARCH}/bin
 RUN echo "registry=https://mirrors.huaweicloud.com/repository/npm/" > ~/.npmrc && \
     npm install -g prebuild-install --build-from-source=false && \
     npm install -g wstunnel --force && \
-    cd /usr/share/node-linux-amd64/lib/node_modules/wstunnel && \
+    cd /usr/share/node-linux-${TARGETARCH}/lib/node_modules/wstunnel && \
     sed -i 's/"http-proxy-agent":.*"/"http-proxy-agent": "^7.0.2"/' package.json && \
     sed -i 's/"https-proxy-agent":.*"/"https-proxy-agent": "^7.0.2"/' package.json && \
     npm install && \
