@@ -1,10 +1,10 @@
-**约定**
+## **约定**
 
 1. 镜像坐标是固定的`swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:latest`,`swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:latest` 一直指向的最新版本
 2. 软件构建详细信息参考镜像内文件：**/opt/ascend\_install.md**
 3. `ascend-torch`、`ascend-mind`、`ascend-infer`等环境软件配套说明参考: **/opt/requirements/ascend-{env}.txt**
 
-**镜像获取**
+## **镜像获取**
 
 **A2**
 
@@ -18,11 +18,13 @@ docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:latest
 docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:latest
 ```
 
-**镜像验证报告参考：** [model-covered-test](https://gitcode.com/Ascend-SACT/ascend-test/blob/main/reports/total-report.md)
+## **镜像验证报告参考**
+
+## [model-covered-test](https://gitcode.com/Ascend-SACT/ascend-test/blob/main/reports/total-report.md)
 
 <br />
 
-**镜像全量版本信息：**
+## **镜像全量版本信息**
 
 | 镜像版本   | 架构支持        | 操作系统         | 软件环境                                                                                                                    | 发布日期       | 备注                           |
 | ------ | ----------- | ------------ | ----------------------------------------------------------------------------------------------------------------------- | ---------- | ---------------------------- |
@@ -35,6 +37,8 @@ docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:latest
 | v2.0   | amd64/arm64 | ubuntu:24.04 | sglang:0.5.5.post3、vllm:0.13.0、mindspeed:2.2.0、mindie:2.2.rc1、torch:2.8.0、cann:8.3.rc2                                  | 2026-01-09 | 暂无                           |
 
 ## 其它版本（不推荐）
-| 镜像版本   | 架构支持        | 操作系统         | 软件环境                                                                                                                    | 发布日期       | 备注                           |
-| ------ | ----------- | ------------ | ----------------------------------------------------------------------------------------------------------------------- | ---------- | ---------------------------- |
-| t3.3   | amd64/arm64 | ubuntu:22.04 | sglang:0.5.9rc1、vllm:0.13.0、mindspeed:2.3.0、mindie:2.3、torch:2.9.0、cann:8.5.1                                  | 2026-03-23 | 智动驾驶业务强化学习相关支持                           |
+
+| 镜像版本 | 架构支持        | 操作系统         | 软件环境                                                                          | 发布日期       | 备注             |
+| ---- | ----------- | ------------ | ----------------------------------------------------------------------------- | ---------- | -------------- |
+| t3.3 | amd64/arm64 | ubuntu:22.04 | sglang:0.5.9rc1、vllm:0.13.0、mindspeed:2.3.0、mindie:2.3、torch:2.9.0、cann:8.5.1 | 2026-03-23 | 智动驾驶业务强化学习相关支持 |
+
