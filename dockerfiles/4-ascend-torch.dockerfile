@@ -107,7 +107,7 @@ RUN mkdir -p $WORKSPACE && cd $WORKSPACE && \
     cd yunchang && \
     uv pip install -e . --no-cache-dir && \
     cd .. && \
-    git clone --depth 1 https://gitcode.com/GitHub_Trending/di/diffusers.git && \
+    git clone --depth 1 -b v0.37.1 https://gitcode.com/GitHub_Trending/di/diffusers.git && \
     cd diffusers && \
     uv pip install -e . --no-cache-dir && \
     cd .. && \

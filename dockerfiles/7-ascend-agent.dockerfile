@@ -42,6 +42,10 @@ RUN cd $WORKSPACE/ && git clone https://gitcode.com/Ascend-SACT/ascend-test.git 
     cd $WORKSPACE/ && git clone https://gitcode.com/Ascend-SACT/ascend-registry.git && \
     cd $WORKSPACE/ && git clone https://gitcode.com/Ascend-SACT/ascend-inference.git
 
+### 多版本的transformers安装
+# PYTHONPATH=/workspace/transformers-4.57.6的使用
+RUN pip install transformers==4.57.6 --target=$WORKSPACE/transformers-4.57.6 --no-deps
+
 ## 三方/usr/local/Ascend/thirdparty软件安装
 ## 安装Qwen-Image/MOVA/Wan2.2
 ## ascend-inference推理代码, 不依赖推理引擎的推理场景集合
