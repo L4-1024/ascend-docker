@@ -145,7 +145,7 @@
             "ubuntu"
         ],
         "release_image": true,
-        "release_latest": false,
+        "release_latest": true,
         "tag": "${DOCKER_TAG:-}",
         "arg":{
         },
