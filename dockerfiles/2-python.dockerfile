@@ -62,12 +62,18 @@ RUN echo 'always_copy: false' > ~/.condarc && \
     fi;
 
 RUN mkdir -p ~/.config/uv && cat > ~/.config/uv/uv.toml <<EOF
-[pip]
-index-url = "https://mirrors.huaweicloud.com/repository/pypi/simple"
-index-strategy = "unsafe-best-match"
-extra-index-url = [
-  "https://download.pytorch.org/whl/cpu/",
-  "https://pypi.tuna.tsinghua.edu.cn/simple/",
-  "https://mirrors.aliyun.com/pypi/simple/",
-]
+[uv]
+default-index = false
+# 定义国内索引（优先级从上到下）
+strategy = "first-match"  # 策略：只在第一个匹配的索引下载
+
+[[index]]
+url = "https://pypi.tuna.tsinghua.edu.cn/simple"
+default = true  # 设为默认主源
+[[index]]
+url = "https://mirrors.huaweicloud.com/repository/pypi/simple"
+[[index]]
+url = "https://mirrors.aliyun.com/pypi/simple/"
+[[index]]
+url = "https://download.pytorch.org/whl/cpu/"
 EOF

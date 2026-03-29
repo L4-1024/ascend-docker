@@ -1,5 +1,5 @@
 {
-    "global_tag": {"version": "${GLOBAL_TAG:-v3.3}", "description": "镜像全局版本"},
+    "global_tag": {"version": "${GLOBAL_TAG:-v3.4}", "description": "镜像全局版本"},
     "ubuntu": {"version": "${UBUNTU_VERSION:-24.04}", "description": "操作系统"},
     "a2": {"version": "", "description": "当前软件支持在Ascend A2服务器上运行"},
     "a3": {"version": "", "description": "当前软件支持在Ascend A3服务器上运行"},

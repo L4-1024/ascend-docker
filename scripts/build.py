@@ -334,6 +334,7 @@ def build_single_image(arg, arch=None, device="a2"):
             # 将 subprocess.run 的结果写入日志文件并添加时间戳
             timestamp = time.strftime('%Y-%m-%d %H:%M:%S', time.localtime())
             log_file.write(f"\n--- 构建结果 [{timestamp}] ---\n")
+            log_file.write(f"构建耗时: {int(time.time() - start_time)} 秒\n")
             log_file.write(f"构建状态: {'成功' if result.returncode == 0 else '失败'}\n")
             log_file.write(f"返回码: {result.returncode}\n")
             log_file.write(f"构建命令: {' '.join(result.args)}\n")
