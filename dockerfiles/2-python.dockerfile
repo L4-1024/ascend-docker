@@ -63,7 +63,7 @@ RUN echo 'always_copy: false' > ~/.condarc && \
 
 RUN mkdir -p ~/.config/uv && cat > ~/.config/uv/uv.toml <<EOF
 # 定义国内索引（优先级从上到下）
-index-strategy = "first-index"  # 策略：只在第一个匹配的索引下载
+index-strategy = "unsafe-best-match"  # 策略：只在第一个匹配的索引下载
 
 [[index]]
 url = "https://pypi.tuna.tsinghua.edu.cn/simple"
