@@ -59,6 +59,11 @@ RUN mkdir -p /usr/local/Ascend/thirdparty && cd /usr/local/Ascend/thirdparty && 
     git clone https://gitcode.com/Ascend/msprof-analyze.git && \
     git clone -b Test_Branch https://gitcode.com/Ascend-SACT/Run_Benchmark.git
 
+## 性能自动调优
+RUN apt-get update && apt-get install libsqlite3-dev && \
+    cd $WORKSPACE/ && git clone https://gitcode.com/tt0cool/MindStudio-Service-Profiler_xql.git MindStudio-Service-Profiler && cd MindStudio-Service-Profiler && \
+    pip install -e . && cd ms_serviceparam_optimizer && pip install -e .[real]
+
 
 ### 把当前的pip软件导出存档
 RUN mkdir -p /opt/requirements && \
