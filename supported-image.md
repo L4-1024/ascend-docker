@@ -28,7 +28,8 @@ docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:latest
 
 | 镜像版本   | 架构支持        | 操作系统         | 软件环境                                                                                                                                        | 发布日期       | 备注                           |
 | ------ | ----------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ---------------------------- |
-| latest | amd64/arm64 | ubuntu:24.04 | openclaw:2026.3.28、transformers:5.3.0、sglang:0.5.10rc1、vllm:0.17.0、vllm-ascend:v0.17.0rc1、mindspeed:2.3.0、mindie:2.3、torch:2.9.0、cann:8.5.1 | 2026-3-30  | 指向v3.4                       |
+| latest | amd64/arm64 | ubuntu:24.04 | openclaw:2026.4.5、transformers:5.3.0、sglang:0.5.10rc1、vllm:0.18.0、vllm-ascend:v0.18.0rc1、mindspeed:2.3.0、mindie:2.3、torch:2.9.0、cann:8.5.1  | 2026-4-5   | 指向v3.5                       |
+| v3.5   | amd64/arm64 | ubuntu:24.04 | openclaw:2026.4.5、transformers:5.3.0、sglang:0.5.10rc1、vllm:0.18.0、vllm-ascend:v0.18.0rc1、mindspeed:2.3.0、mindie:2.3、torch:2.9.0、cann:8.5.1  | 2026-4-5   | <br />                       |
 | v3.4   | amd64/arm64 | ubuntu:24.04 | openclaw:2026.3.28、transformers:5.3.0、sglang:0.5.10rc1、vllm:0.17.0、vllm-ascend:v0.17.0rc1、mindspeed:2.3.0、mindie:2.3、torch:2.9.0、cann:8.5.1 | 2026-3-30  | <br />                       |
 | v3.3   | amd64/arm64 | ubuntu:24.04 | transformers:5.3.0、sglang:0.5.9rc1、vllm:0.17.0、vllm-ascend:v0.17.0rc1、mindspeed:2.3.0、mindie:2.3、torch:2.9.0、cann:8.5.1                     | 2026-3-25  | <br />                       |
 | v3.2   | amd64/arm64 | ubuntu:24.04 | transformers:4.57.6、sglang:0.5.9、vllm:0.14.1、vllm-ascend:v0.14.04c1、mindspeed:2.3.0、mindie:2.3、torch:2.9.0、cann:8.5.1                       | 2026-3-10  | 暂无                           |
