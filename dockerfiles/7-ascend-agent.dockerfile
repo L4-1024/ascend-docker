@@ -11,6 +11,25 @@ LABEL name="${DEST_IMAGE}" \
 
 ARG MAMBA_ENV=place_holder
 ARG DEVICE=place_holder
+ARG TARGETARCH
+
+
+## npm install的时候依赖python的环境，prebuild-install避免wstunnel的源码安装
+COPY tmp/nodejs/node-linux-${TARGETARCH} /usr/share/node-linux-${TARGETARCH}
+ENV PATH=$PATH:/usr/share/node-linux-${TARGETARCH}/bin
+RUN echo "export PATH=$PATH:/usr/share/node-linux-\${TARGETARCH}/bin" >> /etc/profile.d/myenv.sh
+
+
+## http-proxy-agent最新版本8.0.0出现不兼容问题，指定版本7.0.2解决
+RUN echo "registry=https://registry.npmmirror.com" > ~/.npmrc && \
+    npm install -g prebuild-install --build-from-source=false && \
+    npm install -g wstunnel --force && \
+    cd /usr/share/node-linux-${TARGETARCH}/lib/node_modules/wstunnel && \
+    sed -i 's/"http-proxy-agent":.*"/"http-proxy-agent": "^7.0.2"/' package.json && \
+    sed -i 's/"https-proxy-agent":.*"/"https-proxy-agent": "^7.0.2"/' package.json && \
+    npm install && \
+    # 清理npm缓存
+    npm cache clean --force
 
 ## 替代systemctl做进管理
 RUN npm install -g pm2
@@ -27,8 +46,8 @@ RUN npm i -g opencode-ai
 ## nanoclaw/openclaw/nullclaw
 RUN cd $WORKSPACE && \
     git clone https://gitcode.com/gh_mirrors/na/nanoclaw.git && \
-    npm install -g openclaw@2026.3.28 && \
     curl -fsSL https://skillhub-1388575217.cos.ap-guangzhou.myqcloud.com/install/install.sh | bash && mv /root/.local/bin/* /usr/local/bin/
+RUN npm install --no-audit --no-fund --no-optional -g openclaw@2026.4.5
 
 ## sii客户端
 COPY tmp/sii/sii /usr/local/bin/
@@ -59,8 +78,8 @@ RUN mkdir -p /usr/local/Ascend/thirdparty && cd /usr/local/Ascend/thirdparty && 
     git clone https://gitcode.com/Ascend/msprof-analyze.git && \
     git clone -b Test_Branch https://gitcode.com/Ascend-SACT/Run_Benchmark.git
 
-## 性能自动调优
-RUN apt-get update && apt-get install libsqlite3-dev && \
+## 性能自动调优, 后续apt的包迁移
+RUN apt-get update && apt-get install libsqlite3-dev && apt install ripgrep && \
     cd $WORKSPACE/ && git clone https://gitcode.com/tt0cool/MindStudio-Service-Profiler_xql.git MindStudio-Service-Profiler && cd MindStudio-Service-Profiler && \
     pip install -e . && cd ms_serviceparam_optimizer && pip install -e .[real]
 

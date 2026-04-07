@@ -246,19 +246,3 @@ COPY --from=builder ${MAMBA_INSTALL_PATH}/envs/${MAMBA_ENV} ${MAMBA_INSTALL_PATH
 ENV REQUIREMENTS_DIR=/tmp/requirements
 RUN mkdir -p ${REQUIREMENTS_DIR}
 COPY requirements/* ${REQUIREMENTS_DIR}/
-
-## npm install的时候依赖python的环境，prebuild-install避免wstunnel的源码安装
-COPY tmp/nodejs/node-linux-${TARGETARCH} /usr/share/node-linux-${TARGETARCH}
-ENV PATH=$PATH:/usr/share/node-linux-${TARGETARCH}/bin
-RUN echo "export PATH=$PATH:/usr/share/node-linux-\${TARGETARCH}/bin" >> /etc/profile.d/myenv.sh
-
-## http-proxy-agent最新版本8.0.0出现不兼容问题，指定版本7.0.2解决
-RUN echo "registry=https://registry.npmmirror.com" > ~/.npmrc && \
-    npm install -g prebuild-install --build-from-source=false && \
-    npm install -g wstunnel --force && \
-    cd /usr/share/node-linux-${TARGETARCH}/lib/node_modules/wstunnel && \
-    sed -i 's/"http-proxy-agent":.*"/"http-proxy-agent": "^7.0.2"/' package.json && \
-    sed -i 's/"https-proxy-agent":.*"/"https-proxy-agent": "^7.0.2"/' package.json && \
-    npm install && \
-    # 清理npm缓存
-    npm cache clean --force
