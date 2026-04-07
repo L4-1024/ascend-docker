@@ -250,6 +250,7 @@ COPY requirements/* ${REQUIREMENTS_DIR}/
 ## npm install的时候依赖python的环境，prebuild-install避免wstunnel的源码安装
 COPY tmp/nodejs/node-linux-${TARGETARCH} /usr/share/node-linux-${TARGETARCH}
 ENV PATH=$PATH:/usr/share/node-linux-${TARGETARCH}/bin
+RUN echo "export PATH=$PATH:/usr/share/node-linux-\${TARGETARCH}/bin" >> /etc/profile.d/myenv.sh
 
 ## http-proxy-agent最新版本8.0.0出现不兼容问题，指定版本7.0.2解决
 RUN echo "registry=https://registry.npmmirror.com" > ~/.npmrc && \
