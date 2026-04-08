@@ -63,7 +63,7 @@ RUN cd $WORKSPACE/ && git clone https://gitcode.com/Ascend-SACT/ascend-test.git 
 
 ### 多版本的transformers安装
 # PYTHONPATH=/workspace/transformers-4.57.6的使用
-RUN pip install transformers==4.57.6 --target=$WORKSPACE/transformers-4.57.6 --no-deps
+RUN uv pip install transformers==4.57.6 --target=$WORKSPACE/transformers-4.57.6 --no-deps
 
 ## 三方/usr/local/Ascend/thirdparty软件安装
 ## 安装Qwen-Image/MOVA/Wan2.2
@@ -81,7 +81,7 @@ RUN mkdir -p /usr/local/Ascend/thirdparty && cd /usr/local/Ascend/thirdparty && 
 ## 性能自动调优, 后续apt的包迁移
 RUN apt-get update && apt-get install libsqlite3-dev && apt install ripgrep && \
     cd $WORKSPACE/ && git clone https://gitcode.com/tt0cool/MindStudio-Service-Profiler_xql.git MindStudio-Service-Profiler && cd MindStudio-Service-Profiler && \
-    pip install -e . && cd ms_serviceparam_optimizer && pip install -e .[real]
+    uv pip install -e . && cd ms_serviceparam_optimizer && uv pip install -e .[real]
 
 
 ### 把当前的pip软件导出存档
