@@ -83,6 +83,7 @@ RUN apt-get update && apt-get install libsqlite3-dev && apt install ripgrep && \
     cd $WORKSPACE/ && git clone https://gitcode.com/tt0cool/MindStudio-Service-Profiler_xql.git MindStudio-Service-Profiler && cd MindStudio-Service-Profiler && \
     uv pip install -e . && cd ms_serviceparam_optimizer && uv pip install -e .[real]
 
+RUN git clone https://gitcode.com/Ascend/msmodelslim.git && cd msmodelslim &&bash install.sh
 
 ### 把当前的pip软件导出存档
 RUN mkdir -p /opt/requirements && \
