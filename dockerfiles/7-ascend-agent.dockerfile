@@ -81,7 +81,7 @@ RUN mkdir -p /usr/local/Ascend/thirdparty && cd /usr/local/Ascend/thirdparty && 
 ## 性能自动调优, 后续apt的包迁移
 RUN apt-get update && apt-get install libsqlite3-dev && apt install ripgrep && \
     cd $WORKSPACE/ && git clone https://gitcode.com/tt0cool/MindStudio-Service-Profiler_xql.git MindStudio-Service-Profiler && cd MindStudio-Service-Profiler && \
-    uv pip install -e . && cd ms_serviceparam_optimizer && uv pip install -e .[real]
+    uv pip install -e . && cd ms_serviceparam_optimizer && uv pip install -e .[real] && cd ../plugins/optimizer/evalscopeplugin/ && pip install -e .
 
 RUN git clone https://gitcode.com/Ascend/msmodelslim.git && cd msmodelslim &&bash install.sh
 
