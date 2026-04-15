@@ -56,7 +56,12 @@ RUN if [ "${DEVICE}" = "a2" ]; then \
     export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/usr/local/Ascend/ascend-toolkit/latest/`uname -i`-linux/devlib && \
     cd $WORKSPACE && git clone -b ${VLLM_ASCEND_VERSION} https://gitcode.com/gh_mirrors/vl/vllm-ascend.git && cd vllm-ascend && \
     uv pip install -e . --exclude ${REQUIREMENTS_DIR}/exclude.txt
-    
+
+# 性能寻优工具msserviceprofiler安装
+RUN apt-get update && apt-get install libsqlite3-dev \
+    mkdir -p ~/mssprofiler && cd ~/mssprofiler && git clone https://gitcode.com/tt0cool/MindStudio-Service-Profiler_xql.git && cd MindStudio-Service-Profiler_xql && \
+    uv pip install -e . && cd ms_serviceparam_optimizer && uv pip install -e .[real] && cd ../plugins/optimizer/evalscopeplugin/ && uv pip install -e .
+
 ## 移动vllm相关减少layer size
 # RUN mv /opt/mamba/envs/${MAMBA_INFER}/lib/python3.11/site-packages/vllm /vllm && \
 #     mv /opt/mamba/envs/${MAMBA_INFER}/lib/python3.11/site-packages/torch /torch
