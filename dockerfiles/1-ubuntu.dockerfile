@@ -57,6 +57,7 @@ RUN stdbuf -oL -eL bash -c 'apt-get update && DEBIAN_FRONTEND=noninteractive apt
         git-lfs \
         openssh-server \
         openssh-client \
+        autossh \
         bash \
         wget \
         curl \
