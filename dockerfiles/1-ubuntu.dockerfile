@@ -125,6 +125,8 @@ RUN echo '[storage]' > /etc/containers/storage.conf && \
     echo 'graphroot = "/var/lib/containers/storage"' >> /etc/containers/storage.conf && \
     echo "ClientAliveInterval 60" >> /etc/ssh/sshd_config && \
     echo "ClientAliveCountMax 30" >> /etc/ssh/sshd_config && \
+    echo "TCPKeepAlive yes" >> /etc/ssh/sshd_config && \
+    echo "IPQoS throughput" >> /etc/ssh/sshd_config && \
     echo 'export HISTFILE=~/.bash_history' >> ~/.bashrc && \
     echo 'export HISTTIMEFORMAT="%Y-%m-%d %H:%M:%S "' >> ~/.bashrc && \
     echo 'PROMPT_COMMAND="history -a; history -c; history -r; $PROMPT_COMMAND"' >> ~/.bashrc && \
