@@ -61,6 +61,7 @@ omegaconf==2.3.0
 boto3
 streamlit
 lance
+pylance
 pyarrow
 ptlflow
 pyiqa
