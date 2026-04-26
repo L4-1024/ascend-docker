@@ -102,6 +102,7 @@ RUN stdbuf -oL -eL bash -c 'apt-get update && DEBIAN_FRONTEND=noninteractive apt
         tree \
         tmux \
         ripgrep \
+        bubblewrap \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* \
     && rm -rf /var/tmp/* \
