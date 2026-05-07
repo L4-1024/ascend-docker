@@ -62,7 +62,7 @@ opencv-python-headless==4.13.0.92
 # aws的client
 # =============================================================================
 boto3
-streamlit
+streamlit==1.57.0
 lance==1.2.1
 pylance==4.0.0
 pyarrow==23.0.1
