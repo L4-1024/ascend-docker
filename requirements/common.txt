@@ -7,7 +7,7 @@ torchvision==0.24.0
 descript-audiotools==0.7.2
 llvmlite==0.46.0
 numba==0.63.1
-numpy==1.26.4
+numpy==2.4.2
 pyyaml
 pytest
 
@@ -25,7 +25,7 @@ pyiqa==0.1.15.post2
 # 视频处理 / 分析
 # =============================================================================
 pytorchvideo
-scenedetect
+scenedetect==0.7
 
 # =============================================================================
 # 音频处理 / 语音分析
@@ -38,7 +38,8 @@ hear21passt
 # 模型推理与部署
 # =============================================================================
 onnxruntime==1.24.4
-onnxruntime-cann==1.24.4
+## 当前onnxruntime-cann不支持numpy2，需要源码重新编译安装
+# onnxruntime-cann==1.24.4
 gin-config==0.5.0
 kaldiio==2.18.1
 kaldi-native-fbank==1.22.3
@@ -54,17 +55,19 @@ av==16.0.1
 torchdiffeq==0.2.5
 open_clip_torch==3.2.0
 omegaconf==2.3.0
+opencv-python==4.13.0.92
+opencv-python-headless==4.13.0.92
 
 # =============================================================================
 # aws的client
 # =============================================================================
 boto3
 streamlit
-lance
-pylance
-pyarrow
-ptlflow
-pyiqa
+lance==1.2.1
+pylance==4.0.0
+pyarrow==23.0.1
+ptlflow==0.4.2
+pyiqa==0.1.15.post2
 
 # =============================================================================
 # 模型训练与微调
