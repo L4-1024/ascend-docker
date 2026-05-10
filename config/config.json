@@ -125,7 +125,7 @@
         },
         "base": {
             "index": 5,
-            "tag": "${DOCKER_TAG:-v3.4}"
+            "tag": "${DOCKER_TAG:-}"
         }
     },
     {

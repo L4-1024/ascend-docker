@@ -35,6 +35,7 @@ LABEL name="${DEST_IMAGE}" \
 SHELL ["/bin/bash", "-c"]
 
 ENV MAMBA_INSTALL_PATH=/opt/mamba
+ENV PATH=${MAMBA_INSTALL_PATH}/bin:${PATH}
 RUN echo "export PATH=/opt/mamba/bin:${PATH}" >> /etc/profile.d/myenv.sh
 
 COPY --from=builder ${MAMBA_INSTALL_PATH} ${MAMBA_INSTALL_PATH}
