@@ -44,7 +44,7 @@ RUN echo "registry=https://registry.npmmirror.com" > ~/.npmrc && \
 RUN npm install -g pm2
 
 ## codex
-RUN npm i -g @openai/codex
+RUN npm i -g @openai/codex && npm install -g @openai/codex oh-my-codex
 
 ## claude code
 RUN npm install -g @anthropic-ai/claude-code && npm install -g @musistudio/claude-code-router

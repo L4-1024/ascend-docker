@@ -109,6 +109,9 @@ RUN stdbuf -oL -eL bash -c 'apt-get update && DEBIAN_FRONTEND=noninteractive apt
     && rm -rf /var/tmp/* \
     && rm -rf /tmp/*' 
 
+## 安装rust Explore Harness: Rust harness sources are packaged, but no compatible packaged prebuilt or cargo was found
+RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+
 # 复制工具文件到容器内
 COPY tmp/uv /tmp/uv
 COPY tmp/nullclaw /tmp/nullclaw
