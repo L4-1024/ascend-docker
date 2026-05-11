@@ -102,6 +102,7 @@ RUN stdbuf -oL -eL bash -c 'apt-get update && DEBIAN_FRONTEND=noninteractive apt
         tree \
         tmux \
         ripgrep \
+        libsqlite3-dev \
         bubblewrap \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* \

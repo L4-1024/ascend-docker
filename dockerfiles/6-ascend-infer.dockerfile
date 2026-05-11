@@ -58,7 +58,7 @@ RUN if [ "${DEVICE}" = "a2" ]; then \
     uv pip install -e . --exclude ${REQUIREMENTS_DIR}/exclude.txt
 
 # 性能寻优工具msserviceprofiler安装
-RUN apt-get update && apt-get install libsqlite3-dev \
+RUN apt-get update && apt-get install libsqlite3-dev && \
     mkdir -p ~/mssprofiler && cd ~/mssprofiler && git clone https://gitcode.com/tt0cool/MindStudio-Service-Profiler_xql.git && cd MindStudio-Service-Profiler_xql && \
     uv pip install -e . && cd ms_serviceparam_optimizer && uv pip install -e .[real] && cd ../plugins/optimizer/evalscopeplugin/ && uv pip install -e .
 
