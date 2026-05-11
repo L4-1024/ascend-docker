@@ -72,7 +72,10 @@ flowchart TD
 
 ### 2.1 构建系统
 
-- **build.py**：主构建脚本，负责协调整个构建过程
+- **build.py**：CLI 入口层，负责参数解析、目标展开和构建策略选择
+- **build_context.py**：构建上下文层，集中管理项目路径、配置文件和软件清单缓存
+- **image_planner.py**：镜像规划层，负责镜像命名、基础镜像解析、构建参数和 Docker 命令生成
+- **build_runner.py**：构建执行层，负责依赖预下载、构建元信息输出、Docker 命令执行和日志落盘
 - **parallel_builder.py**：支持并行构建，提高构建效率
 - **multi_device_builder.py**：支持多设备类型的构建
 - **config_manager.py**：管理配置文件和环境变量

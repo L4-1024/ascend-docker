@@ -7,7 +7,8 @@ import sys
 import os
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, os.path.join(SCRIPT_DIR, "scripts"))
+PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
+sys.path.insert(0, os.path.join(PROJECT_ROOT, "scripts"))
 
 from dependency_manager import get_build_dependencies, topological_sort_with_levels, has_device_place, classify_images_by_device, set_project_root
 from parallel_builder import build_parallel_with_dependencies
@@ -17,7 +18,7 @@ def test_dependency_manager():
     """测试依赖关系管理模块"""
     print("测试依赖关系管理模块...")
     
-    set_project_root(SCRIPT_DIR)
+    set_project_root(PROJECT_ROOT)
     
     deps = get_build_dependencies()
     print(f"依赖关系: {deps}")

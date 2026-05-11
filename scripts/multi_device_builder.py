@@ -42,6 +42,7 @@ def build_multi_device_parallel(
             logger.error("共用镜像构建失败，停止后续构建")
             return all_results
     
+    per_device_workers = max(1, max_workers // max(1, len(devices)))
     device_futures: Dict = {}
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         for device in devices:
@@ -52,7 +53,7 @@ def build_multi_device_parallel(
                     device_specific_indices[device],
                     arch,
                     device,
-                    max_workers // len(devices),
+                    per_device_workers,
                     build_single_image_func
                 )
                 device_futures[future] = device

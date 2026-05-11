@@ -146,7 +146,7 @@ class ConfigManager:
         
         logger.info("配置文件验证通过")
         return True
-    
+
     def get_dependency_order(self) -> List[int]:
         """获取构建依赖顺序"""
         dependency_map = {}

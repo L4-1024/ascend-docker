@@ -5,8 +5,8 @@ import os
 import sys
 import json
 
-# 添加脚本目录到路径
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), 'scripts'))
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(PROJECT_ROOT, 'scripts'))
 
 # 导入构建脚本中的函数
 from build import resolve_env_var, get_dest_image, get_base_image, get_build_args

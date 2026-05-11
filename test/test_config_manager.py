@@ -54,9 +54,9 @@ class TestConfigManager(unittest.TestCase):
         global_tag = self.config_manager.get_global_tag()
         self.assertIsInstance(global_tag, str)
     
-    def test_validate_config(self):
+    def test_validate_configs(self):
         """测试验证配置"""
-        result = self.config_manager.validate_config()
+        result = self.config_manager.validate_configs()
         self.assertTrue(result)
     
     def test_get_dependency_order(self):

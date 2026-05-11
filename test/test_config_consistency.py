@@ -5,8 +5,8 @@ import os
 import json
 import re
 
-# 加载配置文件
-config_dir = os.path.join(os.path.dirname(__file__), 'config')
+PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+config_dir = os.path.join(PROJECT_ROOT, 'config')
 config_json_path = os.path.join(config_dir, 'config.json')
 software_json_path = os.path.join(config_dir, 'software.json')
 
@@ -41,7 +41,7 @@ def check_arg_consistency():
                             if isinstance(sw_info, dict) and 'version' in sw_info:
                                 version = sw_info['version']
                                 # 检查version中是否包含当前环境变量的默认值定义
-                                if f"${env_var_name}:-" in version:
+                                if f"${{{env_var_name}:-" in version:
                                     found = True
                                     break
                         # 特殊处理MAMBA_ENV，它在config.json中使用，但在software.json中没有定义
