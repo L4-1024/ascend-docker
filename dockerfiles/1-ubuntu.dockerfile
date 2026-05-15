@@ -41,6 +41,8 @@ RUN mv /etc/apt/sources.list /etc/apt/sources.list.bak && \
     mkdir -p /etc/containers/registries.conf.d && tee /etc/containers/registries.conf.d/docker-io.conf <<EOF
 unqualified-search-registries = ["docker.io"]
 
+RUN wget https://ascend.devcloud.huaweicloud.com/cann/debian/cann-keyring_1.0.0_all.deb && dpkg -i cann-keyring_1.0.0_all.deb
+
 [[registry]]
 prefix = "docker.io"
 location = "docker.io"
@@ -104,6 +106,7 @@ RUN stdbuf -oL -eL bash -c 'apt-get update && DEBIAN_FRONTEND=noninteractive apt
         ripgrep \
         libsqlite3-dev \
         bubblewrap \
+        linux-headers-$(uname -r) \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* \
     && rm -rf /var/tmp/* \

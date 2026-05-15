@@ -161,15 +161,6 @@ def download_cann(cann_version, cpu_arch):
         pkg_file = f"{SOFTWARE_PATH}/cann{cann_version}/{pkg_name}"
         package_name_2_container_arch(pkg_file)
 
-def download_cpu_torch(cpu_arch):
-    logger.info(f"开始下载CPU版本的torch包, 架构: {cpu_arch}")
-    torch_dir = os.path.join(SOFTWARE_PATH, "torch")
-    os.makedirs(torch_dir, exist_ok=True)
-    requirements_path = os.path.join(PROJECT_ROOT, "requirements", "torch.txt")
-    cmd = f"pip wheel -r {requirements_path} --only-binary=:all: --platform manylinux2014_{cpu_arch} -w {torch_dir} -i https://download.pytorch.org/whl/cpu --no-deps -j3"
-    logger.info(f"执行命令: {cmd}")
-    run_command(cmd)
-
 def download_torch_npu():
     logger.info(f"开始下载NPU版本的torch包...........")
     url = f"https://pytorch-package.obs.cn-north-4.myhuaweicloud.com/pta/Daily/v2.9.0-7.3.0/20260207.3/pytorch_v2.9.0-7.3.0_py311.tar.gz"

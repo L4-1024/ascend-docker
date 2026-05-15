@@ -52,6 +52,9 @@
         "base": {
             "index": 2,
             "tag": "${DOCKER_TAG:-}"
+        },
+        "arg":{
+             "PYTHON_VERSION":"${PYTHON_VERSION}"
         }
     },
     {
@@ -62,7 +65,7 @@
             "torch",
             "cann",
             "device_place",
-            "py311",
+            "python",
             "ubuntu"
         ],
         "release_image": false,
@@ -86,7 +89,7 @@
             "torch",
             "cann",
             "device_place",
-            "py311",
+            "python",
             "ubuntu"
         ],
         "release_image": false,
@@ -112,7 +115,7 @@
             "torch",
             "cann",
             "device_place",
-            "py311",
+            "python",
             "ubuntu"
         ],
         "release_image": false,
@@ -141,7 +144,7 @@
             "torch",
             "cann",
             "device_place",
-            "py311",
+            "python",
             "ubuntu"
         ],
         "release_image": true,

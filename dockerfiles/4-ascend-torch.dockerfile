@@ -21,6 +21,7 @@ ARG PACKAGE_SUFFIX=_linux-${TARGETARCH}.run \
 
 # 设置环境变量
 ENV CANN_VERSION=${CANN_VERSION}
+    PYTHON_VERSION=${PYTHON_VERSION}
 
 COPY tmp/cann${CANN_VERSION}/${CANN_PREFIX}*${PACKAGE_SUFFIX} /tmp/
 
@@ -28,45 +29,23 @@ COPY tmp/cann${CANN_VERSION}/${CANN_PREFIX}*${PACKAGE_SUFFIX} /tmp/
 RUN ls -l /opt/mamba/pkgs/ | awk '{print $6, $7, $8, $9}' | sort > /tmp/before_pkgs
 
 # 创建mamba环境并设置shell
-RUN mamba create -n $MAMBA_ENV python=3.11 -y && \
+RUN mamba create -n $MAMBA_ENV python=${PYTHON_VERSION} -y && \
     mamba clean -a -y
 
 SHELL ["mamba","run","-n","ascend-torch","/bin/bash", "-o", "pipefail", "-c"]
 
-### ascend-toolkit安装依赖python环境
-RUN pkg_name="${CANN_PREFIX}toolkit_${CANN_VERSION}${PACKAGE_SUFFIX}" && \
-    pkg_file="/tmp/${pkg_name}" && \
-    chmod +x "$pkg_file" && \
-    echo -e "\n当前安装的CANN包名为: $pkg_file" && \
-    "$pkg_file" --install --install-for-all --quiet && \
-    rm -f "$pkg_file"
-
+RUN apt-get install ascend-cann-toolkit=${CANN_VERSION}
 RUN if [ "${DEVICE}" = "a2" ]; then \
-        pkg_name="${CANN_PREFIX}910b-ops_${CANN_VERSION}${PACKAGE_SUFFIX}"; \
+      apt-get install ascend-cann-910b-ops=${CANN_VERSION} \
     else \
-        pkg_name="${CANN_PREFIX}A3-ops_${CANN_VERSION}${PACKAGE_SUFFIX}"; \
-    fi && \
-    pkg_file="/tmp/${pkg_name}" && \
-    chmod +x "$pkg_file" && \
-    echo -e "\n当前安装的CANN包名为: $pkg_file" && \
-    "$pkg_file" --install --install-for-all --quiet && \
-    rm -f "$pkg_file"
-
-RUN pkg_name="${CANN_PREFIX}nnal_${CANN_VERSION}${PACKAGE_SUFFIX}" && \
-    pkg_file="/tmp/${pkg_name}" && \
-    chmod +x "$pkg_file" && \
-    echo -e "\n当前安装的CANN包名为: $pkg_file" && \
-    source /usr/local/Ascend/ascend-toolkit/set_env.sh && \
-    "$pkg_file" --install --install-for-all --quiet && \
-    rm -f "$pkg_file"
+      apt-get install ascend-cann-a3-ops=${CANN_VERSION} \
+    fi
+RUN apt-get install ascend-cann-nnal=${CANN_VERSION}
 
 ## 当前ascend-toolkit这一层安装包太大了，拆分多层copy，避免占用太多空间,尽量控制每层大小在 3G 以下
 ## 当前opp整体5.1G,把其拆分多份，分别copy到新的layer
-## DEVICE_PLACE_HOLDER 替换为实际的设备类型，为了兼容A2/A3的构建，实际会临时生成tmp.dockerfile
 ## 可以考虑使用rsync -av进行优化
-RUN mv /usr/local/Ascend/cann-${CANN_VERSION}/opp/built-in/op_impl/ai_core/tbe/kernel/DEVICE_PLACE_HOLDER/ops_legacy /tmp/ops_legacy && \
-    mv /usr/local/Ascend/cann-${CANN_VERSION}/opp/built-in/op_impl/ai_core/tbe/kernel/DEVICE_PLACE_HOLDER /tmp/ops && \
-    mv /usr/local/Ascend/cann-${CANN_VERSION}/opp /tmp/ && \
+RUN mv /usr/local/Ascend/cann-${CANN_VERSION}/opp /tmp/ && \
     mv /usr/local/Ascend/cann-${CANN_VERSION}/tools /tmp/
 
 # 安装Python依赖
@@ -167,8 +146,6 @@ COPY --from=builder /usr/local/Ascend/ascend-toolkit /usr/local/Ascend/ascend-to
 COPY --from=builder /usr/local/Ascend/cann-${CANN_VERSION}/ /usr/local/Ascend/cann-${CANN_VERSION}/
 COPY --from=builder /tmp/tools /usr/local/Ascend/cann-${CANN_VERSION}/tools
 COPY --from=builder /tmp/opp /usr/local/Ascend/cann-${CANN_VERSION}/opp
-COPY --from=builder /tmp/ops /usr/local/Ascend/cann-${CANN_VERSION}/opp/built-in/op_impl/ai_core/tbe/kernel/DEVICE_PLACE_HOLDER
-COPY --from=builder /tmp/ops_legacy /usr/local/Ascend/cann-${CANN_VERSION}/opp/built-in/op_impl/ai_core/tbe/kernel/DEVICE_PLACE_HOLDER/ops_legacy
 COPY --from=builder /usr/local/Ascend/nnal /usr/local/Ascend/nnal
 COPY --from=builder /etc/Ascend /etc/Ascend
 
