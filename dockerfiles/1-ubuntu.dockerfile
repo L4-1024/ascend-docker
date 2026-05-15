@@ -52,7 +52,9 @@ location = "docker.io"
   location = "hub-mirror.c.163.com"
 EOF
 
-RUN wget https://ascend.devcloud.huaweicloud.com/cann/debian/cann-keyring_1.0.0_all.deb && \
+RUN apt-get update && \
+    apt-get install --no-install-recommends -y ca-certificates wget && \
+    wget https://ascend.devcloud.huaweicloud.com/cann/debian/cann-keyring_1.0.0_all.deb && \
     dpkg -i cann-keyring_1.0.0_all.deb && \
     rm -f cann-keyring_1.0.0_all.deb
 

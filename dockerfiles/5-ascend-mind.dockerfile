@@ -25,19 +25,7 @@ RUN cd /usr/local/Ascend/MindSpeed-MM/MindSpeed && uv pip install --exclude ${RE
 
 RUN cd /usr/local/Ascend/MindSpeed-MM && uv pip install --exclude ${REQUIREMENTS_DIR}/exclude.txt --no-cache-dir -e .[evaluate]
 
-####--------- 安装MindIE开始 ----------####
-# 克隆并安装推理MindIE Master版本及其配套
 ARG MINDIE_VERSION=place_holder
-
-# COPY tmp/mindie${MINDIE_VERSION}/. /tmp/
-# RUN cd /tmp && \
-#     chmod +x Ascend-mindie_${MINDIE_VERSION}_linux-${TARGETARCH}_abi1.run && \
-#     ./Ascend-mindie_${MINDIE_VERSION}_linux-${TARGETARCH}_abi1.run --install --quiet && \
-#     if [ "${TARGETARCH}" == "amd64" ]; then \
-#         pip3 install Ascend-mindie-turbo_${MINDIE_VERSION}_py311_linux_x86_64/mindie_turbo-*-cp311-cp311-linux_x86_64.whl; \
-#     else \
-#         pip3 install Ascend-mindie-turbo_${MINDIE_VERSION}_py311_linux_aarch64/mindie_turbo-*-cp311-cp311-linux_aarch64.whl; \
-#     fi
 
 RUN export LD_LIBRARY_PATH=/usr/local/Ascend/driver/:$LD_LIBRARY_PATH && \
     export LD_LIBRARY_PATH=/usr/local/Ascend/driver/lib64/driver/:$LD_LIBRARY_PATH && \

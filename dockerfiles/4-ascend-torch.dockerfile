@@ -17,7 +17,14 @@ ARG CANN_VERSION=place_holder
 ARG PYTHON_VERSION=place_holder
 ARG MAMBA_ENV=place_holder
 ARG DEVICE=place_holder
+ARG PACKAGE_SUFFIX=_linux-${TARGETARCH}.run \
+    CANN_PREFIX="Ascend-cann-"
+
+# 设置环境变量
 ENV CANN_VERSION=${CANN_VERSION}
+    
+
+COPY tmp/cann${CANN_VERSION}/${CANN_PREFIX}*${PACKAGE_SUFFIX} /tmp/
 
 ## 获取当前pkgs目录下的所有文件信息，后续使用作为增量对比
 RUN ls -l /opt/mamba/pkgs/ | awk '{print $6, $7, $8, $9}' | sort > /tmp/before_pkgs
@@ -28,21 +35,15 @@ RUN mamba create -n $MAMBA_ENV python=${PYTHON_VERSION} -y && \
 
 SHELL ["mamba","run","-n","ascend-torch","/bin/bash", "-o", "pipefail", "-c"]
 
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends ascend-cann-toolkit=${CANN_VERSION}
+RUN apt-get install -y --no-install-recommends ascend-cann-toolkit=${CANN_VERSION}
 RUN if [ "${DEVICE}" = "a2" ]; then \
-        apt-get install -y --no-install-recommends ascend-cann-910b-ops=${CANN_VERSION}; \
+      apt-get install -y --no-install-recommends ascend-cann-910b-ops=${CANN_VERSION} \
     elif [ "${DEVICE}" = "a3" ]; then \
-        apt-get install -y --no-install-recommends ascend-cann-a3-ops=${CANN_VERSION}; \
+      apt-get install -y --no-install-recommends ascend-cann-a3-ops=${CANN_VERSION} \
     elif [ "${DEVICE}" = "a5" ]; then \
-        apt-get install -y --no-install-recommends ascend-cann-950-ops=${CANN_VERSION}; \
-    else \
-        echo "Unsupported DEVICE=${DEVICE}" >&2; \
-        exit 1; \
+      apt-get install -y --no-install-recommends ascend-cann-950-ops=${CANN_VERSION} \
     fi
-RUN apt-get install -y --no-install-recommends ascend-cann-nnal=${CANN_VERSION} && \
-    apt-get clean && \
-    rm -rf /var/lib/apt/lists/*
+RUN apt-get install -y --no-install-recommends ascend-cann-nnal=${CANN_VERSION}
 
 ## 当前ascend-toolkit这一层安装包太大了，拆分多层copy，避免占用太多空间,尽量控制每层大小在 3G 以下
 ## 当前opp整体5.1G,把其拆分多份，分别copy到新的layer
@@ -156,36 +157,6 @@ RUN ln -s /usr/local/Ascend/cann-${CANN_VERSION} /usr/local/Ascend/cann
 
 ## 间接依赖安装搬动
 COPY --from=builder $WORKSPACE $WORKSPACE
-
-# 设置环境变量
-RUN export ASCEND_TOOLKIT_HOME=/usr/local/Ascend/ascend-toolkit/latest && \
-    export LD_LIBRARY_PATH=/usr/local/Ascend/driver/lib64/common/:/usr/local/Ascend/driver/lib64/driver/:$LD_LIBRARY_PATH && \
-    export LD_LIBRARY_PATH=${ASCEND_TOOLKIT_HOME}/lib64:${ASCEND_TOOLKIT_HOME}/lib64/plugin/opskernel:${ASCEND_TOOLKIT_HOME}/lib64/plugin/nnengine:${ASCEND_TOOLKIT_HOME}/opp/built-in/op_impl/ai_core/tbe/op_tiling:$LD_LIBRARY_PATH && \
-    export LD_LIBRARY_PATH=${ASCEND_TOOLKIT_HOME}/tools/aml/lib64:${ASCEND_TOOLKIT_HOME}/tools/aml/lib64/plugin:$LD_LIBRARY_PATH && \
-    export PYTHONPATH=${ASCEND_TOOLKIT_HOME}/python/site-packages:${ASCEND_TOOLKIT_HOME}/opp/built-in/op_impl/ai_core/tbe:$PYTHONPATH && \
-    export PATH=${ASCEND_TOOLKIT_HOME}/bin:${ASCEND_TOOLKIT_HOME}/compiler/ccec_compiler/bin:${ASCEND_TOOLKIT_HOME}/tools/ccec_compiler/bin:$PATH && \
-    export ASCEND_AICPU_PATH=${ASCEND_TOOLKIT_HOME} && \
-    export ASCEND_OPP_PATH=${ASCEND_TOOLKIT_HOME}/opp && \
-    export TOOLCHAIN_HOME=${ASCEND_TOOLKIT_HOME}/toolkit && \
-    export ASCEND_HOME_PATH=${ASCEND_TOOLKIT_HOME} && \
-    export ATB_HOME_PATH=/usr/local/Ascend/nnal/atb/latest/atb/cxx_abi_0 && \
-    export LD_LIBRARY_PATH=${ATB_HOME_PATH}/lib:${ATB_HOME_PATH}/examples:${ATB_HOME_PATH}/tests/atbopstest:${LD_LIBRARY_PATH} && \
-    export PATH=${ATB_HOME_PATH}/bin:$PATH && \
-    export ATB_STREAM_SYNC_EVERY_KERNEL_ENABLE=0 && \
-    export ATB_STREAM_SYNC_EVERY_RUNNER_ENABLE=0 && \
-    export ATB_STREAM_SYNC_EVERY_OPERATION_ENABLE=0 && \
-    export ATB_OPSRUNNER_SETUP_CACHE_ENABLE=1 && \
-    export ATB_OPSRUNNER_KERNEL_CACHE_LOCAL_COUNT=1 && \
-    export ATB_OPSRUNNER_KERNEL_CACHE_GLOABL_COUNT=5 && \
-    export ATB_WORKSPACE_MEM_ALLOC_ALG_TYPE=1 && \
-    export ATB_WORKSPACE_MEM_ALLOC_GLOBAL=1 && \
-    export ATB_COMPARE_TILING_EVERY_KERNEL=0 && \
-    export ATB_HOST_TILING_BUFFER_BLOCK_NUM=128 && \
-    export ATB_DEVICE_TILING_BUFFER_BLOCK_NUM=32 && \
-    export ATB_SHARE_MEMORY_NAME_SUFFIX="" && \
-    export ATB_MATMUL_SHUFFLE_K_ENABLE=1 && \
-    export LCCL_DETERMINISTIC=0 && \
-    export LCCL_PARALLEL=0
 
 ENV ASCEND_TOOLKIT_HOME=/usr/local/Ascend/ascend-toolkit/latest
 ENV LD_LIBRARY_PATH=/usr/local/Ascend/driver/lib64/common/:/usr/local/Ascend/driver/lib64/driver/:$LD_LIBRARY_PATH \

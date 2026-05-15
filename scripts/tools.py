@@ -6,12 +6,9 @@
 提供下载、环境变量解析等通用功能
 """
 import os
-import json
 import re
 import subprocess
 import logging
-import concurrent.futures
-from typing import Dict, List, Optional, Tuple
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
@@ -20,8 +17,6 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(
 logger = logging.getLogger(__name__)
 
 SOFTWARE_PATH = os.path.join(PROJECT_ROOT, "tmp")
-MAX_DOWNLOAD_WORKERS = 4
-
 def resolve_env_var(value: str) -> str:
     """解析环境变量，支持 ${VAR:-default} 和 $VAR 格式"""
     if not value:
@@ -100,12 +95,6 @@ def package_name_2_container_arch(cpu_arch_file_path):
         logger.info(f"执行命令: {cmd}")
         run_command(cmd)
 
-def get_software_version(software_name: str) -> str:
-    software_path = os.path.join(PROJECT_ROOT, "config", "software.json")
-    with open(software_path, "r", encoding="utf-8") as f:
-        software_info = json.load(f)
-        return software_info[software_name]["version"]
-
 def download_uv(cpu_arch):
     uv_url = f"https://github.com/astral-sh/uv/releases/latest/download/uv-{cpu_arch}-unknown-linux-gnu.tar.gz"
     uv_file = f"{SOFTWARE_PATH}/uv/uv-{cpu_arch}-unknown-linux-gnu.tar.gz"
@@ -131,29 +120,6 @@ def download_torch_npu(cpu_arch):
     pkg_file = f"{SOFTWARE_PATH}/torch_npu/{os.path.basename(download_url)}"
     logger.info(f"当前下载的torch_npu包名为: {os.path.basename(pkg_file)} 下载全路径地址为: {download_url}")
     download_cpu_arch_file(download_url, pkg_file)
-
-def download_mindie(cpu_arch):
-    pkgs = ["mindie", "mindie-turbo"]
-    prefix = "Ascend"
-    linux_arch = f"linux-{cpu_arch}"
-    mindie_version = get_software_version("mindie")
-    mindie_version = resolve_env_var(mindie_version)
-    
-    for pkg in pkgs:
-        pkg_name = f"{prefix}-{pkg}_{mindie_version}_{linux_arch}_abi1.run"
-        if pkg == "mindie-turbo":
-            linux_arch = f"linux_{cpu_arch}"
-            pkg_name = f"{prefix}-{pkg}_{mindie_version}_py311_{linux_arch}.tar.gz"
-        pkg_file = f"{SOFTWARE_PATH}/mindie{mindie_version}/{pkg_name}"
-        download_url = f"https://ascend-repo.obs.cn-east-2.myhuaweicloud.com/MindIE/MindIE%20{mindie_version}/{pkg_name}?response-content-type=application/octet-stream"
-        logger.info(f"当前下载的mindie包名为: {pkg_name} 下载全路径地址为: {download_url}")
-        download_file(download_url, pkg_file)
-        if pkg == "mindie-turbo":
-            container_arch_file_path = pkg_file.replace("x86_64", "amd64")
-            container_arch_file_path = container_arch_file_path.replace("aarch64", "arm64")
-            cmd = f"tar -xzf {container_arch_file_path} -C {SOFTWARE_PATH}/mindie{mindie_version}/"
-            logger.info(f"执行命令: {cmd}")
-            run_command(cmd)
 
 def download_mindstudio_jupyterlab(cpu_arch):
     logger.info(f"开始下载MindStudio Jupyterlab包, 架构: {cpu_arch}")

@@ -65,10 +65,8 @@ RUN if [ "${DEVICE}" = "a2" ]; then \
     uv pip install -e . --exclude ${REQUIREMENTS_DIR}/exclude.txt
 
 # 性能寻优工具msserviceprofiler安装
-RUN apt-get update && apt-get install -y --no-install-recommends libsqlite3-dev && \
-    mkdir -p ~/mssprofiler && cd ~/mssprofiler && git clone https://gitcode.com/tt0cool/MindStudio-Service-Profiler_xql.git && cd MindStudio-Service-Profiler_xql && \
-    uv pip install -e . && cd ms_serviceparam_optimizer && uv pip install -e .[real] && cd ../plugins/optimizer/evalscopeplugin/ && uv pip install -e . && \
-    apt-get clean && rm -rf /var/lib/apt/lists/*
+RUN mkdir -p /workspace/mssprofiler && cd /workspace/mssprofiler && git clone https://gitcode.com/tt0cool/MindStudio-Service-Profiler_xql.git && cd MindStudio-Service-Profiler_xql && \
+    uv pip install -e . && cd ms_serviceparam_optimizer && uv pip install -e .[real] && cd ../plugins/optimizer/evalscopeplugin/ && uv pip install -e . && apt-get clean && rm -rf /var/lib/apt/lists/*
 
 ## 移动vllm相关减少layer size
 # RUN mv /opt/mamba/envs/${MAMBA_INFER}/lib/python${PYTHON_VERSION}/site-packages/vllm /vllm && \
