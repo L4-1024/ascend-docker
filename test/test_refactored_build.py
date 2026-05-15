@@ -34,12 +34,13 @@ def test_dependency_manager():
     
     assert len(levels) == 5, "应该有5个构建层级"
     
-    common, specific = classify_images_by_device(["1", "2", "4", "5", "6"], ["a2", "a3"])
+    common, specific = classify_images_by_device(["1", "2", "4", "5", "6"], ["a2", "a3", "a5"])
     print(f"共用镜像: {common}")
     print(f"设备专用镜像: {specific}")
     
     assert "1" in common, "Index 1应该是共用镜像"
     assert "4" in specific["a2"], "Index 4应该是a2设备专用镜像"
+    assert "4" in specific["a5"], "Index 4应该是a5设备专用镜像"
     
     print("✓ 依赖关系管理模块测试通过")
 

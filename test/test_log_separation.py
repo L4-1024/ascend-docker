@@ -12,20 +12,26 @@ def test_log_filename_generation():
     test_cases = [
         ("1", "a2", "1.log"),
         ("1", "a3", "1.log"),
+        ("1", "a5", "1.log"),
         ("2", "a2", "2.log"),
         ("2", "a3", "2.log"),
+        ("2", "a5", "2.log"),
         ("4", "a2", "4-a2.log"),
         ("4", "a3", "4-a3.log"),
+        ("4", "a5", "4-a5.log"),
         ("5", "a2", "5-a2.log"),
         ("5", "a3", "5-a3.log"),
+        ("5", "a5", "5-a5.log"),
         ("6", "a2", "6-a2.log"),
         ("6", "a3", "6-a3.log"),
+        ("6", "a5", "6-a5.log"),
         ("test", "a2", "test.log"),
         ("test", "a3", "test.log"),
+        ("test", "a5", "test.log"),
     ]
     
     for arg, device, expected in test_cases:
-        is_device_specific = arg in ["4", "5", "6"] and device in ["a2", "a3"]
+        is_device_specific = arg in ["4", "5", "6"] and device in ["a2", "a3", "a5"]
         log_filename = f"{arg}-{device}.log" if is_device_specific else f"{arg}.log"
         status = "✓" if log_filename == expected else "✗"
         print(f"{status} arg={arg}, device={device} -> {log_filename} (期望: {expected})")

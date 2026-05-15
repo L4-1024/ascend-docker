@@ -53,7 +53,7 @@ RUN npm install -g @anthropic-ai/claude-code && npm install -g @musistudio/claud
 ## opencode
 RUN npm i -g opencode-ai
 
-## nanoclaw/openclaw/nullclaw
+## nanoclaw/openclaw
 # RUN cd $WORKSPACE && \
 #     git clone https://gitcode.com/gh_mirrors/na/nanoclaw.git && \
 #     curl -fsSL https://skillhub-1388575217.cos.ap-guangzhou.myqcloud.com/install/install.sh | bash && mv /root/.local/bin/* /usr/local/bin/
@@ -97,4 +97,3 @@ RUN mkdir -p /opt/requirements && \
     for env in ascend-torch ascend-mind ascend-infer; do \
         /opt/mamba/envs/${env}/bin/pip freeze > /opt/requirements/${env}.txt; \
     done
-

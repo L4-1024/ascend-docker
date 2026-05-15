@@ -22,7 +22,7 @@ def has_device_place(index):
 
 def simulate_build(targets, device):
     """模拟构建过程，返回构建顺序"""
-    devices = [device] if device != "all" else ["a2", "a3"]
+    devices = [device] if device != "all" else ["a2", "a3", "a5"]
     build_plan = []
     
     for dev in devices:
@@ -30,13 +30,13 @@ def simulate_build(targets, device):
         for arg in targets:
             if arg == "npu":
                 for index in ["1", "2", "4", "5", "6"]:
-                    if device == "all" and not has_device_place(index) and dev == "a3":
+                    if device == "all" and not has_device_place(index) and dev != "a2":
                         print(f"  跳过 {index}，因为不涉及设备类型差异，已在 a2 中构建")
                         continue
                     print(f"  构建镜像 {index} ({dev})")
                     build_plan.append((index, dev))
             else:
-                if device == "all" and not has_device_place(arg) and dev == "a3":
+                if device == "all" and not has_device_place(arg) and dev != "a2":
                     print(f"  跳过 {arg}，因为不涉及设备类型差异，已在 a2 中构建")
                     continue
                 print(f"  构建镜像 {arg} ({dev})")
@@ -69,3 +69,4 @@ if __name__ == "__main__":
     print(f"\n总计: {len(build_plan)} 个镜像")
     print(f"  - a2 设备: {sum(1 for _, dev in build_plan if dev == 'a2')} 个")
     print(f"  - a3 设备: {sum(1 for _, dev in build_plan if dev == 'a3')} 个")
+    print(f"  - a5 设备: {sum(1 for _, dev in build_plan if dev == 'a5')} 个")

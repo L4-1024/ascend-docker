@@ -31,7 +31,7 @@
         ],
         "release_image": false,
         "tag": "${DOCKER_TAG:-}",
-        "arg":{},
+        "arg": {},
         "base": {
             "index": 1,
             "tag": "${DOCKER_TAG:-}"
@@ -44,7 +44,7 @@
         "softwares": [
             "torch",
             "cuda",
-            "py312",
+            "python",
             "ubuntu"
         ],
         "release_image": false,
@@ -53,8 +53,8 @@
             "index": 2,
             "tag": "${DOCKER_TAG:-}"
         },
-        "arg":{
-             "PYTHON_VERSION":"${PYTHON_VERSION}"
+        "arg": {
+            "PYTHON_VERSION": "${PYTHON_VERSION}"
         }
     },
     {
@@ -70,9 +70,10 @@
         ],
         "release_image": false,
         "tag": "${DOCKER_TAG:-}",
-        "arg":{
-            "CANN_VERSION":"${CANN_VERSION}",
-            "MAMBA_ENV":"${MAMBA_ENV:-ascend-torch}"
+        "arg": {
+            "CANN_VERSION": "${CANN_VERSION}",
+            "MAMBA_ENV": "${MAMBA_ENV:-ascend-torch}",
+            "PYTHON_VERSION": "${PYTHON_VERSION}"
         },
         "base": {
             "index": 2,
@@ -94,9 +95,11 @@
         ],
         "release_image": false,
         "tag": "${DOCKER_TAG:-}",
-        "arg":{
-            "MINDIE_VERSION":"${MINDIE_VERSION}",
-            "MAMBA_ENV":"${MAMBA_ENV:-ascend-torch}"
+        "arg": {
+            "MINDIE_VERSION": "${MINDIE_VERSION}",
+            "MINDSPEED_VERSION": "${MINDSPEED_VERSION}",
+            "MAMBA_ENV": "${MAMBA_ENV:-ascend-torch}",
+            "PYTHON_VERSION": "${PYTHON_VERSION}"
         },
         "base": {
             "index": 4,
@@ -120,11 +123,12 @@
         ],
         "release_image": false,
         "tag": "${DOCKER_TAG:-}",
-        "arg":{
-            "MAMBA_ENV":"${MAMBA_ENV:-ascend-torch}",
-            "VLLM_VERSION":"${VLLM_VERSION}",
-            "VLLM_ASCEND_VERSION":"${VLLM_ASCEND_VERSION}",
-            "SGLANG_VERSION":"${SGLANG_VERSION}"
+        "arg": {
+            "MAMBA_ENV": "${MAMBA_ENV:-ascend-torch}",
+            "PYTHON_VERSION": "${PYTHON_VERSION}",
+            "VLLM_VERSION": "${VLLM_VERSION}",
+            "VLLM_ASCEND_VERSION": "${VLLM_ASCEND_VERSION}",
+            "SGLANG_VERSION": "${SGLANG_VERSION}"
         },
         "base": {
             "index": 5,
@@ -150,7 +154,8 @@
         "release_image": true,
         "release_latest": true,
         "tag": "${DOCKER_TAG:-}",
-        "arg":{
+        "arg": {
+            "PYTHON_VERSION": "${PYTHON_VERSION}"
         },
         "base": {
             "index": 6,

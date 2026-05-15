@@ -33,7 +33,7 @@ def test_common_vs_specific_images():
     print("\n测试共用镜像和设备专用镜像的区分...")
     
     targets = ["1", "2", "3", "4", "5", "6"]
-    devices = ["a2", "a3"]
+    devices = ["a2", "a3", "a5"]
     
     common_indices = []
     device_specific_indices = {device: [] for device in devices}
@@ -49,6 +49,7 @@ def test_common_vs_specific_images():
     print(f"共用镜像: {common_indices}")
     print(f"a2设备专用镜像: {device_specific_indices['a2']}")
     print(f"a3设备专用镜像: {device_specific_indices['a3']}")
+    print(f"a5设备专用镜像: {device_specific_indices['a5']}")
     
     # 验证结果
     assert "1" in common_indices, "Index 1应该是共用镜像"
@@ -56,10 +57,13 @@ def test_common_vs_specific_images():
     assert "3" in common_indices, "Index 3应该是共用镜像"
     assert "4" in device_specific_indices["a2"], "Index 4应该是a2设备专用镜像"
     assert "4" in device_specific_indices["a3"], "Index 4应该是a3设备专用镜像"
+    assert "4" in device_specific_indices["a5"], "Index 4应该是a5设备专用镜像"
     assert "5" in device_specific_indices["a2"], "Index 5应该是a2设备专用镜像"
     assert "5" in device_specific_indices["a3"], "Index 5应该是a3设备专用镜像"
+    assert "5" in device_specific_indices["a5"], "Index 5应该是a5设备专用镜像"
     assert "6" in device_specific_indices["a2"], "Index 6应该是a2设备专用镜像"
     assert "6" in device_specific_indices["a3"], "Index 6应该是a3设备专用镜像"
+    assert "6" in device_specific_indices["a5"], "Index 6应该是a5设备专用镜像"
     
     print("✓ 共用镜像和设备专用镜像区分正确")
 

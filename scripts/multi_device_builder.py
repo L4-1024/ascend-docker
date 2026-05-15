@@ -62,7 +62,8 @@ def build_multi_device_parallel(
             device = device_futures[future]
             try:
                 results = future.result()
-                all_results.update(results)
+                device_results = {f"{index}-{device}": result for index, result in results.items()}
+                all_results.update(device_results)
                 if all(results.values()):
                     logger.info(f"{device} 设备镜像构建成功")
                 else:

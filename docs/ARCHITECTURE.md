@@ -133,7 +133,7 @@ flowchart TD
 
 - **CANN_VERSION**：CANN版本
 - **MAMBA_ENV**：mamba环境名称
-- **DEVICE**：设备类型（a2/a3）
+- **DEVICE**：设备类型（a2/a3/a5）
 - **TARGETARCH**：目标架构（amd64/arm64）
 
 ## 5. 镜像管理

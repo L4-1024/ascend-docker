@@ -1,4 +1,4 @@
-#### no_arm torchcodec==0.7.0
+#### no_arm torchcodec==0.10.0
 #### no_arm intel_extension_for_pytorch==2.8.0
 ### no_arm decord==0.6.0
 

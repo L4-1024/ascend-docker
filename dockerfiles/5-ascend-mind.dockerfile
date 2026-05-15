@@ -3,8 +3,10 @@ FROM ${BASE_IMAGE} AS builder
 
 ARG TARGETARCH  # Docker Buildx自动注入的架构变量,值为amd64/arm64等
 
+ARG PYTHON_VERSION=place_holder
 ARG MAMBA_ENV=place_holder
 ARG MAMBA_MIND=ascend-mind
+ARG MINDSPEED_VERSION=place_holder
 
 RUN ls -l /opt/mamba/pkgs/ | awk '{print $6, $7, $8, $9}' | sort > /tmp/before_pkgs
 RUN conda create -n $MAMBA_MIND --clone $MAMBA_ENV
@@ -13,11 +15,11 @@ SHELL ["mamba", "run", "-n", "ascend-mind", "/bin/bash", "-c"]
 RUN uv pip install -r ${REQUIREMENTS_DIR}/${MAMBA_MIND}.txt
 
 RUN cd /usr/local/Ascend && \
-    git clone -b v2.3.0 https://gitcode.com/Ascend/MindSpeed-MM.git && \
+    git clone -b ${MINDSPEED_VERSION} https://gitcode.com/Ascend/MindSpeed-MM.git && \
     cd ./MindSpeed-MM && \
     git clone --depth 1 --branch core_v0.12.1 https://gitcode.com/GitHub_Trending/me/Megatron-LM.git && \
     cp -r ./Megatron-LM/megatron ./ && rm -rf Megatron-LM && \
-    git clone -b v2.3.0_core_r0.12.1 https://gitcode.com/Ascend/MindSpeed.git
+    git clone -b 26.0.0_core_r0.12.1 https://gitcode.com/Ascend/MindSpeed.git
 
 RUN cd /usr/local/Ascend/MindSpeed-MM/MindSpeed && uv pip install --exclude ${REQUIREMENTS_DIR}/exclude.txt --no-cache-dir -e .
 
@@ -27,24 +29,24 @@ RUN cd /usr/local/Ascend/MindSpeed-MM && uv pip install --exclude ${REQUIREMENTS
 # 克隆并安装推理MindIE Master版本及其配套
 ARG MINDIE_VERSION=place_holder
 
-COPY tmp/mindie${MINDIE_VERSION}/. /tmp/
-RUN cd /tmp && \
-    chmod +x Ascend-mindie_${MINDIE_VERSION}_linux-${TARGETARCH}_abi1.run && \
-    ./Ascend-mindie_${MINDIE_VERSION}_linux-${TARGETARCH}_abi1.run --install --quiet && \
-    if [ "${TARGETARCH}" == "amd64" ]; then \
-        pip3 install Ascend-mindie-turbo_${MINDIE_VERSION}_py311_linux_x86_64/mindie_turbo-*-cp311-cp311-linux_x86_64.whl; \
-    else \
-        pip3 install Ascend-mindie-turbo_${MINDIE_VERSION}_py311_linux_aarch64/mindie_turbo-*-cp311-cp311-linux_aarch64.whl; \
-    fi
-
-RUN chmod 640 /opt/mamba/envs/ascend-mind/lib/python3.11/site-packages/mindiesd/plugin/libPTAExtensionOPS.so
+# COPY tmp/mindie${MINDIE_VERSION}/. /tmp/
+# RUN cd /tmp && \
+#     chmod +x Ascend-mindie_${MINDIE_VERSION}_linux-${TARGETARCH}_abi1.run && \
+#     ./Ascend-mindie_${MINDIE_VERSION}_linux-${TARGETARCH}_abi1.run --install --quiet && \
+#     if [ "${TARGETARCH}" == "amd64" ]; then \
+#         pip3 install Ascend-mindie-turbo_${MINDIE_VERSION}_py311_linux_x86_64/mindie_turbo-*-cp311-cp311-linux_x86_64.whl; \
+#     else \
+#         pip3 install Ascend-mindie-turbo_${MINDIE_VERSION}_py311_linux_aarch64/mindie_turbo-*-cp311-cp311-linux_aarch64.whl; \
+#     fi
 
 RUN export LD_LIBRARY_PATH=/usr/local/Ascend/driver/:$LD_LIBRARY_PATH && \
     export LD_LIBRARY_PATH=/usr/local/Ascend/driver/lib64/driver/:$LD_LIBRARY_PATH && \
     source /usr/local/Ascend/ascend-toolkit/set_env.sh && \
-    git clone -b v2.3.0_release https://gitcode.com/Ascend/MindIE-SD.git && cd MindIE-SD && \
+    git clone -b ${MINDIE_VERSION} https://gitcode.com/Ascend/MindIE-SD.git && cd MindIE-SD && \
     python setup.py bdist_wheel && cd dist && \
     uv pip install mindiesd-*.whl
+RUN chmod 640 /opt/mamba/envs/ascend-mind/lib/python${PYTHON_VERSION}/site-packages/mindiesd/plugin/libPTAExtensionOPS.so
+
 
 ### 给当前ascend-torch环境安装通用软件，后续的其他环境均基于此clone出来
 RUN echo "pyext" > /tmp/exclude.txt && \
@@ -69,7 +71,8 @@ FROM ${BASE_IMAGE}
 ARG DEST_IMAGE=place_holder \
     DEST_DESCRIPTION=place_holder \
     AUTHOR=place_holder \
-    MAMBA_MIND=ascend-mind
+    MAMBA_MIND=ascend-mind \
+    PYTHON_VERSION=place_holder
 
 COPY tmp/ascend_install.md /opt/ascend_install.md
 LABEL name="${DEST_IMAGE}" \
@@ -78,7 +81,6 @@ LABEL name="${DEST_IMAGE}" \
 
 ## 拷贝软件安装包
 COPY --from=builder /usr/local/Ascend/MindSpeed-MM /usr/local/Ascend/MindSpeed-MM
-COPY --from=builder /usr/local/Ascend/mindie /usr/local/Ascend/mindie
 
 ##拷贝mamba的ascend-mind环境
 COPY --from=builder ${MAMBA_INSTALL_PATH}/envs/${MAMBA_MIND} ${MAMBA_INSTALL_PATH}/envs/${MAMBA_MIND}

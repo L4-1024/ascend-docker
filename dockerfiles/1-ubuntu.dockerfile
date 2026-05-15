@@ -41,8 +41,6 @@ RUN mv /etc/apt/sources.list /etc/apt/sources.list.bak && \
     mkdir -p /etc/containers/registries.conf.d && tee /etc/containers/registries.conf.d/docker-io.conf <<EOF
 unqualified-search-registries = ["docker.io"]
 
-RUN wget https://ascend.devcloud.huaweicloud.com/cann/debian/cann-keyring_1.0.0_all.deb && dpkg -i cann-keyring_1.0.0_all.deb
-
 [[registry]]
 prefix = "docker.io"
 location = "docker.io"
@@ -53,6 +51,10 @@ location = "docker.io"
   [[registry.mirror]]
   location = "hub-mirror.c.163.com"
 EOF
+
+RUN wget https://ascend.devcloud.huaweicloud.com/cann/debian/cann-keyring_1.0.0_all.deb && \
+    dpkg -i cann-keyring_1.0.0_all.deb && \
+    rm -f cann-keyring_1.0.0_all.deb
 
 RUN stdbuf -oL -eL bash -c 'apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install --no-install-recommends -y \
         git \
@@ -113,11 +115,10 @@ RUN stdbuf -oL -eL bash -c 'apt-get update && DEBIAN_FRONTEND=noninteractive apt
     && rm -rf /tmp/*' 
 
 ## 安装rust Explore Harness: Rust harness sources are packaged, but no compatible packaged prebuilt or cargo was found
-RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+# RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
 
 # 复制工具文件到容器内
 COPY tmp/uv /tmp/uv
-COPY tmp/nullclaw /tmp/nullclaw
 
 # 复制工具文件
 RUN if [ "$TARGETARCH" = "amd64" ]; then \
@@ -125,8 +126,7 @@ RUN if [ "$TARGETARCH" = "amd64" ]; then \
     elif [ "$TARGETARCH" = "arm64" ]; then \
         UV_ARCH="aarch64"; \
     fi && \
-    cp -f /tmp/uv/uv-${UV_ARCH}-unknown-linux-gnu/* /usr/local/bin/ && \
-    cp -f /tmp/nullclaw/nullclaw-linux-${TARGETARCH}.bin /usr/local/bin/nullclaw
+    cp -f /tmp/uv/uv-${UV_ARCH}-unknown-linux-gnu/* /usr/local/bin/
 
 RUN echo '[storage]' > /etc/containers/storage.conf && \
     echo 'driver = "vfs"' >> /etc/containers/storage.conf && \

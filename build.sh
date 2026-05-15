@@ -24,7 +24,7 @@ print_help() {
     echo ""
     echo "选项:"
     echo "  -a, --arch {amd64,arm64}    指定构建的目标架构，若不指定则使用默认多架构配置"
-    echo "  -d, --device {a2,a3,all}     指定设备类型，默认为 all（同时构建 a2 和 a3）"
+    echo "  -d, --device {a2,a3,a5,all}  指定设备类型，默认为 all（同时构建 a2、a3 和 a5）"
     echo "  -p, --parallel               启用并行构建模式（默认启用）"
     echo "  --no-parallel                禁用并行构建模式，使用串行构建"
     echo "  -w, --workers WORKERS        并行构建的最大工作线程数，默认为2"

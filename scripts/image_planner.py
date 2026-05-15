@@ -39,6 +39,7 @@ AUTHOR = "'Liao lile'"
 DEVICE_OPS = {
     "a2": "ascend910b",
     "a3": "ascend910_93",
+    "a5": "ascend950",
 }
 
 
@@ -228,7 +229,7 @@ def prepare_dockerfile(context: BuildContext, index: Union[int, str], build_para
         return dockerfile
 
     os.makedirs(context.tmp_dir, exist_ok=True)
-    ops = DEVICE_OPS.get(device, DEVICE_OPS["a2"])
+    ops = DEVICE_OPS[device]
     tmp_dockerfile = os.path.join(context.tmp_dir, f"tmp-{device}.dockerfile")
     with open(dockerfile, "r", encoding="utf-8") as source:
         content = source.read()
@@ -239,7 +240,7 @@ def prepare_dockerfile(context: BuildContext, index: Union[int, str], build_para
 
 def log_filename(target: str, device: str) -> str:
     """构建日志文件名。"""
-    is_device_specific = target in ["4", "5", "6", "7"] and device in ["a2", "a3"]
+    is_device_specific = target in ["4", "5", "6", "7"] and device in DEVICE_OPS
     return f"{target}-{device}.log" if is_device_specific else f"{target}.log"
 
 

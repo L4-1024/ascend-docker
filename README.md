@@ -193,6 +193,9 @@ cd ascend-docker
 # 仅构建 A3 设备镜像
 ./build.sh --device a3 npu
 
+# 构建 a5 设备的 NPU 镜像
+./build.sh --device a5 npu
+
 # 构建 test 镜像 (amd64)
 ./build.sh --arch amd64 test
 ```
@@ -202,7 +205,7 @@ cd ascend-docker
 | 参数 | 说明 | 可选值 |
 |------|------|--------|
 | `-a, --arch` | 目标架构 | amd64, arm64 |
-| `-d, --device` | 设备类型 | a2, a3, all |
+| `-d, --device` | 设备类型 | a2, a3, a5, all |
 | `-p, --parallel` | 并行构建 | - |
 | `--no-parallel` | 串行构建 | - |
 | `-w, --workers` | 并行工作线程数 | 默认 2 |

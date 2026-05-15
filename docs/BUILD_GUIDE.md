@@ -83,7 +83,7 @@ cd ascend-docker
 ### 3.1 构建脚本使用方法
 
 ```bash
-usage: build.py [-a {amd64,arm64}] [-d {a2,a3,all}] [-p] [--no-parallel] [-w WORKERS] [-h] [{1,2,3,4,5,6,test,npu} ...]
+usage: build.py [-a {amd64,arm64}] [-d {a2,a3,a5,all}] [-p] [--no-parallel] [-w WORKERS] [-h] [{1,2,3,4,5,6,test,npu} ...]
 
 Docker 镜像批量构建脚本
 
@@ -92,7 +92,7 @@ positional arguments:
 
 options:
   -a, --arch {amd64,arm64}  指定构建的目标架构，若不指定则使用默认多架构配置,并且推送SWR仓库; 开发环境选择amd64或者arm64
-  -d, --device {a2,a3,all}  指定设备类型，默认为 all（同时构建 a2 和 a3），特殊情况可指定单个设备类型
+  -d, --device {a2,a3,a5,all}  指定设备类型，默认为 all（同时构建 a2、a3 和 a5），特殊情况可指定单个设备类型
   -p, --parallel            启用并行构建模式（默认启用），使用 --no-parallel 禁用
   --no-parallel             禁用并行构建模式，使用串行构建
   -w, --workers WORKERS     并行构建的最大工作线程数，默认为2
@@ -121,6 +121,9 @@ python scripts/build.py --device a2 npu
 
 # 构建 a3 设备的镜像
 python scripts/build.py --device a3 npu
+
+# 构建 a5 设备的镜像
+python scripts/build.py --device a5 npu
 ```
 
 #### 3.2.4 构建指定版本的镜像

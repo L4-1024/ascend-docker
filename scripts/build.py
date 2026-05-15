@@ -128,9 +128,9 @@ def parse_args():
     parser.add_argument(
         "-d",
         "--device",
-        choices=["a2", "a3", "all"],
+        choices=["a2", "a3", "a5", "all"],
         default="all",
-        help="指定设备类型，默认为 all（同时构建 a2 和 a3），特殊情况可指定单个设备类型",
+        help="指定设备类型，默认为 all（同时构建 a2、a3 和 a5），特殊情况可指定单个设备类型",
     )
     parser.add_argument(
         "-p",
@@ -167,7 +167,7 @@ def main():
     if not args.targets:
         args.targets = ["npu"]
 
-    devices = [args.device] if args.device != "all" else ["a2", "a3"]
+    devices = [args.device] if args.device != "all" else ["a2", "a3", "a5"]
     build_targets = prepare_build_targets(args)
 
     if args.device == "all" and args.parallel:

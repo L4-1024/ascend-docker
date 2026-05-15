@@ -4,11 +4,13 @@ ARG BASE_IMAGE=place_holder
 FROM ${BASE_IMAGE} AS builder
 
 ARG MAMBA_ENV=place_holder
+ARG PYTHON_VERSION=place_holder
 ARG DEVICE=place_holder
 
 ARG VLLM_VERSION=place_holder
 ARG VLLM_ASCEND_VERSION=place_holder
 ARG SGLANG_VERSION=place_holder
+
 
 ARG thirdparty_dir=/usr/local/Ascend/thirdparty
 RUN mkdir -p $thirdparty_dir
@@ -48,8 +50,13 @@ RUN cd $WORKSPACE && git clone -b ${VLLM_VERSION} https://gitcode.com/GitHub_Tre
 # vllm-ascend安装
 RUN if [ "${DEVICE}" = "a2" ]; then \
         export SOC_VERSION=ascend910b1; \
-    else \
+    elif [ "${DEVICE}" = "a3" ]; then \
         export SOC_VERSION=ascend910_9391; \
+    elif [ "${DEVICE}" = "a5" ]; then \
+        export SOC_VERSION=ascend950; \
+    else \
+        echo "Unsupported DEVICE=${DEVICE}" >&2; \
+        exit 1; \
     fi && \
     source /usr/local/Ascend/ascend-toolkit/set_env.sh && \
     source /usr/local/Ascend/nnal/atb/set_env.sh && \
@@ -58,15 +65,16 @@ RUN if [ "${DEVICE}" = "a2" ]; then \
     uv pip install -e . --exclude ${REQUIREMENTS_DIR}/exclude.txt
 
 # 性能寻优工具msserviceprofiler安装
-RUN apt-get update && apt-get install libsqlite3-dev && \
+RUN apt-get update && apt-get install -y --no-install-recommends libsqlite3-dev && \
     mkdir -p ~/mssprofiler && cd ~/mssprofiler && git clone https://gitcode.com/tt0cool/MindStudio-Service-Profiler_xql.git && cd MindStudio-Service-Profiler_xql && \
-    uv pip install -e . && cd ms_serviceparam_optimizer && uv pip install -e .[real] && cd ../plugins/optimizer/evalscopeplugin/ && uv pip install -e .
+    uv pip install -e . && cd ms_serviceparam_optimizer && uv pip install -e .[real] && cd ../plugins/optimizer/evalscopeplugin/ && uv pip install -e . && \
+    apt-get clean && rm -rf /var/lib/apt/lists/*
 
 ## 移动vllm相关减少layer size
-# RUN mv /opt/mamba/envs/${MAMBA_INFER}/lib/python3.11/site-packages/vllm /vllm && \
-#     mv /opt/mamba/envs/${MAMBA_INFER}/lib/python3.11/site-packages/torch /torch
+# RUN mv /opt/mamba/envs/${MAMBA_INFER}/lib/python${PYTHON_VERSION}/site-packages/vllm /vllm && \
+#     mv /opt/mamba/envs/${MAMBA_INFER}/lib/python${PYTHON_VERSION}/site-packages/torch /torch
 ## 因为当前vllm源码安装thirdparty/ascend-infer中会统一移动
-RUN mv /opt/mamba/envs/${MAMBA_INFER}/lib/python3.11/site-packages/torch /torch
+RUN mv /opt/mamba/envs/${MAMBA_INFER}/lib/python${PYTHON_VERSION}/site-packages/torch /torch
 
 ### 增量复制对应mamba pkgs的内容到新的layer
 RUN ls -l /opt/mamba/pkgs/ | awk '{print $6, $7, $8, $9}' | sort > /tmp/after_pkgs && \
@@ -85,7 +93,8 @@ FROM ${BASE_IMAGE}
 ARG DEST_IMAGE=place_holder \
     DEST_DESCRIPTION=place_holder \
     AUTHOR=place_holder \
-    MAMBA_INFER=ascend-infer
+    MAMBA_INFER=ascend-infer \
+    PYTHON_VERSION=place_holder
 
 COPY tmp/ascend_install.md /opt/ascend_install.md
 LABEL name="${DEST_IMAGE}" \
@@ -101,6 +110,6 @@ COPY --from=builder $WORKSPACE/vllm-ascend $WORKSPACE/vllm-ascend
 
 ##拷贝mamba的ascend-infer环境
 COPY --from=builder ${MAMBA_INSTALL_PATH}/envs/${MAMBA_INFER} ${MAMBA_INSTALL_PATH}/envs/${MAMBA_INFER}
-# COPY --from=builder /vllm/ /opt/mamba/envs/${MAMBA_INFER}/lib/python3.11/site-packages/vllm/
-COPY --from=builder /torch/ /opt/mamba/envs/${MAMBA_INFER}/lib/python3.11/site-packages/torch/
+# COPY --from=builder /vllm/ /opt/mamba/envs/${MAMBA_INFER}/lib/python${PYTHON_VERSION}/site-packages/vllm/
+COPY --from=builder /torch/ /opt/mamba/envs/${MAMBA_INFER}/lib/python${PYTHON_VERSION}/site-packages/torch/
 COPY --from=builder /pkgs/ ${MAMBA_INSTALL_PATH}/pkgs/

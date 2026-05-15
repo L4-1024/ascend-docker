@@ -14,16 +14,10 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 ENV WORKSPACE=/workspace
 
 ARG CANN_VERSION=place_holder
+ARG PYTHON_VERSION=place_holder
 ARG MAMBA_ENV=place_holder
 ARG DEVICE=place_holder
-ARG PACKAGE_SUFFIX=_linux-${TARGETARCH}.run \
-    CANN_PREFIX="Ascend-cann-"
-
-# 设置环境变量
 ENV CANN_VERSION=${CANN_VERSION}
-    PYTHON_VERSION=${PYTHON_VERSION}
-
-COPY tmp/cann${CANN_VERSION}/${CANN_PREFIX}*${PACKAGE_SUFFIX} /tmp/
 
 ## 获取当前pkgs目录下的所有文件信息，后续使用作为增量对比
 RUN ls -l /opt/mamba/pkgs/ | awk '{print $6, $7, $8, $9}' | sort > /tmp/before_pkgs
@@ -34,13 +28,21 @@ RUN mamba create -n $MAMBA_ENV python=${PYTHON_VERSION} -y && \
 
 SHELL ["mamba","run","-n","ascend-torch","/bin/bash", "-o", "pipefail", "-c"]
 
-RUN apt-get install ascend-cann-toolkit=${CANN_VERSION}
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends ascend-cann-toolkit=${CANN_VERSION}
 RUN if [ "${DEVICE}" = "a2" ]; then \
-      apt-get install ascend-cann-910b-ops=${CANN_VERSION} \
+        apt-get install -y --no-install-recommends ascend-cann-910b-ops=${CANN_VERSION}; \
+    elif [ "${DEVICE}" = "a3" ]; then \
+        apt-get install -y --no-install-recommends ascend-cann-a3-ops=${CANN_VERSION}; \
+    elif [ "${DEVICE}" = "a5" ]; then \
+        apt-get install -y --no-install-recommends ascend-cann-950-ops=${CANN_VERSION}; \
     else \
-      apt-get install ascend-cann-a3-ops=${CANN_VERSION} \
+        echo "Unsupported DEVICE=${DEVICE}" >&2; \
+        exit 1; \
     fi
-RUN apt-get install ascend-cann-nnal=${CANN_VERSION}
+RUN apt-get install -y --no-install-recommends ascend-cann-nnal=${CANN_VERSION} && \
+    apt-get clean && \
+    rm -rf /var/lib/apt/lists/*
 
 ## 当前ascend-toolkit这一层安装包太大了，拆分多层copy，避免占用太多空间,尽量控制每层大小在 3G 以下
 ## 当前opp整体5.1G,把其拆分多份，分别copy到新的layer
@@ -63,7 +65,7 @@ COPY tmp/torch_npu/. /tmp/
 COPY tmp/mindstudio_jupyter/. /tmp/
 
 RUN if [ "$TARGETARCH" = "amd64" ]; then \
-        torch_whl=$(ls /tmp/torch_npu-2.9.0*_x86_64.whl 2>/dev/null) && \
+        torch_whl=$(ls /tmp/torch_npu-2.10.0*_x86_64.whl 2>/dev/null) && \
         jupyter_whl=$(ls /tmp/mindstudio_insight_jupyterlab-8.2.1-py3-none-linux_x86_64.whl 2>/dev/null) && \
         uv pip install "$torch_whl" --no-cache-dir && \
         uv pip install "$jupyter_whl" --no-cache-dir && \
@@ -72,7 +74,7 @@ RUN if [ "$TARGETARCH" = "amd64" ]; then \
         fi; \
     fi && \
     if [ "$TARGETARCH" = "arm64" ]; then \
-        torch_whl=$(ls /tmp/torch_npu-2.9.0*_aarch64.whl 2>/dev/null) && \
+        torch_whl=$(ls /tmp/torch_npu-2.10.0*_aarch64.whl 2>/dev/null) && \
         jupyter_whl=$(ls /tmp/mindstudio_insight_jupyterlab-8.2.1-py3-none-linux_aarch64.whl 2>/dev/null) && \
         uv pip install "$torch_whl" --no-cache-dir && \
         uv pip install "$jupyter_whl" --no-cache-dir; \
@@ -121,7 +123,8 @@ ARG DEST_IMAGE=place_holder \
     AUTHOR=place_holder \
     MAMBA_ENV=place_holder \
     CANN_VERSION=place_holder \
-    DEVICE=place_holder
+    DEVICE=place_holder \
+    PYTHON_VERSION=place_holder
 
 COPY tmp/ascend_install.md /opt/ascend_install.md
 LABEL name="${DEST_IMAGE}" \

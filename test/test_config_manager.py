@@ -77,5 +77,10 @@ class TestConfigManager(unittest.TestCase):
         self.assertIsInstance(a3_config, dict)
         self.assertEqual(a3_config.get("device"), "a3")
 
+        # 测试获取 a5 设备的配置
+        a5_config = self.config_manager.get_device_specific_config("a5", 4)
+        self.assertIsInstance(a5_config, dict)
+        self.assertEqual(a5_config.get("device"), "a5")
+
 if __name__ == "__main__":
     unittest.main()

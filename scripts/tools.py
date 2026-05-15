@@ -74,21 +74,6 @@ def download_cpu_arch_file(download_url, cpu_arch_file_path):
     wget_cmd = ["wget", "--no-check-certificate", "--progress=dot:giga", "--timeout=30", "--tries=3", "-O", cpu_arch_file_path, download_url]
     run_command(" ".join(wget_cmd))
 
-def batch_download(files):
-    """批量并行下载文件"""
-    with concurrent.futures.ThreadPoolExecutor(max_workers=MAX_DOWNLOAD_WORKERS) as executor:
-        future_to_file = {
-            executor.submit(download_file, url, path): (url, path)
-            for url, path in files
-        }
-        for future in concurrent.futures.as_completed(future_to_file):
-            url, path = future_to_file[future]
-            try:
-                future.result()
-                logger.info(f"✅ 下载完成: {os.path.basename(path)}")
-            except Exception as exc:
-                logger.error(f"❌ 下载失败 {url}: {exc}")
-
 def container_2_cpu(arch: str) -> str:
     """
     将常见架构字符串映射为内部使用的架构名。
@@ -136,36 +121,16 @@ def download_latest_miniforge(cpu_arch):
     download_file(miniforge_url, miniforge_file)
     package_name_2_container_arch(miniforge_file)
 
-def download_cann(cann_version, cpu_arch):
-    pkgs = ["toolkit", "910b-ops", "A3-ops", "nnal"]
-    cann_prefix = "Ascend-cann"
-    cann_suffix = f"linux-{cpu_arch}.run"
-
-    logger.info(f"开始下载CANN包, 版本: {cann_version}, 架构: {cpu_arch}")
-    
-    # 准备下载任务列表
-    download_tasks = []
-    for pkg in pkgs:
-        pkg_name = f"{cann_prefix}-{pkg}_{cann_version}_{cann_suffix}"
-        pkg_file = f"{SOFTWARE_PATH}/cann{cann_version}/{pkg_name}"
-        download_url = f"https://ascend-repo.obs.cn-east-2.myhuaweicloud.com/CANN/CANN%20{cann_version}/{pkg_name}?response-content-type=application/octet-stream"
-        logger.info(f"当前下载的CANN包名为: {pkg_name} 下载全路径地址为: {download_url}")
-        download_tasks.append((download_url, pkg_file))
-    
-    # 使用批量并行下载
-    batch_download(download_tasks)
-    
-    # 批量处理文件重命名
-    for pkg in pkgs:
-        pkg_name = f"{cann_prefix}-{pkg}_{cann_version}_{cann_suffix}"
-        pkg_file = f"{SOFTWARE_PATH}/cann{cann_version}/{pkg_name}"
-        package_name_2_container_arch(pkg_file)
-
-def download_torch_npu():
-    logger.info(f"开始下载NPU版本的torch包...........")
-    url = f"https://pytorch-package.obs.cn-north-4.myhuaweicloud.com/pta/Daily/v2.9.0-7.3.0/20260207.3/pytorch_v2.9.0-7.3.0_py311.tar.gz"
-    download_file(url, f"{SOFTWARE_PATH}/torch_npu/pytorch_v2.9.0-7.3.0_py311.tar.gz")
-    run_command(f"tar -xzf {SOFTWARE_PATH}/torch_npu/pytorch_v2.9.0-7.3.0_py311.tar.gz -C {SOFTWARE_PATH}/torch_npu/")
+def download_torch_npu(cpu_arch):
+    logger.info(f"开始下载NPU版本的torch包, 架构: {cpu_arch}")
+    torch_npu_urls = {
+        "x86_64": "https://gitcode.com/Ascend/pytorch/releases/download/v26.0.0-pytorch2.10.0/torch_npu-2.10.0-cp313-cp313-manylinux_2_28_x86_64.whl",
+        "aarch64": "https://gitcode.com/Ascend/pytorch/releases/download/v26.0.0-pytorch2.10.0/torch_npu-2.10.0-cp313-cp313-manylinux_2_28_aarch64.whl",
+    }
+    download_url = torch_npu_urls[cpu_arch]
+    pkg_file = f"{SOFTWARE_PATH}/torch_npu/{os.path.basename(download_url)}"
+    logger.info(f"当前下载的torch_npu包名为: {os.path.basename(pkg_file)} 下载全路径地址为: {download_url}")
+    download_cpu_arch_file(download_url, pkg_file)
 
 def download_mindie(cpu_arch):
     pkgs = ["mindie", "mindie-turbo"]
@@ -216,15 +181,6 @@ def download_nodejs(cpu_arch):
         run_command(f"tar -xf {pkg_file} -C {SOFTWARE_PATH}/nodejs/")
         run_command(f"mv {SOFTWARE_PATH}/nodejs/node-{version}-linux-{arch} {SOFTWARE_PATH}/nodejs/node-linux-{container_arch}")
 
-def download_nullclaw(cpu_arch):
-    logger.info(f"开始下载Nullclaw包, 架构: {cpu_arch}")
-    os.makedirs(f"{SOFTWARE_PATH}/nullclaw", exist_ok=True)
-    download_url = f"https://github.com/nullclaw/nullclaw/releases/download/v2026.2.24/nullclaw-linux-{cpu_arch}.bin"
-    pkg_file = f"{SOFTWARE_PATH}/nullclaw/nullclaw-linux-{cpu_arch}.bin"
-    download_cpu_arch_file(download_url, pkg_file)
-    run_command(f"chmod +x {pkg_file}")
-    package_name_2_container_arch(pkg_file)
-
 def download_sii():
     logger.info(f"开始下载SII包")
     os.makedirs(f"{SOFTWARE_PATH}/sii", exist_ok=True)
@@ -246,17 +202,11 @@ def download_if_neccessary(index, container_arch):
         if index == 1:
             download_uv(cpu_arch)
             download_nodejs(cpu_arch)
-            download_nullclaw(cpu_arch)
         elif index == 2:
             download_latest_miniforge(cpu_arch)
         elif index == 4:
-            cann_version = get_software_version("cann")
-            resolved_cann_version = resolve_env_var(cann_version)
-            download_cann(resolved_cann_version, cpu_arch)
             download_mindstudio_jupyterlab(cpu_arch)
-            download_torch_npu()
-        elif index == 5:
-            download_mindie(cpu_arch)
+            download_torch_npu(cpu_arch)
         elif index == 7:
             download_sii()
         else:

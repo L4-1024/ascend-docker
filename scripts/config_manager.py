@@ -19,7 +19,7 @@ class ConfigValidationError(Exception):
 class ConfigManager:
     """配置管理类"""
     
-    VALID_DEVICE_TYPES = {"a2", "a3"}
+    VALID_DEVICE_TYPES = {"a2", "a3", "a5"}
     VALID_INDEX_TYPES = {1, 2, 3, 4, 5, 6, 7, "test"}
     
     def __init__(self, project_root: str, validate: bool = True):
