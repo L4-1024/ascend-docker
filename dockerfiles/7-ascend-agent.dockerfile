@@ -26,8 +26,7 @@ RUN source /usr/local/Ascend/ascend-toolkit/set_env.sh && cd $WORKSPACE/ && git 
 
 ## hermes-agent
 # ENV PATH=/opt/mamba/envs/ascend-torch/bin:${PATH}
-# RUN source /opt/mamba/bin/activate ascend-torch && curl -fsSL https://raw.gitcode.com/leland17/public/blobs/4243920f215cbf1728512b764c565b06493be9a7/hermes_install.sh | bash -s -- --no-venv
-
+# RUN source /opt/mamba/bin/activate ascend-torch && curl -fsSL https://raw.gitcode.com/leland17/public/blobs/8d05da690275026fbaa508e5f76ca852da6550f3/hermes_install.sh | bash -s -- --no-venv
 
 ## http-proxy-agent最新版本8.0.0出现不兼容问题，指定版本7.0.2解决
 RUN echo "registry=https://registry.npmmirror.com" > ~/.npmrc && \
@@ -44,7 +43,9 @@ RUN echo "registry=https://registry.npmmirror.com" > ~/.npmrc && \
 RUN npm install -g pm2
 
 ## codex
-RUN npm i -g @openai/codex && npm install -g @openai/codex oh-my-codex
+RUN npm i -g @openai/codex
+RUN npm i -g oh-my-codex && omx setup --scope user --install-mode legacy
+RUN mkdir -p ~/.codex/skills && git clone https://gitcode.com/GitHub_Trending/su/superpowers.git ~/.codex/skills/superpowers
 
 ## claude code
 RUN npm install -g @anthropic-ai/claude-code && npm install -g @musistudio/claude-code-router
