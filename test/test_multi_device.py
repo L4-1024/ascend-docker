@@ -84,7 +84,7 @@ def test_parallel_benefit():
     build_times = {
         "1": 10,  # ubuntu
         "2": 15,  # python
-        "3": 20,  # torch-cuda
+        "3": 20,  # cuda-torch
         "4": 30,  # ascend-torch
         "5": 25,  # ascend-mind
         "6": 20,  # ascend-infer

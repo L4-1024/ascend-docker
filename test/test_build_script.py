@@ -368,7 +368,7 @@ class TestBuildScript(unittest.TestCase):
 
     def test_cuda_layer_uses_requirements_for_plain_python_packages(self):
         """测试 CUDA 层普通 Python 依赖不再散落在 Dockerfile 中"""
-        with open(os.path.join(PROJECT_ROOT, "dockerfiles", "3-torch-cuda.dockerfile"), encoding="utf-8") as f:
+        with open(os.path.join(PROJECT_ROOT, "dockerfiles", "3-cuda-torch.dockerfile"), encoding="utf-8") as f:
             cuda_dockerfile = f.read()
         with open(os.path.join(PROJECT_ROOT, "requirements", "cuda.txt"), encoding="utf-8") as f:
             cuda_requirements = f.read()

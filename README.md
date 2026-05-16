@@ -215,7 +215,7 @@ cd ascend-docker
 |------|------|
 | `1` | Ubuntu 基础镜像 |
 | `2` | Python 环境 |
-| `3` | CUDA 环境 |
+| `3` | CUDA PyTorch 环境 |
 | `4` | CANN 环境 + ascend-torch |
 | `5` | ascend-mind 环境 |
 | `6` | ascend-infer 环境 |
@@ -234,7 +234,7 @@ ascend-docker/
 ├── dockerfiles/               # Dockerfile
 │   ├── 1-ubuntu.dockerfile
 │   ├── 2-python.dockerfile
-│   ├── 3-torch-cuda.dockerfile
+│   ├── 3-cuda-torch.dockerfile
 │   ├── 4-ascend-torch.dockerfile
 │   ├── 5-ascend-mind.dockerfile
 │   ├── 6-ascend-infer.dockerfile

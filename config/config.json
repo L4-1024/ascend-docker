@@ -28,7 +28,7 @@
     },
     {
         "index": 3,
-        "name": "torch-cuda",
+        "name": "cuda-torch",
         "type": "gpu",
         "softwares": [
             "torch",

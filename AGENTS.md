@@ -10,7 +10,7 @@ Current layer targets:
 
 1. `1-ubuntu`: shared OS/tooling base. Owns Ubuntu 24.04 base packages, rustup stable, Node runtime files, prepared uv/uvx binaries, and the real `start.sh` entrypoint. This layer should remain device-agnostic.
 2. `2-python`: shared Python/Miniforge base. Owns the base conda/mamba Python environment, uv/pip configuration, CPU PyTorch package index configuration for NPU descendants, and generic Python bootstrap behavior. This layer should remain device-agnostic.
-3. `3-torch-cuda`: GPU/CUDA side branch. Owns CUDA-specific PyTorch installation only. It is not part of the NPU `npu` target chain and must not leak CUDA package/index decisions into Ascend layers.
+3. `3-cuda-torch`: GPU/CUDA side branch. Owns CUDA-specific PyTorch installation only. It is not part of the NPU `npu` target chain and must not leak CUDA package/index decisions into Ascend layers.
 4. `4-ascend-torch`: first device-variant NPU layer. Owns offline CANN `.run` installation from `tmp/cann<version>/`, device ops package selection, CPU PyTorch plus prepared `torch_npu`, MindStudio JupyterLab wheel, common NPU Python dependencies, `torchvision_npu`, yunchang, and diffusers. This is the main shared torch/CANN foundation for later NPU layers.
 5. `5-ascend-mind`: training/framework layer. Owns MindIE, MindSpeed, MindSpeed-MM, and Ascend training/framework dependencies that build on `ascend-torch`. Keep generic torch/CANN dependencies in layer 4 unless this layer truly owns them.
 6. `6-ascend-infer`: inference engine layer. Owns vLLM Ascend, SGLang, triton-ascend from the prepared local cp313 wheel, infer-specific requirements, and NPU kernel/runtime fixes that build on the Mind layer.
@@ -39,7 +39,7 @@ Keep changes focused on faster builds, smaller images, and maximum Docker layer 
 - `torch`, `torchvision`, and `torchaudio` are CPU wheels in NPU images.
 - `torch_npu` is not a replacement for PyTorch. It is installed after CPU PyTorch from the prepared wheel.
 - Do not use CUDA PyTorch indexes in `dockerfiles/4-ascend-torch.dockerfile`, `5-ascend-mind.dockerfile`, `6-ascend-infer.dockerfile`, or `7-ascend-agent.dockerfile`.
-- CUDA-specific PyTorch installation belongs only in `dockerfiles/3-torch-cuda.dockerfile`.
+- CUDA-specific PyTorch installation belongs only in `dockerfiles/3-cuda-torch.dockerfile`.
 
 ## CANN Rules
 

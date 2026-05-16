@@ -44,9 +44,8 @@ RUN mkdir -p /usr/local/Ascend/thirdparty && cd /usr/local/Ascend/thirdparty && 
     git clone https://modelers.cn/MindIE/Qwen-Image.git && \
     git clone https://gitcode.com/leland17/MOVA.git -b feat/npu && \
     git clone https://gitcode.com/Ascend/msprof-analyze.git && \
-    git clone -b main https://gitcode.com/Ascend-SACT/Run_Benchmark.git
-
-RUN git clone https://gitcode.com/Ascend/msmodelslim.git && cd msmodelslim && bash install.sh
+    git clone -b main https://gitcode.com/Ascend-SACT/Run_Benchmark.git && \
+    git clone https://gitcode.com/Ascend/msmodelslim.git && cd msmodelslim && bash install.sh
 
 ### 把当前的pip软件导出存档
 RUN mkdir -p /opt/requirements && \
