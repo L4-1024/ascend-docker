@@ -8,7 +8,10 @@ import os
 import json
 import copy
 import logging
-from typing import Dict, List, Any, Optional, Union
+from typing import Dict, List, Union
+
+from config_loader import load_config_data, load_json_file, replace_env_variables
+from config_validator import validate_build_config
 
 logger = logging.getLogger(__name__)
 
@@ -20,46 +23,33 @@ class ConfigManager:
     """配置管理类"""
     
     VALID_DEVICE_TYPES = {"a2", "a3", "a5"}
-    VALID_INDEX_TYPES = {1, 2, 3, 4, 5, 6, 7, 8}
     
     def __init__(self, project_root: str, validate: bool = True):
         """初始化配置管理器"""
         self.project_root = project_root
         self.config_path = os.path.join(project_root, "config", "config.json")
         self.software_path = os.path.join(project_root, "config", "software.json")
+        self.devices_path = os.path.join(project_root, "config", "devices.json")
         self.config_data: List[Dict] = []
         self.software_data: Dict = {}
+        self.devices_data: Dict = {}
         self._load_configs()
         if validate:
             self.validate_configs()
     
     def _load_configs(self):
         """加载配置文件"""
-        self.config_data = self._load_json(self.config_path)
+        self.config_data = load_config_data(self.project_root, resolve_env=True)
         self.software_data = self._load_json(self.software_path)
+        self.devices_data = self._load_json(self.devices_path)
     
     def _load_json(self, file_path: str) -> Dict:
         """加载JSON文件并支持环境变量替换"""
-        with open(file_path, 'r', encoding='utf-8') as f:
-            content = f.read()
-        content = self._replace_env_variables(content)
-        return json.loads(content)
+        return load_json_file(file_path, resolve_env=True)
     
     def _replace_env_variables(self, content: str) -> str:
         """替换字符串中的环境变量"""
-        import re
-        pattern = r'\$\{([^:-]+)(?::-([^}]+))?\}'
-        def replace_var(match):
-            var_name = match.group(1)
-            default_value = match.group(2) if match.group(2) else match.group(0)
-            return os.environ.get(var_name, default_value)
-        content = re.sub(pattern, replace_var, content)
-        pattern = r'\$(\w+)'
-        def replace_var_simple(match):
-            var_name = match.group(1)
-            return os.environ.get(var_name, match.group(0))
-        content = re.sub(pattern, replace_var_simple, content)
-        return content
+        return replace_env_variables(content)
 
     def _get_software_key(self, key: str) -> str:
         """获取 software.json 中对应的 key，处理下划线和连字符的转换"""
@@ -83,6 +73,55 @@ class ConfigManager:
     def get_all_indices(self) -> List[Union[int, str]]:
         """获取所有配置索引"""
         return [item.get("index") for item in self.config_data]
+
+    @property
+    def valid_index_types(self) -> set:
+        """从配置动态推导有效构建索引。"""
+        return set(self.get_all_indices())
+
+    def get_indices_by_type(self, image_type: str) -> List[str]:
+        """按镜像类型返回构建索引。"""
+        return [
+            str(item["index"])
+            for item in self.config_data
+            if item.get("type") == image_type
+        ]
+
+    def get_npu_targets(self) -> List[str]:
+        """返回 public npu 目标展开后的索引序列。"""
+        npu_indices = set(self.get_indices_by_type("npu"))
+        dependencies = {
+            str(item["index"]): str(item["base"]["index"])
+            for item in self.config_data
+            if item.get("base") and "index" in item["base"]
+        }
+        expanded = set(npu_indices)
+        pending = list(npu_indices)
+
+        while pending:
+            current = pending.pop()
+            parent = dependencies.get(current)
+            if parent and parent not in expanded:
+                expanded.add(parent)
+                pending.append(parent)
+
+        return [str(index) for index in self.get_all_indices() if str(index) in expanded]
+
+    def get_device_variant_indices(self) -> List[str]:
+        """返回需要按设备分叉构建的索引。"""
+        return [
+            str(item["index"])
+            for item in self.config_data
+            if "device_variant" in item.get("softwares", [])
+        ]
+
+    def get_release_indices(self) -> List[str]:
+        """返回会发布最终镜像 tag 的索引。"""
+        return [
+            str(item["index"])
+            for item in self.config_data
+            if item.get("release_image", False)
+        ]
     
     def get_software_info(self, software: str) -> Dict:
         """获取软件信息"""
@@ -94,48 +133,7 @@ class ConfigManager:
     
     def validate_configs(self) -> bool:
         """验证配置的正确性"""
-        errors = []
-        
-        if not isinstance(self.config_data, list):
-            errors.append("config.json 必须是列表格式")
-            raise ConfigValidationError(errors)
-        
-        indices = set()
-        for item in self.config_data:
-            if not isinstance(item, dict):
-                errors.append("配置项必须是字典格式")
-                continue
-            
-            if "index" not in item:
-                errors.append("配置项缺少index字段")
-            else:
-                index = item["index"]
-                if index in indices:
-                    errors.append(f"配置索引 {index} 重复")
-                indices.add(index)
-                
-                if not isinstance(index, int):
-                    errors.append(f"配置项 index 必须是整数，当前值: {index}")
-            
-            required_fields = ["name", "softwares"]
-            for field in required_fields:
-                if field not in item:
-                    errors.append(f"配置项缺少{field}字段")
-            
-            if "softwares" in item and not isinstance(item["softwares"], list):
-                errors.append("softwares必须是列表格式")
-            
-            if "base" in item:
-                if not isinstance(item["base"], dict):
-                    errors.append("base必须是字典格式")
-                elif "index" not in item["base"]:
-                    errors.append("base缺少index字段")
-        
-        if not isinstance(self.software_data, dict):
-            errors.append("software.json 必须是字典格式")
-        
-        if "global_tag" not in self.software_data:
-            errors.append("software.json 缺少global_tag字段")
+        errors = validate_build_config(self.config_data, self.software_data, self.project_root)
         
         if errors:
             error_msg = "配置验证失败:\n" + "\n".join(f"  - {e}" for e in errors)
@@ -171,10 +169,6 @@ class ConfigManager:
                 dfs(node)
         
         return result
-    
-    def update_config(self, config_updates: Dict):
-        """更新配置"""
-        pass
     
     def get_device_specific_config(self, device: str, index: int) -> Dict:
         """获取设备特定的配置"""

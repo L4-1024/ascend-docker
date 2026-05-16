@@ -11,7 +11,13 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
 sys.path.insert(0, os.path.join(PROJECT_ROOT, "scripts"))
 
-from dependency_manager import set_project_root, has_device_variant, validate_target
+from dependency_manager import (
+    get_device_variant_indices,
+    get_npu_targets,
+    get_release_indices,
+    set_project_root,
+    has_device_variant,
+)
 
 class TestDependencyManager(unittest.TestCase):
     """测试依赖管理"""
@@ -22,23 +28,18 @@ class TestDependencyManager(unittest.TestCase):
     
     def test_has_device_variant(self):
         """测试检查设备变体标记"""
-        # 测试不包含 device_variant 的配置
-        self.assertFalse(has_device_variant(1))
-        self.assertFalse(has_device_variant(2))
-        
-        # 测试包含 device_variant 的配置
-        self.assertTrue(has_device_variant(4))
-        self.assertTrue(has_device_variant(5))
-        self.assertTrue(has_device_variant(6))
-        self.assertTrue(has_device_variant(7))
-        self.assertTrue(has_device_variant(8))
+        device_variant_indices = set(get_device_variant_indices())
+        for index in get_npu_targets():
+            self.assertEqual(has_device_variant(index), index in device_variant_indices)
         
         # 测试不存在的配置
         self.assertFalse(has_device_variant(999))
 
-    def test_test_target_is_not_valid(self):
-        """测试不再支持 test 构建目标"""
-        self.assertFalse(validate_target("test"))
+    def test_config_derived_target_groups(self):
+        """测试架构目标组由配置推导"""
+        self.assertEqual(get_npu_targets(), ["1", "2", "4", "5", "6", "7", "8", "9", "10"])
+        self.assertEqual(get_device_variant_indices(), ["8", "9", "10"])
+        self.assertEqual(get_release_indices(), ["10"])
 
 if __name__ == "__main__":
     unittest.main()

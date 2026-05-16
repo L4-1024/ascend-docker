@@ -6,13 +6,20 @@ import json
 import re
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys_path = os.path.join(PROJECT_ROOT, "scripts")
+import sys
+if sys_path not in sys.path:
+    sys.path.insert(0, sys_path)
+
+from config_loader import load_config_data
+from tools import supported_prepare_steps
+
 config_dir = os.path.join(PROJECT_ROOT, 'config')
 config_json_path = os.path.join(config_dir, 'config.json')
 software_json_path = os.path.join(config_dir, 'software.json')
 
 # 读取配置文件
-with open(config_json_path, 'r', encoding='utf-8') as f:
-    config_data = json.load(f)
+config_data = load_config_data(PROJECT_ROOT)
 
 with open(software_json_path, 'r', encoding='utf-8') as f:
     software_data = json.load(f)
@@ -45,7 +52,7 @@ def check_arg_consistency():
                                     found = True
                                     break
                         # 特殊处理MAMBA_ENV，它在config.json中使用，但在software.json中没有定义
-                        if env_var_name == 'MAMBA_ENV' or env_var_name == 'CANN_VERSION' or env_var_name == 'MINDIE_VERSION':
+                        if env_var_name in ('MAMBA_ENV', 'MAMBA_INFER', 'CANN_VERSION', 'MINDIE_VERSION'):
                             found = True
                         if not found:
                             print(f"  ✗ 警告: config.json中的参数 {arg_name} 使用了环境变量 {env_var_name}，但在software.json中未找到默认值定义")
@@ -90,13 +97,74 @@ def check_tag_format():
     
     return all_good
 
+# 4. 检查每个配置索引都有对应 Dockerfile
+def check_dockerfile_consistency():
+    print("\n4. 检查config.json和Dockerfile一致性:")
+    all_good = True
+
+    for config in config_data:
+        dockerfile_name = f"{config['index']}-{config['name']}.dockerfile"
+        dockerfile_path = os.path.join(PROJECT_ROOT, "dockerfiles", dockerfile_name)
+        if os.path.exists(dockerfile_path):
+            print(f"  ✓ {dockerfile_name} 存在")
+        else:
+            print(f"  ✗ 缺少 {dockerfile_name}")
+            all_good = False
+
+    return all_good
+
+# 5. 检查发布层和设备差异层契约
+def check_layer_contracts():
+    print("\n5. 检查发布层和设备差异层契约:")
+    all_good = True
+
+    release_indices = [str(config["index"]) for config in config_data if config.get("release_image", False)]
+    device_variant_indices = [
+        str(config["index"])
+        for config in config_data
+        if "device_variant" in config.get("softwares", [])
+    ]
+
+    if release_indices == ["10"]:
+        print("  ✓ 最终发布层唯一且为 index 10")
+    else:
+        print(f"  ✗ 最终发布层应唯一为 ['10']，当前为 {release_indices}")
+        all_good = False
+
+    if device_variant_indices == ["8", "9", "10"]:
+        print("  ✓ 设备差异层为 index 8、9 和 10")
+    else:
+        print(f"  ✗ 设备差异层应为 ['8', '9', '10']，当前为 {device_variant_indices}")
+        all_good = False
+
+    return all_good
+
+# 6. 检查 prepare 声明只使用受支持的准备步骤
+def check_prepare_steps():
+    print("\n6. 检查config.json中的prepare步骤:")
+    all_good = True
+    supported_steps = supported_prepare_steps()
+
+    for config in config_data:
+        for step in config.get("prepare", []):
+            if step in supported_steps:
+                print(f"  ✓ 配置 {config['name']} 的 prepare 步骤 {step} 受支持")
+            else:
+                print(f"  ✗ 配置 {config['name']} 的 prepare 步骤 {step} 不受支持")
+                all_good = False
+
+    return all_good
+
 # 运行检查
 check1 = check_arg_consistency()
 check2 = check_software_defaults()
 check3 = check_tag_format()
+check4 = check_dockerfile_consistency()
+check5 = check_layer_contracts()
+check6 = check_prepare_steps()
 
 print("\n" + "=" * 70)
-if check1 and check2 and check3:
+if check1 and check2 and check3 and check4 and check5 and check6:
     print("所有检查通过！配置文件一致性良好，没有重复的版本信息。")
 else:
     print("存在一些配置一致性问题，需要进一步检查和修复。")

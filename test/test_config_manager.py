@@ -30,10 +30,17 @@ class TestConfigManager(unittest.TestCase):
     def test_get_config(self):
         """测试获取配置"""
         # 测试获取数字索引配置
-        for index in [1, 2, 3, 4, 5, 6, 7, 8]:
+        for index in self.config_manager.get_all_indices():
             config = self.config_manager.get_config(index)
             self.assertIsInstance(config, dict)
             self.assertEqual(config.get("index"), index)
+
+    def test_target_groups_are_derived_from_config(self):
+        """测试构建目标组从配置推导"""
+        self.assertEqual(self.config_manager.valid_index_types, set(self.config_manager.get_all_indices()))
+        self.assertEqual(self.config_manager.get_npu_targets(), ["1", "2", "4", "5", "6", "7", "8", "9", "10"])
+        self.assertEqual(self.config_manager.get_device_variant_indices(), ["8", "9", "10"])
+        self.assertEqual(self.config_manager.get_release_indices(), ["10"])
     
     def test_get_software_info(self):
         """测试获取软件信息"""

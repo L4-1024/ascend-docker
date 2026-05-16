@@ -5,28 +5,32 @@
 """
 import sys
 import os
+from unittest.mock import patch
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
 sys.path.insert(0, os.path.join(PROJECT_ROOT, "scripts"))
 
-from build import has_device_variant, build_multi_device_parallel
+from dependency_manager import (
+    classify_images_by_device,
+    get_device_variant_indices,
+    get_npu_targets,
+    set_project_root,
+    has_device_variant,
+)
+from build_context import BuildContext
+from multi_device_builder import build_multi_device_parallel
+
+set_project_root(PROJECT_ROOT)
+CONTEXT = BuildContext(PROJECT_ROOT)
 
 def test_device_variant_detection():
     """测试设备变体标记检测"""
     print("测试设备变体标记检测...")
 
-    # 测试包含 device_variant 的 index
-    assert has_device_variant("4") == True, "Index 4 应该包含 device_variant"
-    assert has_device_variant("5") == True, "Index 5 应该包含 device_variant"
-    assert has_device_variant("6") == True, "Index 6 应该包含 device_variant"
-    assert has_device_variant("7") == True, "Index 7 应该包含 device_variant"
-    assert has_device_variant("8") == True, "Index 8 应该包含 device_variant"
-
-    # 测试不包含 device_variant 的 index
-    assert has_device_variant("1") == False, "Index 1 不应该包含 device_variant"
-    assert has_device_variant("2") == False, "Index 2 不应该包含 device_variant"
-    assert has_device_variant("3") == False, "Index 3 不应该包含 device_variant"
+    device_variant_indices = set(get_device_variant_indices())
+    for index in get_npu_targets():
+        assert has_device_variant(index) == (index in device_variant_indices), f"Index {index} 设备变体判断错误"
 
     print("✓ 设备变体标记检测正确")
 
@@ -34,19 +38,10 @@ def test_common_vs_specific_images():
     """测试共用镜像和设备专用镜像的区分"""
     print("\n测试共用镜像和设备专用镜像的区分...")
     
-    targets = ["1", "2", "3", "4", "5", "6", "7", "8"]
-    devices = ["a2", "a3", "a5"]
-    
-    common_indices = []
-    device_specific_indices = {device: [] for device in devices}
-    
-    for index in targets:
-        if has_device_variant(index):
-            for device in devices:
-                device_specific_indices[device].append(index)
-        else:
-            if index not in common_indices:
-                common_indices.append(index)
+    targets = get_npu_targets()
+    devices = CONTEXT.enabled_devices()
+
+    common_indices, device_specific_indices = classify_images_by_device(targets, devices)
     
     print(f"共用镜像: {common_indices}")
     print(f"a2设备专用镜像: {device_specific_indices['a2']}")
@@ -55,23 +50,12 @@ def test_common_vs_specific_images():
     
     # 验证结果
     assert "1" in common_indices, "Index 1应该是共用镜像"
-    assert "2" in common_indices, "Index 2应该是共用镜像"
-    assert "3" in common_indices, "Index 3应该是共用镜像"
-    assert "4" in device_specific_indices["a2"], "Index 4应该是a2设备专用镜像"
-    assert "4" in device_specific_indices["a3"], "Index 4应该是a3设备专用镜像"
-    assert "4" in device_specific_indices["a5"], "Index 4应该是a5设备专用镜像"
-    assert "5" in device_specific_indices["a2"], "Index 5应该是a2设备专用镜像"
-    assert "5" in device_specific_indices["a3"], "Index 5应该是a3设备专用镜像"
-    assert "5" in device_specific_indices["a5"], "Index 5应该是a5设备专用镜像"
-    assert "6" in device_specific_indices["a2"], "Index 6应该是a2设备专用镜像"
-    assert "6" in device_specific_indices["a3"], "Index 6应该是a3设备专用镜像"
-    assert "6" in device_specific_indices["a5"], "Index 6应该是a5设备专用镜像"
-    assert "7" in device_specific_indices["a2"], "Index 7应该是a2设备专用镜像"
-    assert "7" in device_specific_indices["a3"], "Index 7应该是a3设备专用镜像"
-    assert "7" in device_specific_indices["a5"], "Index 7应该是a5设备专用镜像"
-    assert "8" in device_specific_indices["a2"], "Index 8应该是a2设备专用镜像"
-    assert "8" in device_specific_indices["a3"], "Index 8应该是a3设备专用镜像"
-    assert "8" in device_specific_indices["a5"], "Index 8应该是a5设备专用镜像"
+    for index in [index for index in targets if index not in get_device_variant_indices() and index != "1"]:
+        assert index in common_indices, f"Index {index}应该是共用镜像"
+    for index in get_device_variant_indices():
+        assert index in device_specific_indices["a2"], f"Index {index}应该是a2设备专用镜像"
+        assert index in device_specific_indices["a3"], f"Index {index}应该是a3设备专用镜像"
+        assert index in device_specific_indices["a5"], f"Index {index}应该是a5设备专用镜像"
     
     print("✓ 共用镜像和设备专用镜像区分正确")
 
@@ -87,20 +71,26 @@ def test_parallel_benefit():
         "3": 20,  # cuda-torch
         "4": 30,  # ascend-torch
         "5": 25,  # ascend-mind
-        "6": 20,  # ascend-infer
-        "7": 15,  # ascend-agent-base
-        "8": 10,  # ascend-agent
+        "6": 15,  # ascend-agent，共享层
+        "7": 20,  # ascend-runtime-base，共享层
+        "8": 10,  # ascend-device，设备差异层
+        "9": 20,  # ascend-infer
+        "10": 3,  # ascend-latest，轻量补丁发布层
     }
     
+    npu_targets = get_npu_targets()
+    device_variant_indices = get_device_variant_indices()
+    common_indices = [index for index in npu_targets if index not in device_variant_indices]
+
     # 串行构建时间（a2 + a3）
-    serial_time_a2 = sum(build_times[i] for i in ["1", "2", "4", "5", "6", "7", "8"])
-    serial_time_a3 = sum(build_times[i] for i in ["1", "2", "4", "5", "6", "7", "8"])
+    serial_time_a2 = sum(build_times[i] for i in npu_targets)
+    serial_time_a3 = sum(build_times[i] for i in npu_targets)
     total_serial_time = serial_time_a2 + serial_time_a3
     
     # 并行构建时间（共用镜像只构建一次）
-    common_time = sum(build_times[i] for i in ["1", "2"])
-    a2_specific_time = sum(build_times[i] for i in ["4", "5", "6", "7", "8"])
-    a3_specific_time = sum(build_times[i] for i in ["4", "5", "6", "7", "8"])
+    common_time = sum(build_times[i] for i in common_indices)
+    a2_specific_time = sum(build_times[i] for i in device_variant_indices)
+    a3_specific_time = sum(build_times[i] for i in device_variant_indices)
     
     # a2和a3专用镜像可以并行构建
     total_parallel_time = common_time + max(a2_specific_time, a3_specific_time)
@@ -133,9 +123,11 @@ def test_buildkit_cache_benefit():
         "2": 0.8,  # python环境，缓存命中率高
         "4": 0.7,  # ascend-torch，缓存命中率中等
         "5": 0.6,  # ascend-mind，缓存命中率中等
-        "6": 0.5,  # ascend-infer，缓存命中率较低
-        "7": 0.7,  # ascend-agent-base，复用推理层
-        "8": 0.8,  # ascend-agent，增量发布层
+        "6": 0.7,  # ascend-agent，共享层
+        "7": 0.7,  # ascend-runtime-base，共享层
+        "8": 0.8,  # ascend-device，设备差异层
+        "9": 0.5,  # ascend-infer，设备差异层
+        "10": 0.9,  # ascend-latest，轻量补丁发布层
     }
     
     # 原始构建时间
@@ -147,6 +139,8 @@ def test_buildkit_cache_benefit():
         "6": 20,
         "7": 15,
         "8": 10,
+        "9": 20,
+        "10": 3,
     }
     
     # 计算缓存后的构建时间
@@ -171,6 +165,43 @@ def test_buildkit_cache_benefit():
     
     print("✓ BuildKit缓存收益验证通过")
 
+def test_multi_device_force_and_worker_allocation():
+    """测试多设备构建会透传 force，并为每个设备分配受控 worker 数"""
+    print("\n测试多设备 force 透传和 worker 分配...")
+
+    calls = []
+
+    def fake_build_parallel(targets, arch, device, max_workers, build_func, context, force):
+        del build_func, context
+        calls.append((list(targets), arch, device, max_workers, force))
+        return {target: True for target in targets}
+
+    with patch(
+        "multi_device_builder.classify_images_by_device",
+        return_value=(["1", "2"], {"a2": ["8", "9"], "a3": ["8", "9"], "a5": ["8", "9"]}),
+    ), patch("multi_device_builder.build_parallel_with_dependencies", side_effect=fake_build_parallel):
+        results = build_multi_device_parallel(
+            ["1", "2", "8", "9"],
+            "amd64",
+            ["a2", "a3", "a5"],
+            4,
+            lambda target, arch, device, force: True,
+            CONTEXT,
+            force=True,
+        )
+
+    assert calls[0] == (["1", "2"], "amd64", "a2", 4, True), "共用层 force 或 worker 透传错误"
+    device_calls = sorted(calls[1:], key=lambda item: item[2])
+    assert len(device_calls) == 3, "应该为每个设备提交一组专用层构建"
+    for targets, arch, device, max_workers, force in device_calls:
+        assert targets == ["8", "9"], f"{device} 设备目标错误"
+        assert arch == "amd64", f"{device} 架构透传错误"
+        assert max_workers == 2, f"{device} 每设备 worker 分配错误"
+        assert force is True, f"{device} force 未透传"
+    assert results["1"] is True and results["9-a5"] is True, "多设备结果汇总错误"
+
+    print("✓ 多设备 force 透传和 worker 分配验证通过")
+
 if __name__ == "__main__":
     print("=" * 60)
     print("开始测试多设备并发构建和内容复用")
@@ -181,6 +212,7 @@ if __name__ == "__main__":
         test_common_vs_specific_images()
         test_parallel_benefit()
         test_buildkit_cache_benefit()
+        test_multi_device_force_and_worker_allocation()
         
         print("\n" + "=" * 60)
         print("所有测试通过！✓")
@@ -190,8 +222,8 @@ if __name__ == "__main__":
         print("2. ✓ 默认启用最大限度的并发构建")
         print("3. ✓ 实现了a2/a3之间的内容复用优化")
         print("\n并发构建策略:")
-        print("  - 共用镜像（1,2,3）只构建一次")
-        print("  - 设备专用镜像（4,5,6,7,8）并发构建")
+        print("  - 共用镜像（1,2,4,5,6,7）只构建一次")
+        print("  - 设备专用镜像（8,9,10）并发构建")
         print("  - BuildKit缓存自动处理层级复用")
         print("\n使用示例:")
         print("  # 默认并发构建（推荐）")

@@ -1,0 +1,23 @@
+{
+    "a2": {
+        "description": "Ascend A2 / 910B",
+        "cann_ops_package": "Ascend-cann-910b-ops",
+        "soc_version": "ascend910b1",
+        "release_suffix": "a2",
+        "enabled": true
+    },
+    "a3": {
+        "description": "Ascend A3",
+        "cann_ops_package": "Ascend-cann-A3-ops",
+        "soc_version": "ascend910_9391",
+        "release_suffix": "a3",
+        "enabled": true
+    },
+    "a5": {
+        "description": "Ascend A5 / 950",
+        "cann_ops_package": "Ascend-cann-950-ops",
+        "soc_version": "ascend950",
+        "release_suffix": "a5",
+        "enabled": true
+    }
+}

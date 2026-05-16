@@ -4,10 +4,11 @@
 依赖关系管理模块
 负责分析和管理镜像之间的依赖关系
 """
-import json
 import logging
 import os
-from typing import Dict, List, Optional, Set
+from typing import Any, Dict, List, Optional
+
+from config_loader import load_config_data
 
 logger = logging.getLogger(__name__)
 
@@ -26,21 +27,22 @@ def _load_config() -> List[Dict]:
     """加载配置文件并缓存结果"""
     global _config_cache
     if _config_cache is None:
-        config_path = os.path.join(PROJECT_ROOT, "config", "config.json")
         try:
-            with open(config_path, "r", encoding="utf-8") as f:
-                build_data = json.load(f)
-                if not isinstance(build_data, list):
-                    logger.error("config.json 必须是列表格式")
-                    return []
-                _config_cache = build_data
+            build_data = load_config_data(PROJECT_ROOT)
+            if not isinstance(build_data, list):
+                logger.error("config.json 必须是列表格式")
+                return []
+            _config_cache = build_data
         except Exception as e:
             logger.error(f"加载配置文件失败: {str(e)}")
             return []
     return _config_cache
 
-def get_build_dependencies() -> Dict[str, Optional[str]]:
+def get_build_dependencies(context: Optional[Any] = None) -> Dict[str, Optional[str]]:
     """获取所有镜像的依赖关系"""
+    if context is not None:
+        return context.build_dependencies()
+
     global _dependencies_cache
     if _dependencies_cache is None:
         build_data = _load_config()
@@ -55,9 +57,63 @@ def get_build_dependencies() -> Dict[str, Optional[str]]:
         _dependencies_cache = dependencies
     return _dependencies_cache
 
-def topological_sort_with_levels(targets: List[str]) -> List[List[str]]:
-    """对构建任务进行拓扑排序，并返回构建层级"""
+def get_all_indices(context: Optional[Any] = None) -> List[str]:
+    """返回配置中声明的全部构建索引。"""
+    if context is not None:
+        return context.all_indices()
+    return [str(config["index"]) for config in _load_config()]
+
+def get_indices_by_type(image_type: str, context: Optional[Any] = None) -> List[str]:
+    """按镜像类型返回构建索引。"""
+    if context is not None:
+        return context.indices_by_type(image_type)
+    return [
+        str(config["index"])
+        for config in _load_config()
+        if config.get("type") == image_type
+    ]
+
+def get_npu_targets(context: Optional[Any] = None) -> List[str]:
+    """返回 public npu 目标展开后的索引序列。"""
+    if context is not None:
+        return context.npu_targets()
+    npu_indices = set(get_indices_by_type("npu"))
     dependencies = get_build_dependencies()
+    expanded = set(npu_indices)
+    pending = list(npu_indices)
+
+    while pending:
+        current = pending.pop()
+        parent = dependencies.get(current)
+        if parent and parent not in expanded:
+            expanded.add(parent)
+            pending.append(parent)
+
+    return [index for index in get_all_indices() if index in expanded]
+
+def get_device_variant_indices(context: Optional[Any] = None) -> List[str]:
+    """返回需要按设备分叉构建的索引。"""
+    if context is not None:
+        return context.device_variant_indices()
+    return [
+        str(config["index"])
+        for config in _load_config()
+        if "device_variant" in config.get("softwares", [])
+    ]
+
+def get_release_indices(context: Optional[Any] = None) -> List[str]:
+    """返回会发布最终镜像 tag 的索引。"""
+    if context is not None:
+        return context.release_indices()
+    return [
+        str(config["index"])
+        for config in _load_config()
+        if config.get("release_image", False)
+    ]
+
+def topological_sort_with_levels(targets: List[str], context: Optional[Any] = None) -> List[List[str]]:
+    """对构建任务进行拓扑排序，并返回构建层级"""
+    dependencies = get_build_dependencies(context)
     
     target_set = set(targets)
     filtered_deps = {k: v for k, v in dependencies.items() if k in target_set}
@@ -85,8 +141,14 @@ def topological_sort_with_levels(targets: List[str]) -> List[List[str]]:
     
     return levels
 
-def has_device_variant(index: str) -> bool:
+def has_device_variant(index: str, context: Optional[Any] = None) -> bool:
     """检查指定 index 的配置是否包含设备变体标记。"""
+    if context is not None:
+        try:
+            return context.has_device_variant(index)
+        except KeyError:
+            logger.warning(f"未找到索引为 {index} 的配置")
+            return False
     try:
         build_data = _load_config()
         index_int = int(index)
@@ -106,13 +168,13 @@ def has_device_variant(index: str) -> bool:
         logger.error(f"检查设备变体标记失败: {str(e)}")
         return False
 
-def classify_images_by_device(targets: List[str], devices: List[str]) -> tuple:
+def classify_images_by_device(targets: List[str], devices: List[str], context: Optional[Any] = None) -> tuple:
     """将镜像分类为共用镜像和设备专用镜像"""
     common_indices: List[str] = []
     device_specific_indices: Dict[str, List[str]] = {device: [] for device in devices}
     
     for index in targets:
-        if has_device_variant(index):
+        if has_device_variant(index, context):
             for device in devices:
                 device_specific_indices[device].append(index)
         else:
@@ -120,13 +182,3 @@ def classify_images_by_device(targets: List[str], devices: List[str]) -> tuple:
                 common_indices.append(index)
     
     return common_indices, device_specific_indices
-
-def get_valid_indices() -> List[str]:
-    """获取所有有效的配置索引"""
-    config = _load_config()
-    return [str(item.get("index", "")) for item in config if item.get("index")]
-
-def validate_target(target: str) -> bool:
-    """验证构建目标是否有效"""
-    valid_targets = {"1", "2", "3", "4", "5", "6", "7", "8", "npu"}
-    return target in valid_targets

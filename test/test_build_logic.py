@@ -1,41 +1,34 @@
 #!/usr/bin/env python3
 import sys
 import os
-import json
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
+sys.path.insert(0, os.path.join(PROJECT_ROOT, "scripts"))
 
-def has_device_variant(index):
-    """检查指定 index 的配置是否包含 device_variant。"""
-    try:
-        config_path = os.path.join(PROJECT_ROOT, "config", "config.json")
-        with open(config_path, "r", encoding="utf-8") as f:
-            build_data = json.load(f)
-            assert isinstance(build_data, list)
-            build_config = next(build_config for build_config in build_data if build_config.get("index") == int(index))
-            return "device_variant" in build_config.get("softwares", [])
-    except:
-        return False
+from build_context import BuildContext
+
+CONTEXT = BuildContext(PROJECT_ROOT)
 
 def simulate_build(targets, device):
     """模拟构建过程，返回构建顺序"""
-    devices = [device] if device != "all" else ["a2", "a3", "a5"]
+    devices = [device] if device != "all" else CONTEXT.enabled_devices()
     build_plan = []
+    primary_device = CONTEXT.enabled_devices()[0]
     
     for dev in devices:
         print(f"\n设备类型: {dev}")
         for arg in targets:
             if arg == "npu":
-                for index in ["1", "2", "4", "5", "6", "7", "8"]:
-                    if device == "all" and not has_device_variant(index) and dev != "a2":
-                        print(f"  跳过 {index}，因为不涉及设备类型差异，已在 a2 中构建")
+                for index in CONTEXT.npu_targets():
+                    if device == "all" and not CONTEXT.has_device_variant(index) and dev != primary_device:
+                        print(f"  跳过 {index}，因为不涉及设备类型差异，已在 {primary_device} 中构建")
                         continue
                     print(f"  构建镜像 {index} ({dev})")
                     build_plan.append((index, dev))
             else:
-                if device == "all" and not has_device_variant(arg) and dev != "a2":
-                    print(f"  跳过 {arg}，因为不涉及设备类型差异，已在 a2 中构建")
+                if device == "all" and not CONTEXT.has_device_variant(arg) and dev != primary_device:
+                    print(f"  跳过 {arg}，因为不涉及设备类型差异，已在 {primary_device} 中构建")
                     continue
                 print(f"  构建镜像 {arg} ({dev})")
                 build_plan.append((arg, dev))
@@ -48,8 +41,8 @@ if __name__ == "__main__":
     print("=" * 60)
     
     print("\n检查哪些 index 涉及 device_variant:")
-    for index in ["1", "2", "4", "5", "6", "7", "8"]:
-        result = has_device_variant(index)
+    for index in CONTEXT.npu_targets():
+        result = CONTEXT.has_device_variant(index)
         print(f"  Index {index}: {result}")
     
     print("\n" + "=" * 60)

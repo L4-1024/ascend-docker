@@ -36,7 +36,7 @@ SYSTEM_PARAM_WITH_ARCH = [
 ]
 
 AUTHOR = "'Liao lile'"
-SUPPORTED_DEVICE_VARIANTS = {"a2", "a3", "a5"}
+MULTI_ARCH_PLATFORMS = ["linux/amd64", "linux/arm64"]
 
 
 @dataclass(frozen=True)
@@ -177,6 +177,37 @@ def generate_description(context: BuildContext, build_params: Dict[str, Any]) ->
     return " | ".join(parts)
 
 
+def docker_build_cache_disabled() -> bool:
+    """Return whether Docker/BuildKit cache should be bypassed."""
+    return os.environ.get("DISABLE_DOCKER_BUILD_CACHE", "0") in ("1", "true", "TRUE", "yes", "YES")
+
+
+def registry_build_cache_enabled() -> bool:
+    """Return whether registry-backed BuildKit cache metadata should be used."""
+    return os.environ.get("ENABLE_REGISTRY_BUILD_CACHE", "1") not in ("0", "false", "FALSE", "no", "NO")
+
+
+def registry_cache_ref(context: BuildContext, target: Union[int, str], arch: Optional[str], device: str) -> str:
+    """Build a stable registry cache ref for one target/device/arch plan."""
+    arch_part = arch or "multi"
+    device_part = device if context.has_device_variant(target) else "common"
+    tag = f"{context.global_tag}-index{target}-{device_part}-{arch_part}"
+    tag = re.sub(r"[^A-Za-z0-9_.-]", "-", tag)
+    prefix = os.environ.get("BUILD_CACHE_REF_PREFIX", f"{context.registry}/build-cache")
+    return f"{prefix}:{tag}"
+
+
+def build_cache_params(context: BuildContext, target: Union[int, str], arch: Optional[str], device: str) -> List[str]:
+    """Return registry cache args for docker buildx."""
+    if docker_build_cache_disabled() or not registry_build_cache_enabled():
+        return []
+    cache_ref = registry_cache_ref(context, target, arch, device)
+    return [
+        "--cache-from", f"type=registry,ref={cache_ref}",
+        "--cache-to", f"type=registry,ref={cache_ref},mode=max",
+    ]
+
+
 def system_params_for_arch(arch: Optional[str]) -> List[str]:
     """获取 buildx 系统参数。"""
     if arch is None:
@@ -185,7 +216,7 @@ def system_params_for_arch(arch: Optional[str]) -> List[str]:
         system_params = [param.replace("DEST_ARCH", arch) for param in SYSTEM_PARAM_WITH_ARCH]
 
     params = system_params + COMMON_SYSTEM_PARAM
-    if os.environ.get("DISABLE_DOCKER_BUILD_CACHE", "0") in ("1", "true", "TRUE", "yes", "YES"):
+    if docker_build_cache_disabled():
         params.append("--no-cache")
     return params
 
@@ -203,12 +234,28 @@ def image_tags(
     if not build_params.get("release_image", False):
         return image_build_params, dest_image
 
-    release_image = f"{context.registry}/ascend-{device}-ubuntu:{context.global_tag}"
+    release = build_params.get("release", {})
+    release_name_template = release.get("name", "ascend-{device}-ubuntu")
+    release_name = release_name_template.format(device=context.release_device_name(device))
+    release_tags = release.get("tags")
+    if release_tags is None:
+        release_tags = [context.global_tag]
+        if build_params.get("release_latest", False):
+            release_tags.append("latest")
+
+    resolved_tags = []
+    for tag in release_tags:
+        resolved_tag = resolve_env_var(tag)
+        if not resolved_tag or resolved_tag == "${GLOBAL_TAG}":
+            resolved_tag = context.global_tag
+        resolved_tags.append(resolved_tag)
+
+    release_image = f"{context.registry}/{release_name}:{resolved_tags[0]}"
     dest_image = release_image
     image_build_params.extend(["-t", release_image])
 
-    if build_params.get("release_latest", False):
-        image_build_params.extend(["-t", f"{context.registry}/ascend-{device}-ubuntu:latest"])
+    for tag in resolved_tags[1:]:
+        image_build_params.extend(["-t", f"{context.registry}/{release_name}:{tag}"])
 
     return image_build_params, dest_image
 
@@ -220,9 +267,9 @@ def prepare_dockerfile(context: BuildContext, index: Union[int, str], build_para
     return dockerfile
 
 
-def log_filename(target: str, device: str) -> str:
+def log_filename(context: BuildContext, target: str, device: str) -> str:
     """构建日志文件名。"""
-    is_device_specific = target in ["4", "5", "6", "7", "8"] and device in SUPPORTED_DEVICE_VARIANTS
+    is_device_specific = context.has_device_variant(target) and device in context.enabled_devices()
     return f"{target}-{device}.log" if is_device_specific else f"{target}.log"
 
 
@@ -248,6 +295,7 @@ def create_image_build_plan(
     docker_cmd = (
         ["docker", "buildx", "build"]
         + system_params_for_arch(arch)
+        + build_cache_params(context, target_str, arch, device)
         + image_build_params
         + build_args
         + [
@@ -268,5 +316,5 @@ def create_image_build_plan(
         dockerfile=dockerfile,
         docker_cmd=docker_cmd,
         build_params=build_params,
-        log_filename=log_filename(target_str, device),
+        log_filename=log_filename(context, target_str, device),
     )
