@@ -67,7 +67,7 @@ cd ascend-docker
 
 1. **环境变量**：设置环境变量来覆盖默认配置
 2. **命令行参数**：通过构建脚本的命令行参数指定
-3. **配置文件**：修改 `config/config.json` 和 `config/software.json`
+3. **配置文件**：修改 `config/config.common.json`、`config/config.gpu.json`、`config/config.npu.json`、`config/devices.json` 和 `config/software.json`
 
 ### 2.3 下载依赖
 
@@ -83,19 +83,21 @@ cd ascend-docker
 ### 3.1 构建脚本使用方法
 
 ```bash
-usage: build.py [-a {amd64,arm64}] [-d {a2,a3,a5,all}] [-p] [--no-parallel] [-w WORKERS] [-h] [{1,2,3,4,5,6,7,8,npu} ...]
+usage: build.py [-a {amd64,arm64}] [-d {a2,a3,a5,all}] [-p] [--no-parallel] [-w WORKERS] [--dry-run] [--force] [-h] [{1,2,3,4,5,6,7,8,9,10,npu} ...]
 
 Docker 镜像批量构建脚本
 
 positional arguments:
-  {1,2,3,4,5,6,7,8,npu}  指定要构建的版本，可一次指定多个，留空则默认构建 npu [1,2,4,5,6,7,8] 序列
+  {1,2,3,4,5,6,7,8,9,10,npu}  指定要构建的版本，可一次指定多个，留空则默认构建从配置入口推导的 npu 序列：1,2,4,5,6,7,8,9,10
 
 options:
   -a, --arch {amd64,arm64}  指定构建的目标架构，若不指定则使用默认多架构配置,并且推送SWR仓库; 开发环境选择amd64或者arm64
   -d, --device {a2,a3,a5,all}  指定设备类型，默认为 all（同时构建 a2、a3 和 a5），特殊情况可指定单个设备类型
   -p, --parallel            启用并行构建模式（默认启用），使用 --no-parallel 禁用
   --no-parallel             禁用并行构建模式，使用串行构建
-  -w, --workers WORKERS     并行构建的最大工作线程数，默认为2
+  -w, --workers WORKERS     并行构建的最大工作线程数，默认为1
+  --dry-run                 只输出构建计划和本地依赖准备项，不下载依赖且不执行 docker build
+  --force                   即使目标镜像已存在也强制重新构建
   -h, --help                显示帮助信息并退出
 ```
 
@@ -130,10 +132,13 @@ python scripts/build.py --device a5 npu
 
 ```bash
 # 构建 NPU 序列所有镜像层
-python scripts/build.py 1 2 4 5 6 7 8
+python scripts/build.py npu
 
 # 构建特定版本的镜像
 python scripts/build.py 4 5 6
+
+# 只查看构建计划、镜像名、Dockerfile、prepare步骤和buildx命令
+python scripts/build.py --dry-run --device a2 --arch amd64 npu
 ```
 
 ## 4. 构建流程详解
@@ -141,10 +146,10 @@ python scripts/build.py 4 5 6
 ### 4.1 构建步骤
 
 1. **解析命令行参数**：解析用户指定的构建参数
-2. **加载配置**：加载 `config.json` 和 `software.json` 配置文件
+2. **加载配置**：加载 `config/config.json` 入口清单、拆分后的层配置、`devices.json` 和 `software.json`
 3. **验证配置**：验证配置文件的正确性
 4. **准备构建目标**：根据用户指定的参数准备构建目标
-5. **下载依赖**：下载构建所需的依赖包
+5. **下载依赖**：按拆分层配置中的 `prepare` 字段准备本地依赖包
 6. **构建镜像**：根据依赖顺序构建镜像
 7. **推送镜像**：推送构建完成的镜像到仓库
 8. **生成文档**：生成镜像信息文档
@@ -165,12 +170,16 @@ python scripts/build.py 4 5 6
 
 ### 4.3 构建缓存
 
-构建过程中会使用 Docker Buildx 缓存来提高构建速度：
+构建过程中默认会使用 registry-backed Docker Buildx 缓存来提高 release 全量构建速度，并在构建前跳过已经完整发布的目标镜像：
 
 ```bash
---cache-from=type=local,src=/root/.cache/docker_buildx
---cache-to=type=local,dest=/root/.cache/docker_buildx,mode=max
+--cache-from=type=registry,ref=<registry>/build-cache:<tag>
+--cache-to=type=registry,ref=<registry>/build-cache:<tag>,mode=max
 ```
+
+- 设置 `ENABLE_REGISTRY_BUILD_CACHE=0` 可关闭 registry cache 参数。
+- 设置 `DISABLE_DOCKER_BUILD_CACHE=1` 会同时禁用 BuildKit cache 并添加 `--no-cache`。
+- 使用 `--force` 可绕过已存在镜像跳过逻辑。
 
 ## 5. 构建结果
 
@@ -266,7 +275,7 @@ python scripts/build.py 4 5 6
 1. **使用最新的 Docker 版本**：确保使用最新的 Docker 和 Docker Buildx 版本
 2. **合理配置构建参数**：根据实际情况配置构建参数
 3. **监控构建过程**：查看构建日志，及时发现问题
-4. **测试构建结果**：构建完成后测试镜像是否正常运行
+4. **验证构建结果**：构建完成后验证目标镜像是否正常运行
 5. **文档化构建过程**：记录构建过程和结果
 
 ## 10. 故障排查
@@ -291,12 +300,12 @@ sudo systemctl status docker
 docker buildx inspect
 ```
 
-### 10.3 测试镜像
+### 10.3 验证目标镜像
 
 ```bash
 # 运行镜像
 docker run -it --rm {image_name} bash
 
-# 测试环境
+# 验证环境
 python -c "import torch; import torch_npu; print('Environment check passed')"
 ```

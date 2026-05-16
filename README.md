@@ -82,7 +82,7 @@ docker pull --platform=amd64 swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend
 ```mermaid
 flowchart TD
     subgraph L1["硬件层"]
-        HW["Ascend A2/A3"]
+        HW["Ascend A2/A3/A5"]
     end
     subgraph L2["系统层"]
         OS["Ubuntu (amd64/arm64)"]
@@ -96,18 +96,22 @@ flowchart TD
     end
     subgraph L5["核心组件"]
         MIND["ascend-mind"]
-        INFER["ascend-infer"]
     end
     subgraph L6["应用层"]
         AGENT["ascend-agent"]
+        RUNTIME["ascend-runtime-base"]
+    end
+    subgraph L7["设备差异层"]
+        DEVICE["ascend-device"]
+        INFER["ascend-infer"]
     end
 
     HW --> OS --> CANN --> PY --> TORCH
     TORCH --> MIND
-    TORCH --> INFER
-    TORCH --> AGENT
     MIND --> AGENT
-    INFER --> AGENT
+    AGENT --> RUNTIME
+    RUNTIME --> DEVICE
+    DEVICE --> INFER
 ```
 
 ## 安装
@@ -147,10 +151,10 @@ docker buildx inspect multi-arch-builder --bootstrap
 
 ### 最新版本 v3.3
 
-- 支持 ascend-agent 能力
-- CANN: 8.5.1
+- 支持 ascend-agent、runtime-base、device ops、ascend-infer 分层复用
+- CANN: 9.0.0
 - 支持 ModelArts 平台运行
-- 新增 ascend-agent base（7号镜像）和 ascend runtime 发布层（8号镜像）
+- 新增共享 ascend-agent/runtime-base 层，并将设备差异收敛到 8/9 层
 
 ### 版本历史
 
@@ -207,7 +211,11 @@ cd ascend-docker
 | `-d, --device` | 设备类型 | a2, a3, a5, all |
 | `-p, --parallel` | 并行构建 | - |
 | `--no-parallel` | 串行构建 | - |
-| `-w, --workers` | 并行工作线程数 | 默认 2 |
+| `-w, --workers` | 并行工作线程数 | 默认 1 |
+| `--dry-run` | 仅输出构建计划，不下载依赖、不执行 Docker 构建 | - |
+| `--force` | 目标镜像已存在时仍强制重新构建 | - |
+
+默认构建前会通过 `docker buildx imagetools inspect` 检查目标镜像是否已包含期望架构。已完整发布的镜像会跳过，便于 release 全量构建从缺失层恢复；需要重建时使用 `--force`。
 
 ### 构建目标
 
@@ -218,10 +226,14 @@ cd ascend-docker
 | `3` | CUDA PyTorch 环境 |
 | `4` | CANN 环境 + ascend-torch |
 | `5` | ascend-mind 环境 |
-| `6` | ascend-infer 环境 |
-| `7` | ascend-agent 基础工具层 |
-| `8` | ascend runtime 发布层 |
-| `npu` | 全部 npu 镜像 (1,2,4,5,6,7,8) |
+| `6` | ascend-agent 基础工具层 |
+| `7` | ascend runtime 共享基础层 |
+| `8` | 设备专属 CANN ops 层 |
+| `9` | ascend-infer 推理基线层 |
+| `10` | latest 增量补丁和最终发布层 |
+| `npu` | 全部 npu 镜像 (1,2,4,5,6,7,8,9,10) |
+
+`config/config.json` 是配置入口清单，按顺序 include `config.common.json`、`config.gpu.json`、`config.npu.json`。实际层定义按 common/GPU/NPU 拆分，设备元数据集中在 `config/devices.json`。每层的 `prepare` 字段声明构建前需要准备的本地文件，例如 CANN toolkit/NNAL、设备 ops、torch_npu、triton_ascend 等。第 10 层基于第 9 层做轻量 latest patch，用于快速落入日常遗漏的软件依赖。
 
 ## 目录结构
 
@@ -229,7 +241,11 @@ cd ascend-docker
 ascend-docker/
 ├── build.sh                    # 构建入口脚本
 ├── config/                     # 配置文件
-│   ├── config.json            # 构建配置
+│   ├── config.json            # 构建配置入口清单
+│   ├── config.common.json     # common 共享层
+│   ├── config.gpu.json        # GPU/CUDA 分支层
+│   ├── config.npu.json        # NPU/Ascend 分支层
+│   ├── devices.json           # NPU 设备元数据
 │   └── software.json          # 软件版本配置
 ├── dockerfiles/               # Dockerfile
 │   ├── 1-ubuntu.dockerfile
@@ -237,9 +253,11 @@ ascend-docker/
 │   ├── 3-cuda-torch.dockerfile
 │   ├── 4-ascend-torch.dockerfile
 │   ├── 5-ascend-mind.dockerfile
-│   ├── 6-ascend-infer.dockerfile
-│   ├── 7-ascend-agent.dockerfile
-│   └── 8-ascend-runtime.dockerfile
+│   ├── 6-ascend-agent.dockerfile
+│   ├── 7-ascend-runtime-base.dockerfile
+│   ├── 8-ascend-device.dockerfile
+│   ├── 9-ascend-infer.dockerfile
+│   └── 10-ascend-latest.dockerfile
 ├── scripts/                   # 构建脚本
 │   ├── build.py              # 主构建脚本
 │   ├── tools.py              # 工具函数
