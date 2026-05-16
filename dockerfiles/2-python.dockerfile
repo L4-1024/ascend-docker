@@ -55,7 +55,6 @@ RUN echo 'always_copy: false' > ~/.condarc && \
     conda config --add channels https://mirrors.tuna.tsinghua.edu.cn/anaconda/pkgs/r/ && \
     pip3 config set global.index https://mirrors.huaweicloud.com/repository/pypi && \
     pip3 config set global.index-url https://mirrors.huaweicloud.com/repository/pypi/simple && \
-    pip3 config set global.extra-index-url https://pypi.org/simple && \
     pip3 config set global.trusted-host mirrors.huaweicloud.com
 
 RUN mkdir -p ~/.config/uv && cat > ~/.config/uv/uv.toml <<EOF
@@ -63,14 +62,12 @@ RUN mkdir -p ~/.config/uv && cat > ~/.config/uv/uv.toml <<EOF
 index-strategy = "unsafe-best-match"  # 策略：只在第一个匹配的索引下载
 
 [[index]]
-url = "https://pypi.tuna.tsinghua.edu.cn/simple"
+url = "https://mirrors.huaweicloud.com/repository/pypi/simple"
 default = true  # 设为默认主源
 [[index]]
-url = "https://mirrors.huaweicloud.com/repository/pypi/simple"
+url = "https://pypi.tuna.tsinghua.edu.cn/simple"
 [[index]]
 url = "https://mirrors.aliyun.com/pypi/simple/"
-[[index]]
-url = "https://pypi.org/simple"
 [[index]]
 url = "https://download.pytorch.org/whl/cpu/"
 EOF

@@ -111,10 +111,14 @@ def run_command(cmd, check=True):
             shell=True,
             check=check,
             capture_output=True,
-            text=True
+            text=True,
+            encoding="utf-8",
+            errors="replace"
         )
         if result.stdout:
             logger.info(result.stdout.strip())
+        if result.stderr:
+            logger.debug(result.stderr.strip())
         return result
     except subprocess.CalledProcessError as e:
         logger.error(f"Command failed: {cmd}")
@@ -445,6 +449,11 @@ def valid_runfile(path):
     """检查 run 包是否已存在且非空。"""
     return os.path.exists(path) and os.path.getsize(path) > 0
 
+
+def cann_package_download_arch(cpu_arch):
+    """Return Huawei CANN download architecture token for a CPU arch."""
+    return cpu_arch
+
 def cann_common_package_names(cann_version):
     """返回跨设备共享的 CANN run 包名。"""
     return [
@@ -467,22 +476,32 @@ def cann_download_url(cann_version, package_name):
     return urljoin(base_url, package_name)
 
 def download_cann_packages(cpu_arch, cann_version, package_templates):
-    """下载指定 CANN run 包模板。"""
+    """下载指定 CANN run 包模板，并同时准备 Dockerfile 使用的容器架构文件名。"""
     container_arch = container_arch_path(cpu_arch)
+    download_arch = cpu_arch
     cann_dir = os.path.join(SOFTWARE_PATH, f"cann{cann_version}")
     os.makedirs(cann_dir, exist_ok=True)
 
     for name_template in package_templates:
-        package_name = name_template.format(arch=container_arch)
-        pkg_file = os.path.join(cann_dir, package_name)
-        if valid_runfile(pkg_file):
-            logger.info(f"文件 {pkg_file} 已存在，跳过下载")
+        download_package_name = name_template.format(arch=download_arch)
+        container_package_name = name_template.format(arch=container_arch)
+        download_pkg_file = os.path.join(cann_dir, download_package_name)
+        container_pkg_file = os.path.join(cann_dir, container_package_name)
+        if valid_runfile(container_pkg_file):
+            logger.info(f"文件 {container_pkg_file} 已存在，跳过下载")
             continue
-        if os.path.exists(pkg_file):
-            logger.warning(f"文件 {pkg_file} 为空或无效，删除后重新下载")
-            os.remove(pkg_file)
-        download_cpu_arch_file(cann_download_url(cann_version, package_name), pkg_file)
-        run_command(f"chmod +x {pkg_file}")
+        if valid_runfile(download_pkg_file):
+            logger.info(f"文件 {download_pkg_file} 已存在，准备容器架构文件名 {container_pkg_file}")
+        else:
+            for stale in {download_pkg_file, container_pkg_file}:
+                if os.path.exists(stale):
+                    logger.warning(f"文件 {stale} 为空或无效，删除后重新下载")
+                    os.remove(stale)
+            download_cpu_arch_file(cann_download_url(cann_version, download_package_name), download_pkg_file)
+            run_command(f"chmod +x {download_pkg_file}")
+        if download_pkg_file != container_pkg_file:
+            shutil.copy2(download_pkg_file, container_pkg_file)
+            run_command(f"chmod +x {container_pkg_file}")
 
 def download_cann_common(cpu_arch, cann_version=None):
     """提前下载跨设备共享的 CANN toolkit/NNAL run 包。"""

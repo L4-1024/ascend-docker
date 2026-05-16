@@ -28,7 +28,7 @@ ENV REQUIREMENTS_DIR=/tmp/requirements
 RUN mkdir -p ${REQUIREMENTS_DIR}
 COPY requirements/* ${REQUIREMENTS_DIR}/
 
-RUN uv pip install torch==2.10.0 torchvision==0.25.0 torchaudio==2.10.0 --index-url https://download.pytorch.org/whl/cu130 --extra-index-url https://pypi.tuna.tsinghua.edu.cn/simple --extra-index-url https://pypi.org/simple && \
+RUN uv pip install torch==2.10.0 torchvision==0.25.0 torchaudio==2.10.0 --index-url https://download.pytorch.org/whl/cu130 --extra-index-url https://pypi.tuna.tsinghua.edu.cn/simple && \
     uv pip install -r ${REQUIREMENTS_DIR}/cuda.txt && \
     uv pip cache purge && \
     echo "conda activate torch" >> ~/.bashrc && \

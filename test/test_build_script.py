@@ -726,7 +726,7 @@ class TestBuildScript(unittest.TestCase):
 
         self.assertIn("index-strategy = \"unsafe-best-match\"", content)
         self.assertIn("https://pypi.tuna.tsinghua.edu.cn/simple", content)
-        self.assertIn("https://pypi.org/simple", content)
+        self.assertNotIn("https://pypi.org/simple", content)
         self.assertIn("download.pytorch.org/whl/cpu", content)
 
     def test_pip_config_has_official_pypi_fallback(self):
@@ -734,7 +734,7 @@ class TestBuildScript(unittest.TestCase):
         with open(os.path.join(PROJECT_ROOT, "dockerfiles", "2-python.dockerfile"), encoding="utf-8") as f:
             content = f.read()
 
-        self.assertIn("pip3 config set global.extra-index-url https://pypi.org/simple", content)
+        self.assertNotIn("pip3 config set global.extra-index-url https://pypi.org/simple", content)
 
     def test_late_npu_layers_do_not_install_apt_packages(self):
         """测试后续 NPU 层不再安装通用 apt 包"""
@@ -845,8 +845,8 @@ class TestBuildScript(unittest.TestCase):
         npu_requirements = read_requirement_closure("npu.txt")
 
         self.assertIn("uv pip install -r ${REQUIREMENTS_DIR}/cuda.txt", cuda_dockerfile)
-        self.assertIn("git+https://github.com/descriptinc/audiotools", cuda_requirements)
-        self.assertIn("git+https://github.com/descriptinc/audiotools", npu_requirements)
+        self.assertNotIn("git+https://github.com/descriptinc/audiotools", cuda_requirements)
+        self.assertNotIn("git+https://github.com/descriptinc/audiotools", npu_requirements)
         self.assertNotIn("audiotool\n", cuda_requirements)
         self.assertNotIn("descript-audiotools==0.7.2", npu_requirements)
         self.assertNotIn("uv pip install diffusers peft librosa audiotool yunchang", cuda_dockerfile)

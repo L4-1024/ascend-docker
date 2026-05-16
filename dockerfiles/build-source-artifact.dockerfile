@@ -1,4 +1,3 @@
-# syntax=docker/dockerfile:1.4
 
 ARG BASE_IMAGE=place_holder
 FROM ${BASE_IMAGE} AS builder
@@ -52,12 +51,15 @@ RUN --mount=type=bind,source=tmp,target=/host_tmp \
 
 RUN --mount=type=bind,source=tmp,target=/host_tmp \
     mamba run -n "${MAMBA_ENV}" /bin/bash -o pipefail -c 'if [ -f /usr/local/Ascend/ascend-toolkit/set_env.sh ]; then source /usr/local/Ascend/ascend-toolkit/set_env.sh; fi && \
-    mkdir -p /out && \
+    mkdir -p /out ${WORKSPACE} && \
     if [ "${SOURCE_ARTIFACT}" = "onnxruntime_cann" ]; then \
+      uv pip install /host_tmp/pypi/${TARGETARCH}/numpy-*.whl --no-cache-dir && \
       cd ${WORKSPACE} && \
-      git clone --depth 1 -b v1.24.4 https://github.com/microsoft/onnxruntime.git && \
+      git config --global http.version HTTP/1.1 && \
+      for i in 1 2 3 4 5; do git clone --depth 1 -b v1.24.4 https://gitcode.com/gh_mirrors/on/onnxruntime.git && break || { rm -rf onnxruntime; echo onnxruntime clone retry $i; sleep $((i*10)); }; done && \
+      test -d onnxruntime/.git && \
       cd onnxruntime && \
-      ./build.sh --config Release --build_shared_lib --parallel --use_cann --build_wheel && \
+      ./build.sh --config Release --build_shared_lib --parallel --use_cann --build_wheel --allow_running_as_root --skip_tests && \
       cp build/Linux/Release/dist/onnxruntime_cann-*.whl /out/ && \
       cp build/Linux/Release/dist/onnxruntime_cann-*.whl /out/onnxruntime_cann.whl; \
     elif [ "${SOURCE_ARTIFACT}" = "torchvision_npu" ]; then \
@@ -71,7 +73,7 @@ RUN --mount=type=bind,source=tmp,target=/host_tmp \
     elif [ "${SOURCE_ARTIFACT}" = "torchcodec" ]; then \
       cd ${WORKSPACE} && \
       if [ "${TARGETARCH}" = "arm64" ]; then \
-        python -m pip wheel --no-deps -w /out git+https://github.com/pytorch/torchcodec.git@v0.10.0; \
+        python -m pip wheel --no-deps -w /out git+https://gitcode.com/gh_mirrors/to/torchcodec.git@v0.10.0; \
       else \
         python -m pip wheel --no-deps -w /out torchcodec==0.10.0; \
       fi && \
