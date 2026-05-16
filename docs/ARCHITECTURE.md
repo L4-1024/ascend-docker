@@ -15,7 +15,7 @@ ascend-docker 项目采用模块化、分层的架构设计，围绕昇腾硬件
 | 3 | CUDA层 | CUDA 环境 | dockerfiles/3-torch-cuda.dockerfile |
 | 4 | 核心层 | Ascend Torch 环境 | dockerfiles/4-ascend-torch.dockerfile |
 | 5 | 框架层 | Ascend Mind 和 Ascend Infer 环境 | dockerfiles/5-ascend-mind.dockerfile<br>dockerfiles/6-ascend-infer.dockerfile |
-| 6 | 应用层 | Ascend Agent 环境 | dockerfiles/7-ascend-agent.dockerfile |
+| 6 | 应用层 | Ascend Agent 基础工具层和 Ascend runtime 发布层 | dockerfiles/7-ascend-agent.dockerfile<br>dockerfiles/8-ascend-runtime.dockerfile |
 
 ### 1.2 架构图
 

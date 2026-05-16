@@ -75,7 +75,7 @@ docker pull --platform=amd64 swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend
 | `ascend-torch` | 原生 PyTorch 场景 | PyTorch, CANN |
 | `ascend-mind` | 昇腾自研训练框架 | MindSpeed, MindIE |
 | `ascend-infer` | 昇腾大模型推理 | vLLM, SGLang |
-| `ascend-agent` | 智能体应用场景 | OpenClaw, OpenCode, ClaudeCode |
+| `ascend-agent` | 智能体应用场景 | Codex, OpenCode, ClaudeCode |
 
 ### 架构层次
 
@@ -149,16 +149,15 @@ docker buildx inspect multi-arch-builder --bootstrap
 
 - 支持 ascend-agent 能力
 - CANN: 8.5.1
-- OpenClaw: 2026.3.13
 - 支持 ModelArts 平台运行
-- 新增 ascend-agent 镜像（7号镜像）
+- 新增 ascend-agent base（7号镜像）和 ascend runtime 发布层（8号镜像）
 
 ### 版本历史
 
 | 版本 | 日期 | 更新内容 |
 |------|------|----------|
-| v3.3 | 2026.03.xx | ascend-agent 能力，OpenClaw:2026.3.13 |
-| v3.2 | 2026.03.12 | ascend-agent 能力，OpenClaw:2026.3.2 |
+| v3.3 | 2026.03.xx | ascend-agent 能力 |
+| v3.2 | 2026.03.12 | ascend-agent 能力 |
 | v3.1 | 2026.02.26 | A3 镜像支持，transformers:4.57.6，sglang:0.5.9 |
 | v3.0 | 2026.02.26 | transformers:5.2.0，sglang:0.5.9，vllm:0.14.1 |
 | v2.0 | 2026.01.29 | MOVA 多模态音视频生成模型支持 |
@@ -196,8 +195,8 @@ cd ascend-docker
 # 构建 a5 设备的 NPU 镜像
 ./build.sh --device a5 npu
 
-# 构建 test 镜像 (amd64)
-./build.sh --arch amd64 test
+# 构建单个 NPU 层
+./build.sh --arch amd64 4
 ```
 
 ### 构建参数
@@ -220,9 +219,9 @@ cd ascend-docker
 | `4` | CANN 环境 + ascend-torch |
 | `5` | ascend-mind 环境 |
 | `6` | ascend-infer 环境 |
-| `7` | ascend-agent 环境 |
-| `test` | 测试镜像 |
-| `npu` | 全部 npu 镜像 (1,2,4,5,6,7) |
+| `7` | ascend-agent 基础工具层 |
+| `8` | ascend runtime 发布层 |
+| `npu` | 全部 npu 镜像 (1,2,4,5,6,7,8) |
 
 ## 目录结构
 
@@ -239,7 +238,8 @@ ascend-docker/
 │   ├── 4-ascend-torch.dockerfile
 │   ├── 5-ascend-mind.dockerfile
 │   ├── 6-ascend-infer.dockerfile
-│   └── 7-ascend-agent.dockerfile
+│   ├── 7-ascend-agent.dockerfile
+│   └── 8-ascend-runtime.dockerfile
 ├── scripts/                   # 构建脚本
 │   ├── build.py              # 主构建脚本
 │   ├── tools.py              # 工具函数

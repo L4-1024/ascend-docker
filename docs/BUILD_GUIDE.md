@@ -83,12 +83,12 @@ cd ascend-docker
 ### 3.1 构建脚本使用方法
 
 ```bash
-usage: build.py [-a {amd64,arm64}] [-d {a2,a3,a5,all}] [-p] [--no-parallel] [-w WORKERS] [-h] [{1,2,3,4,5,6,test,npu} ...]
+usage: build.py [-a {amd64,arm64}] [-d {a2,a3,a5,all}] [-p] [--no-parallel] [-w WORKERS] [-h] [{1,2,3,4,5,6,7,8,npu} ...]
 
 Docker 镜像批量构建脚本
 
 positional arguments:
-  {1,2,3,4,5,6,test,npu}  指定要构建的版本，可一次指定多个，留空则默认构建 npu [1-6]序列
+  {1,2,3,4,5,6,7,8,npu}  指定要构建的版本，可一次指定多个，留空则默认构建 npu [1,2,4,5,6,7,8] 序列
 
 options:
   -a, --arch {amd64,arm64}  指定构建的目标架构，若不指定则使用默认多架构配置,并且推送SWR仓库; 开发环境选择amd64或者arm64
@@ -101,16 +101,16 @@ options:
 
 ### 3.2 构建示例
 
-#### 3.2.1 本地构建 amd64 架构的测试镜像
+#### 3.2.1 本地构建 amd64 架构的单个镜像层
 
 ```bash
-python scripts/build.py --arch amd64 test
+python scripts/build.py --arch amd64 4
 ```
 
 #### 3.2.2 构建双架构（x86/arm64）镜像并推送
 
 ```bash
-python scripts/build.py test
+python scripts/build.py npu
 ```
 
 #### 3.2.3 构建特定设备类型的镜像
@@ -129,8 +129,8 @@ python scripts/build.py --device a5 npu
 #### 3.2.4 构建指定版本的镜像
 
 ```bash
-# 构建 1-6 所有版本的镜像
-python scripts/build.py 1 2 3 4 5 6
+# 构建 NPU 序列所有镜像层
+python scripts/build.py 1 2 4 5 6 7 8
 
 # 构建特定版本的镜像
 python scripts/build.py 4 5 6

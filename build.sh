@@ -18,9 +18,9 @@ print_help() {
     echo "  4        叠加cann镜像构建，并提供ascend-torch环境"
     echo "  5        叠加ascend mind系列软件镜像构建，并提供ascend-mind环境"
     echo "  6        叠加ascend sglang/vllm等软件镜像构建，并提供ascend-infer环境"
-    echo "  7        叠加ascend openclaw等智能体软件构建，并提供ascend-agent环境"
-    echo "  test     测试镜像"
-    echo "  npu      构建npu相关镜像 [1,2,4,5,6,7]"
+    echo "  7        叠加智能体工具基础环境"
+    echo "  8        叠加验证与临时导出内容，并保持ascend-agent最终镜像命名"
+    echo "  npu      构建npu相关镜像 [1,2,4,5,6,7,8]"
     echo ""
     echo "选项:"
     echo "  -a, --arch {amd64,arm64}    指定构建的目标架构，若不指定则使用默认多架构配置"
@@ -60,9 +60,42 @@ check_dependencies() {
 
 check_dependencies
 
+prepare_docker_config() {
+    local default_config="${DOCKER_CONFIG:-$HOME/.docker}"
+    local activity_dir="$default_config/buildx/activity"
+
+    if [ -w "$activity_dir" ] && touch "$activity_dir/.ascend-docker-write-test" 2>/dev/null; then
+        rm -f "$activity_dir/.ascend-docker-write-test"
+        return
+    fi
+
+    local fallback_config="/tmp/ascend-docker-config"
+    mkdir -p "$fallback_config"
+    if [ -d "$default_config" ]; then
+        cp -a "$default_config/." "$fallback_config/" 2>/dev/null || true
+    fi
+    mkdir -p "$fallback_config/buildx/activity"
+    export DOCKER_CONFIG="$fallback_config"
+    echo "警告: Docker 配置目录不可写，已使用临时 DOCKER_CONFIG=$DOCKER_CONFIG"
+}
+
+prepare_docker_config
+
 if [ "$#" -eq 0 ] || [[ "$1" == "-h" ]] || [[ "$1" == "--help" ]]; then
     print_help
     exit 0
+fi
+
+uses_arch_build=false
+for arg in "$@"; do
+    if [[ "$arg" == "--arch" || "$arg" == "-a" || "$arg" == --arch=* ]]; then
+        uses_arch_build=true
+        break
+    fi
+done
+
+if [ "$uses_arch_build" = true ]; then
+    docker buildx use default >/dev/null
 fi
 
 exec python3 "$PYTHON_SCRIPT" "$@"
