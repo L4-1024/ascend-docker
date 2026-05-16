@@ -9,13 +9,74 @@ import logging
 import os
 import subprocess
 import time
+from contextlib import contextmanager
 from typing import Any, Dict
 
 from build_context import BuildContext
+from image_planner import get_base_image
+from image_planner import extract_default_version
 from image_planner import ImageBuildPlan, create_image_build_plan
+from image_planner import MULTI_ARCH_PLATFORMS
 from tools import prepare_build_dependencies, resolve_env_var
 
 logger = logging.getLogger(__name__)
+
+
+def expected_platforms(arch: str = None):
+    """Return platform manifests required for a completed target image."""
+    return [f"linux/{arch}"] if arch else MULTI_ARCH_PLATFORMS
+
+
+def image_has_platforms(image: str, platforms) -> bool:
+    """Check whether a registry image already contains all expected platforms."""
+    result = subprocess.run(
+        ["docker", "buildx", "imagetools", "inspect", image],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        check=False,
+    )
+    if result.returncode != 0:
+        return False
+    return all(platform in result.stdout for platform in platforms)
+
+
+def should_skip_existing_image(plan: ImageBuildPlan, arch: str = None, force: bool = False) -> bool:
+    """Return true when a target image already exists and no rebuild was requested."""
+    if force:
+        return False
+    platforms = expected_platforms(arch)
+    if image_has_platforms(plan.dest_image, platforms):
+        logger.info("镜像已存在且包含平台 %s，跳过构建: %s", ",".join(platforms), plan.dest_image)
+        return True
+    return False
+
+
+@contextmanager
+def prepare_environment(context: BuildContext, target: str, device: str):
+    """Expose build-layer context to prepare steps that need Docker artifact builds."""
+    build_params = context.get_device_build_params(target, device)
+    layer_args = build_params.get("arg", {})
+    keys = ["SOURCE_ARTIFACT_BASE_IMAGE", "DEVICE", *layer_args.keys()]
+    previous = {key: os.environ.get(key) for key in keys}
+    values = {
+        "SOURCE_ARTIFACT_BASE_IMAGE": get_base_image(context, target, device),
+        "DEVICE": device,
+    }
+    for key, value in layer_args.items():
+        resolved_value = resolve_env_var(value)
+        values[key] = resolved_value or extract_default_version(context.software_data, key)
+    for key, value in values.items():
+        if value:
+            os.environ[key] = value
+    try:
+        yield
+    finally:
+        for key, value in previous.items():
+            if value is None:
+                os.environ.pop(key, None)
+            else:
+                os.environ[key] = value
 
 
 def write_ascend_install_md(
@@ -95,9 +156,21 @@ def build_single_image(
     target: str,
     arch: str = None,
     device: str = "a2",
+    force: bool = False,
 ) -> bool:
     """准备并构建单个镜像。"""
-    cann_version = resolve_env_var(context.software_version("cann"))
-    prepare_build_dependencies(int(target), arch, cann_version, device)
     plan = create_image_build_plan(context, target, arch, device)
+    if should_skip_existing_image(plan, arch, force):
+        return True
+
+    cann_version = resolve_env_var(context.software_version("cann"))
+    with prepare_environment(context, target, device):
+        prepare_build_dependencies(
+            int(target),
+            arch,
+            context.prepare_steps(target),
+            cann_version,
+            device,
+            include_source_artifacts=False,
+        )
     return execute_build_plan(context, plan)

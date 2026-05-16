@@ -5,6 +5,7 @@
 负责多设备类型的并发构建和内容复用
 """
 import logging
+import os
 from typing import List, Callable, Dict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
@@ -18,12 +19,15 @@ def build_multi_device_parallel(
     arch: str,
     devices: List[str],
     max_workers: int,
-    build_single_image_func: Callable
+    build_single_image_func: Callable,
+    context=None,
+    force: bool = False,
+    before_level_func: Callable = None,
 ) -> Dict[str, bool]:
     """多设备类型并发构建"""
     logger.info(f"开始多设备类型并发构建，设备类型: {devices}，最大并行数: {max_workers}")
     
-    common_indices, device_specific_indices = classify_images_by_device(targets, devices)
+    common_indices, device_specific_indices = classify_images_by_device(targets, devices, context)
     
     logger.info(f"共用镜像: {common_indices}")
     for device in devices:
@@ -34,7 +38,14 @@ def build_multi_device_parallel(
     if common_indices:
         logger.info(f"\n开始构建共用镜像: {common_indices}")
         common_results = build_parallel_with_dependencies(
-            common_indices, arch, devices[0], max_workers, build_single_image_func
+            common_indices,
+            arch,
+            devices[0],
+            max_workers,
+            build_single_image_func,
+            context,
+            force,
+            before_level_func,
         )
         all_results.update(common_results)
         
@@ -42,7 +53,15 @@ def build_multi_device_parallel(
             logger.error("共用镜像构建失败，停止后续构建")
             return all_results
     
-    per_device_workers = max(1, max_workers // max(1, len(devices)))
+    if max_workers <= 0:
+        max_workers = min(8, max(1, os.cpu_count() * 3 // 2))
+    if before_level_func is not None:
+        before_level_func(
+            sorted({index for indices in device_specific_indices.values() for index in indices}),
+            arch,
+            devices,
+        )
+    per_device_workers = max(1, min(max_workers, max(2, max_workers - len(devices) + 1)))
     device_futures: Dict = {}
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         for device in devices:
@@ -54,7 +73,10 @@ def build_multi_device_parallel(
                     arch,
                     device,
                     per_device_workers,
-                    build_single_image_func
+                    build_single_image_func,
+                    context,
+                    force,
+                    None,
                 )
                 device_futures[future] = device
         

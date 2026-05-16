@@ -6,7 +6,7 @@
 """
 import logging
 import os
-from typing import List, Callable, Dict, Any
+from typing import List, Callable, Dict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from dependency_manager import topological_sort_with_levels
@@ -18,15 +18,18 @@ def build_parallel_with_dependencies(
     arch: str,
     device: str,
     max_workers: int,
-    build_single_image_func: Callable
+    build_single_image_func: Callable,
+    context=None,
+    force: bool = False,
+    before_level_func: Callable = None,
 ) -> Dict[str, bool]:
     """基于依赖关系的并行构建"""
     if max_workers <= 0:
-        max_workers = min(8, os.cpu_count() * 3 // 2)
+        max_workers = min(8, max(1, (os.cpu_count() or 1) * 3 // 2))
     
     logger.info(f"开始基于依赖关系的并行构建 {device} 设备类型的镜像，最大并行数: {max_workers}")
     
-    levels = topological_sort_with_levels(targets)
+    levels = topological_sort_with_levels(targets, context)
     logger.info(f"构建层级划分: {len(levels)} 层")
     for i, level in enumerate(levels):
         logger.info(f"  第 {i+1} 层: {', '.join(level)}")
@@ -35,10 +38,12 @@ def build_parallel_with_dependencies(
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         for level_idx, level_targets in enumerate(levels):
             logger.info(f"\n开始构建第 {level_idx + 1}/{len(levels)} 层镜像: {', '.join(level_targets)}")
-            
+            if before_level_func is not None:
+                before_level_func(level_targets, arch, [device])
+
             level_results: Dict[str, bool] = {}
             future_to_task = {
-                executor.submit(build_single_image_func, target, arch, device): target
+                executor.submit(build_single_image_func, target, arch, device, force): target
                 for target in level_targets
             }
             

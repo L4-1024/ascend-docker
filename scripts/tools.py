@@ -12,6 +12,9 @@ import sys
 import logging
 import shutil
 import stat
+import glob
+import json
+from dataclasses import dataclass
 from urllib.parse import urljoin
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -25,11 +28,6 @@ CANN_DOWNLOAD_BASE_URL = os.environ.get(
     "CANN_DOWNLOAD_BASE_URL",
     "https://ascend-repo.obs.cn-east-2.myhuaweicloud.com/CANN/CANN%20{version}/",
 )
-CANN_OPS_PACKAGES = {
-    "a2": "Ascend-cann-910b-ops",
-    "a3": "Ascend-cann-A3-ops",
-    "a5": "Ascend-cann-950-ops",
-}
 ARCH_MAPPINGS = {
     "amd64": {
         "container": "amd64",
@@ -45,6 +43,28 @@ ARCH_MAPPINGS = {
 CPU_TO_CONTAINER_ARCH = {item["cpu"]: item["container"] for item in ARCH_MAPPINGS.values()}
 CONTAINER_TO_CPU_ARCH = {item["container"]: item["cpu"] for item in ARCH_MAPPINGS.values()}
 CPU_TO_NODE_ARCH = {item["cpu"]: item["node"] for item in ARCH_MAPPINGS.values()}
+
+
+def load_devices(project_root=PROJECT_ROOT):
+    devices_path = os.path.join(project_root, "config", "devices.json")
+    with open(devices_path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def enabled_devices(project_root=PROJECT_ROOT):
+    return [
+        device
+        for device, info in load_devices(project_root).items()
+        if info.get("enabled", True)
+    ]
+
+
+def cann_ops_packages(project_root=PROJECT_ROOT):
+    return {
+        device: info["cann_ops_package"]
+        for device, info in load_devices(project_root).items()
+        if info.get("enabled", True)
+    }
 
 
 def supported_cpu_arches():
@@ -278,6 +298,127 @@ def download_triton_ascend(cpu_arch):
     os.makedirs(normalized_dir, exist_ok=True)
     shutil.copy2(pkg_file, os.path.join(normalized_dir, "triton_ascend.whl"))
 
+SOURCE_WHEEL_ARTIFACTS = {
+    "onnxruntime_cann": {
+        "version": "1.24.4",
+        "wheel_glob": "onnxruntime_cann-1.24.4-*.whl",
+        "normalized_wheels": ["onnxruntime_cann.whl"],
+    },
+    "torchvision_npu": {
+        "version": "0.25.0",
+        "wheel_glob": "torchvision_npu-*.whl",
+        "normalized_wheels": ["torchvision_npu.whl"],
+    },
+    "torchcodec": {
+        "version": "0.10.0",
+        "wheel_glob": "torchcodec-0.10.0-*.whl",
+        "normalized_wheels": ["torchcodec.whl"],
+        "install_cann": "0",
+    },
+    "mindie_sd": {
+        "version": "v3.0.0",
+        "wheel_glob": "mindiesd-*.whl",
+        "normalized_wheels": ["mindiesd.whl"],
+    },
+    "sgl_kernel_npu": {
+        "version": "latest",
+        "wheel_glob": "*.whl",
+        "normalized_wheels": ["deep_ep.whl", "sgl_kernel_npu.whl"],
+    },
+}
+
+
+def build_source_wheel_artifact(artifact_name, cpu_arch):
+    """Build and cache a source-built wheel artifact by exporting a Docker build output."""
+    if artifact_name not in SOURCE_WHEEL_ARTIFACTS:
+        raise ValueError(f"不支持的源码构建产物: {artifact_name}")
+
+    artifact = SOURCE_WHEEL_ARTIFACTS[artifact_name]
+    container_arch = container_arch_path(cpu_arch)
+    cache_dir = os.path.join(SOFTWARE_PATH, artifact_name, container_arch)
+    normalized_files = [
+        os.path.join(cache_dir, normalized_wheel)
+        for normalized_wheel in artifact["normalized_wheels"]
+    ]
+    wheel_pattern = os.path.join(cache_dir, artifact["wheel_glob"])
+    os.makedirs(cache_dir, exist_ok=True)
+
+    if all(valid_wheel(normalized_file) for normalized_file in normalized_files):
+        logger.info(f"{artifact_name} 已存在且校验通过，跳过源码构建")
+        return
+
+    if len(normalized_files) == 1:
+        for cached_wheel in sorted(glob.glob(wheel_pattern)):
+            if valid_wheel(cached_wheel):
+                shutil.copy2(cached_wheel, normalized_files[0])
+                logger.info(f"复用已缓存的源码构建 wheel: {cached_wheel}")
+                return
+
+    cann_version = resolve_env_var(os.environ.get("CANN_VERSION", "9.0.0"))
+    python_version = resolve_env_var(os.environ.get("PYTHON_VERSION", "3.13"))
+    mamba_env = resolve_env_var(os.environ.get("MAMBA_ENV", "ascend-torch"))
+    torch_version = resolve_env_var(os.environ.get("TORCH_VERSION", "2.10.0"))
+    mindie_version = resolve_env_var(os.environ.get("MINDIE_VERSION", "v3.0.0"))
+    device = resolve_env_var(os.environ.get("DEVICE", "a2"))
+    install_cann = resolve_env_var(os.environ.get("INSTALL_CANN", artifact.get("install_cann", "1")))
+    base_image = os.environ.get(
+        "SOURCE_ARTIFACT_BASE_IMAGE",
+        "swr.cn-north-4.myhuaweicloud.com/ascend-sact/python3.13-ubuntu24.04:v3.7",
+    )
+    run_command(
+        " ".join([
+            "docker", "buildx", "build",
+            "--platform", f"linux/{container_arch}",
+            "--output", f"type=local,dest={cache_dir}",
+            "--provenance=false",
+            "--progress=plain",
+            "--network=host",
+            "--build-arg", f"BASE_IMAGE={base_image}",
+            "--build-arg", f"CANN_VERSION={cann_version}",
+            "--build-arg", f"PYTHON_VERSION={python_version}",
+            "--build-arg", f"MAMBA_ENV={mamba_env}",
+            "--build-arg", f"TORCH_VERSION={torch_version}",
+            "--build-arg", f"MINDIE_VERSION={mindie_version}",
+            "--build-arg", f"DEVICE={device}",
+            "--build-arg", f"INSTALL_CANN={install_cann}",
+            "--build-arg", f"SOURCE_ARTIFACT={artifact_name}",
+            "-f", os.path.join(PROJECT_ROOT, "dockerfiles", "build-source-artifact.dockerfile"),
+            PROJECT_ROOT,
+        ])
+    )
+    invalid_files = [
+        normalized_file
+        for normalized_file in normalized_files
+        if not valid_wheel(normalized_file)
+    ]
+    if invalid_files:
+        raise RuntimeError(f"{artifact_name} 构建产物无效或不存在: {invalid_files}")
+
+
+def build_onnxruntime_cann(cpu_arch):
+    """Build and cache onnxruntime-cann through the generic source artifact builder."""
+    build_source_wheel_artifact("onnxruntime_cann", cpu_arch)
+
+
+def build_torchvision_npu(cpu_arch):
+    """Build and cache torchvision-npu through the generic source artifact builder."""
+    build_source_wheel_artifact("torchvision_npu", cpu_arch)
+
+
+def build_torchcodec(cpu_arch):
+    """Build and cache torchcodec through the generic source artifact builder."""
+    build_source_wheel_artifact("torchcodec", cpu_arch)
+
+
+def build_mindie_sd(cpu_arch):
+    """Build and cache MindIE-SD through the generic source artifact builder."""
+    build_source_wheel_artifact("mindie_sd", cpu_arch)
+
+
+def build_sgl_kernel_npu(cpu_arch):
+    """Build and cache sgl-kernel-npu through the generic source artifact builder."""
+    build_source_wheel_artifact("sgl_kernel_npu", cpu_arch)
+
 def download_nodejs(cpu_arch):
     version = "v22.22.0"
     arch = node_arch_for_cpu(cpu_arch)
@@ -304,16 +445,19 @@ def valid_runfile(path):
     """检查 run 包是否已存在且非空。"""
     return os.path.exists(path) and os.path.getsize(path) > 0
 
-def cann_package_names(cann_version, device="a2"):
-    """返回 Dockerfile 离线安装 CANN 所需 run 包名。"""
-    ops_prefix = CANN_OPS_PACKAGES.get(device)
-    if not ops_prefix:
-        raise ValueError(f"不支持的设备类型: {device}")
+def cann_common_package_names(cann_version):
+    """返回跨设备共享的 CANN run 包名。"""
     return [
         f"Ascend-cann-toolkit_{cann_version}_linux-{{arch}}.run",
-        f"{ops_prefix}_{cann_version}_linux-{{arch}}.run",
         f"Ascend-cann-nnal_{cann_version}_linux-{{arch}}.run",
     ]
+
+def cann_device_package_names(cann_version, device):
+    """返回设备专属的 CANN ops run 包名。"""
+    ops_prefix = cann_ops_packages().get(device)
+    if not ops_prefix:
+        raise ValueError(f"不支持的设备类型: {device}")
+    return [f"{ops_prefix}_{cann_version}_linux-{{arch}}.run"]
 
 def cann_download_url(cann_version, package_name):
     """生成 CANN run 包下载地址，可通过 CANN_DOWNLOAD_BASE_URL 覆盖基础地址。"""
@@ -322,14 +466,13 @@ def cann_download_url(cann_version, package_name):
         base_url += "/"
     return urljoin(base_url, package_name)
 
-def download_cann(cpu_arch, cann_version=None, device="a2"):
-    """提前下载 CANN 离线 run 包，供 Dockerfile 从 tmp/cann<version> COPY 安装。"""
-    cann_version = cann_version or resolve_env_var(os.environ.get("CANN_VERSION", "9.0.0"))
+def download_cann_packages(cpu_arch, cann_version, package_templates):
+    """下载指定 CANN run 包模板。"""
     container_arch = container_arch_path(cpu_arch)
     cann_dir = os.path.join(SOFTWARE_PATH, f"cann{cann_version}")
     os.makedirs(cann_dir, exist_ok=True)
 
-    for name_template in cann_package_names(cann_version, device):
+    for name_template in package_templates:
         package_name = name_template.format(arch=container_arch)
         pkg_file = os.path.join(cann_dir, package_name)
         if valid_runfile(pkg_file):
@@ -341,27 +484,108 @@ def download_cann(cpu_arch, cann_version=None, device="a2"):
         download_cpu_arch_file(cann_download_url(cann_version, package_name), pkg_file)
         run_command(f"chmod +x {pkg_file}")
 
+def download_cann_common(cpu_arch, cann_version=None):
+    """提前下载跨设备共享的 CANN toolkit/NNAL run 包。"""
+    cann_version = cann_version or resolve_env_var(os.environ.get("CANN_VERSION", "9.0.0"))
+    download_cann_packages(cpu_arch, cann_version, cann_common_package_names(cann_version))
 
-def prepare_build_dependencies(index, target_arch, cann_version=None, device="a2"):
+def download_cann_device_ops(cpu_arch, cann_version=None, device="a2"):
+    """提前下载设备专属 CANN ops run 包。"""
+    cann_version = cann_version or resolve_env_var(os.environ.get("CANN_VERSION", "9.0.0"))
+    package_templates = cann_device_package_names(cann_version, device)
+    download_cann_packages(cpu_arch, cann_version, package_templates)
+
+    container_arch = container_arch_path(cpu_arch)
+    package_name = package_templates[0].format(arch=container_arch)
+    source_file = os.path.join(SOFTWARE_PATH, f"cann{cann_version}", package_name)
+    normalized_dir = os.path.join(SOFTWARE_PATH, "cann_device", container_arch, device)
+    os.makedirs(normalized_dir, exist_ok=True)
+    shutil.copy2(source_file, os.path.join(normalized_dir, "ops.run"))
+
+
+@dataclass(frozen=True)
+class PrepareStep:
+    handler: object
+    needs_cann: bool = False
+    needs_device: bool = False
+
+    def run(self, cpu_arch, cann_version=None, device="a2"):
+        if self.needs_cann and self.needs_device:
+            return self.handler(cpu_arch, cann_version, device)
+        if self.needs_cann:
+            return self.handler(cpu_arch, cann_version)
+        if self.needs_device:
+            return self.handler(cpu_arch, device)
+        return self.handler(cpu_arch)
+
+
+PREPARE_STEPS = {
+    "uv": PrepareStep(download_uv),
+    "nodejs": PrepareStep(download_nodejs),
+    "miniforge": PrepareStep(download_latest_miniforge),
+    "cann_common": PrepareStep(download_cann_common, needs_cann=True),
+    "mindstudio_jupyter": PrepareStep(download_mindstudio_jupyterlab),
+    "torch_npu": PrepareStep(download_torch_npu),
+    "sii": PrepareStep(lambda cpu_arch: download_sii()),
+    "cann_device_ops": PrepareStep(download_cann_device_ops, needs_cann=True, needs_device=True),
+    "triton_ascend": PrepareStep(download_triton_ascend),
+    "onnxruntime_cann": PrepareStep(build_onnxruntime_cann),
+    "torchvision_npu": PrepareStep(build_torchvision_npu),
+    "torchcodec": PrepareStep(build_torchcodec),
+    "mindie_sd": PrepareStep(build_mindie_sd),
+    "sgl_kernel_npu": PrepareStep(build_sgl_kernel_npu),
+}
+
+SOURCE_ARTIFACT_PREPARE_STEPS = {
+    "onnxruntime_cann",
+    "torchvision_npu",
+    "torchcodec",
+    "mindie_sd",
+    "sgl_kernel_npu",
+}
+
+
+def supported_prepare_steps():
+    return set(PREPARE_STEPS)
+
+
+def is_source_artifact_prepare_step(step):
+    """Return whether a prepare step builds a cached source wheel artifact."""
+    return step in SOURCE_ARTIFACT_PREPARE_STEPS
+
+
+def run_prepare_step(step, cpu_arch, cann_version=None, device="a2"):
+    """执行单个本地依赖准备步骤。"""
+    prepare_step = PREPARE_STEPS.get(step)
+    if prepare_step is None:
+        raise ValueError(f"不支持的准备步骤: {step}")
+    prepare_step.run(cpu_arch, cann_version, device)
+
+
+def prepare_build_dependencies(
+    index,
+    target_arch,
+    prepare_steps,
+    cann_version=None,
+    device="a2",
+    include_source_artifacts=False,
+):
     """准备指定构建层需要的本地离线依赖。"""
     if target_arch is None:
         cpu_archs = supported_cpu_arches()
     else:
         cpu_archs = [container_to_cpu_arch(target_arch)]
-    
+
+    prepare_steps = [
+        step for step in prepare_steps
+        if include_source_artifacts or not is_source_artifact_prepare_step(step)
+    ]
+
+    if not prepare_steps:
+        logger.info(f"do not need to download package, current index is {index}")
+        return
+
     for cpu_arch in cpu_archs:
-        if index == 1:
-            download_uv(cpu_arch)
-            download_nodejs(cpu_arch)
-        elif index == 2:
-            download_latest_miniforge(cpu_arch)
-        elif index == 4:
-            download_cann(cpu_arch, cann_version, device)
-            download_mindstudio_jupyterlab(cpu_arch)
-            download_torch_npu(cpu_arch)
-        elif index == 6:
-            download_triton_ascend(cpu_arch)
-        elif index == 7:
-            download_sii()
-        else:
-            logger.info(f"do not need to download package, current index is {index}, cpu arch is {cpu_arch}")
+        for step in prepare_steps:
+            logger.info(f"prepare step {step}, current index is {index}, cpu arch is {cpu_arch}")
+            run_prepare_step(step, cpu_arch, cann_version, device)
