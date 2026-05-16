@@ -10,36 +10,38 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
 sys.path.insert(0, os.path.join(PROJECT_ROOT, "scripts"))
 
-from build import has_device_place, build_multi_device_parallel
+from build import has_device_variant, build_multi_device_parallel
 
-def test_device_place_detection():
-    """测试设备类型检测"""
-    print("测试设备类型检测...")
-    
-    # 测试包含device_place的index
-    assert has_device_place("4") == True, "Index 4应该包含device_place"
-    assert has_device_place("5") == True, "Index 5应该包含device_place"
-    assert has_device_place("6") == True, "Index 6应该包含device_place"
-    
-    # 测试不包含device_place的index
-    assert has_device_place("1") == False, "Index 1不应该包含device_place"
-    assert has_device_place("2") == False, "Index 2不应该包含device_place"
-    assert has_device_place("3") == False, "Index 3不应该包含device_place"
-    
-    print("✓ 设备类型检测正确")
+def test_device_variant_detection():
+    """测试设备变体标记检测"""
+    print("测试设备变体标记检测...")
+
+    # 测试包含 device_variant 的 index
+    assert has_device_variant("4") == True, "Index 4 应该包含 device_variant"
+    assert has_device_variant("5") == True, "Index 5 应该包含 device_variant"
+    assert has_device_variant("6") == True, "Index 6 应该包含 device_variant"
+    assert has_device_variant("7") == True, "Index 7 应该包含 device_variant"
+    assert has_device_variant("8") == True, "Index 8 应该包含 device_variant"
+
+    # 测试不包含 device_variant 的 index
+    assert has_device_variant("1") == False, "Index 1 不应该包含 device_variant"
+    assert has_device_variant("2") == False, "Index 2 不应该包含 device_variant"
+    assert has_device_variant("3") == False, "Index 3 不应该包含 device_variant"
+
+    print("✓ 设备变体标记检测正确")
 
 def test_common_vs_specific_images():
     """测试共用镜像和设备专用镜像的区分"""
     print("\n测试共用镜像和设备专用镜像的区分...")
     
-    targets = ["1", "2", "3", "4", "5", "6"]
+    targets = ["1", "2", "3", "4", "5", "6", "7", "8"]
     devices = ["a2", "a3", "a5"]
     
     common_indices = []
     device_specific_indices = {device: [] for device in devices}
     
     for index in targets:
-        if has_device_place(index):
+        if has_device_variant(index):
             for device in devices:
                 device_specific_indices[device].append(index)
         else:
@@ -64,6 +66,12 @@ def test_common_vs_specific_images():
     assert "6" in device_specific_indices["a2"], "Index 6应该是a2设备专用镜像"
     assert "6" in device_specific_indices["a3"], "Index 6应该是a3设备专用镜像"
     assert "6" in device_specific_indices["a5"], "Index 6应该是a5设备专用镜像"
+    assert "7" in device_specific_indices["a2"], "Index 7应该是a2设备专用镜像"
+    assert "7" in device_specific_indices["a3"], "Index 7应该是a3设备专用镜像"
+    assert "7" in device_specific_indices["a5"], "Index 7应该是a5设备专用镜像"
+    assert "8" in device_specific_indices["a2"], "Index 8应该是a2设备专用镜像"
+    assert "8" in device_specific_indices["a3"], "Index 8应该是a3设备专用镜像"
+    assert "8" in device_specific_indices["a5"], "Index 8应该是a5设备专用镜像"
     
     print("✓ 共用镜像和设备专用镜像区分正确")
 
@@ -80,17 +88,19 @@ def test_parallel_benefit():
         "4": 30,  # ascend-torch
         "5": 25,  # ascend-mind
         "6": 20,  # ascend-infer
+        "7": 15,  # ascend-agent-base
+        "8": 10,  # ascend-agent
     }
     
     # 串行构建时间（a2 + a3）
-    serial_time_a2 = sum(build_times[i] for i in ["1", "2", "4", "5", "6"])
-    serial_time_a3 = sum(build_times[i] for i in ["1", "2", "4", "5", "6"])
+    serial_time_a2 = sum(build_times[i] for i in ["1", "2", "4", "5", "6", "7", "8"])
+    serial_time_a3 = sum(build_times[i] for i in ["1", "2", "4", "5", "6", "7", "8"])
     total_serial_time = serial_time_a2 + serial_time_a3
     
     # 并行构建时间（共用镜像只构建一次）
     common_time = sum(build_times[i] for i in ["1", "2"])
-    a2_specific_time = sum(build_times[i] for i in ["4", "5", "6"])
-    a3_specific_time = sum(build_times[i] for i in ["4", "5", "6"])
+    a2_specific_time = sum(build_times[i] for i in ["4", "5", "6", "7", "8"])
+    a3_specific_time = sum(build_times[i] for i in ["4", "5", "6", "7", "8"])
     
     # a2和a3专用镜像可以并行构建
     total_parallel_time = common_time + max(a2_specific_time, a3_specific_time)
@@ -124,6 +134,8 @@ def test_buildkit_cache_benefit():
         "4": 0.7,  # ascend-torch，缓存命中率中等
         "5": 0.6,  # ascend-mind，缓存命中率中等
         "6": 0.5,  # ascend-infer，缓存命中率较低
+        "7": 0.7,  # ascend-agent-base，复用推理层
+        "8": 0.8,  # ascend-agent，增量发布层
     }
     
     # 原始构建时间
@@ -133,6 +145,8 @@ def test_buildkit_cache_benefit():
         "4": 30,
         "5": 25,
         "6": 20,
+        "7": 15,
+        "8": 10,
     }
     
     # 计算缓存后的构建时间
@@ -163,7 +177,7 @@ if __name__ == "__main__":
     print("=" * 60)
     
     try:
-        test_device_place_detection()
+        test_device_variant_detection()
         test_common_vs_specific_images()
         test_parallel_benefit()
         test_buildkit_cache_benefit()
@@ -177,7 +191,7 @@ if __name__ == "__main__":
         print("3. ✓ 实现了a2/a3之间的内容复用优化")
         print("\n并发构建策略:")
         print("  - 共用镜像（1,2,3）只构建一次")
-        print("  - 设备专用镜像（4,5,6）并发构建")
+        print("  - 设备专用镜像（4,5,6,7,8）并发构建")
         print("  - BuildKit缓存自动处理层级复用")
         print("\n使用示例:")
         print("  # 默认并发构建（推荐）")

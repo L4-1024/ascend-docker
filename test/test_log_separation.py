@@ -25,13 +25,16 @@ def test_log_filename_generation():
         ("6", "a2", "6-a2.log"),
         ("6", "a3", "6-a3.log"),
         ("6", "a5", "6-a5.log"),
-        ("test", "a2", "test.log"),
-        ("test", "a3", "test.log"),
-        ("test", "a5", "test.log"),
+        ("7", "a2", "7-a2.log"),
+        ("7", "a3", "7-a3.log"),
+        ("7", "a5", "7-a5.log"),
+        ("8", "a2", "8-a2.log"),
+        ("8", "a3", "8-a3.log"),
+        ("8", "a5", "8-a5.log"),
     ]
     
     for arg, device, expected in test_cases:
-        is_device_specific = arg in ["4", "5", "6"] and device in ["a2", "a3", "a5"]
+        is_device_specific = arg in ["4", "5", "6", "7", "8"] and device in ["a2", "a3", "a5"]
         log_filename = f"{arg}-{device}.log" if is_device_specific else f"{arg}.log"
         status = "✓" if log_filename == expected else "✗"
         print(f"{status} arg={arg}, device={device} -> {log_filename} (期望: {expected})")
@@ -56,6 +59,8 @@ def test_log_separation_benefit():
     print("    - 4-a3.log (a3设备专用）")
     print("    - 5-a2.log (a2设备专用）")
     print("    - 5-a3.log (a3设备专用）")
+    print("    - 8-a2.log (a2设备专用）")
+    print("    - 8-a3.log (a3设备专用）")
     
     print("\n优势:")
     print("  ✓ 清晰区分不同设备的构建日志")
@@ -86,6 +91,8 @@ if __name__ == "__main__":
         print("  - 4-a3.log (a3设备的ascend-torch）")
         print("  - 5-a2.log (a2设备的ascend-mind）")
         print("  - 5-a3.log (a3设备的ascend-mind）")
+        print("  - 8-a2.log (a2设备的ascend-agent）")
+        print("  - 8-a3.log (a3设备的ascend-agent）")
         
     except AssertionError as e:
         print(f"\n✗ 测试失败: {e}")

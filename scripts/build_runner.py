@@ -13,7 +13,7 @@ from typing import Any, Dict
 
 from build_context import BuildContext
 from image_planner import ImageBuildPlan, create_image_build_plan
-from tools import download_if_neccessary
+from tools import prepare_build_dependencies, resolve_env_var
 
 logger = logging.getLogger(__name__)
 
@@ -97,7 +97,7 @@ def build_single_image(
     device: str = "a2",
 ) -> bool:
     """准备并构建单个镜像。"""
-    if target != "test":
-        download_if_neccessary(int(target), arch)
+    cann_version = resolve_env_var(context.software_version("cann"))
+    prepare_build_dependencies(int(target), arch, cann_version, device)
     plan = create_image_build_plan(context, target, arch, device)
     return execute_build_plan(context, plan)

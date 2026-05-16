@@ -29,12 +29,8 @@ class TestConfigManager(unittest.TestCase):
     
     def test_get_config(self):
         """测试获取配置"""
-        # 测试获取 test 配置
-        test_config = self.config_manager.get_config("test")
-        self.assertIsInstance(test_config, dict)
-        
         # 测试获取数字索引配置
-        for index in [1, 2, 3, 4, 5, 6]:
+        for index in [1, 2, 3, 4, 5, 6, 7, 8]:
             config = self.config_manager.get_config(index)
             self.assertIsInstance(config, dict)
             self.assertEqual(config.get("index"), index)

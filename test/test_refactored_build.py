@@ -10,7 +10,7 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
 sys.path.insert(0, os.path.join(PROJECT_ROOT, "scripts"))
 
-from dependency_manager import get_build_dependencies, topological_sort_with_levels, has_device_place, classify_images_by_device, set_project_root
+from dependency_manager import get_build_dependencies, topological_sort_with_levels, has_device_variant, classify_images_by_device, set_project_root
 from parallel_builder import build_parallel_with_dependencies
 from multi_device_builder import build_multi_device_parallel
 
@@ -26,21 +26,24 @@ def test_dependency_manager():
     assert deps["2"] == "1", "Index 2应该依赖index 1"
     assert deps["4"] == "2", "Index 4应该依赖index 2"
     assert deps["5"] == "4", "Index 5应该依赖index 4"
+    assert deps["8"] == "7", "Index 8应该依赖index 7"
     
-    levels = topological_sort_with_levels(["1", "2", "4", "5", "6"])
+    levels = topological_sort_with_levels(["1", "2", "4", "5", "6", "7", "8"])
     print(f"构建层级: {len(levels)} 层")
     for i, level in enumerate(levels):
         print(f"  第 {i+1} 层: {level}")
     
-    assert len(levels) == 5, "应该有5个构建层级"
+    assert len(levels) == 7, "应该有7个构建层级"
     
-    common, specific = classify_images_by_device(["1", "2", "4", "5", "6"], ["a2", "a3", "a5"])
+    common, specific = classify_images_by_device(["1", "2", "4", "5", "6", "7", "8"], ["a2", "a3", "a5"])
     print(f"共用镜像: {common}")
     print(f"设备专用镜像: {specific}")
     
     assert "1" in common, "Index 1应该是共用镜像"
     assert "4" in specific["a2"], "Index 4应该是a2设备专用镜像"
     assert "4" in specific["a5"], "Index 4应该是a5设备专用镜像"
+    assert "8" in specific["a2"], "Index 8应该是a2设备专用镜像"
+    assert "8" in specific["a5"], "Index 8应该是a5设备专用镜像"
     
     print("✓ 依赖关系管理模块测试通过")
 

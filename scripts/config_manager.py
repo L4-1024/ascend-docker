@@ -20,7 +20,7 @@ class ConfigManager:
     """配置管理类"""
     
     VALID_DEVICE_TYPES = {"a2", "a3", "a5"}
-    VALID_INDEX_TYPES = {1, 2, 3, 4, 5, 6, 7, "test"}
+    VALID_INDEX_TYPES = {1, 2, 3, 4, 5, 6, 7, 8}
     
     def __init__(self, project_root: str, validate: bool = True):
         """初始化配置管理器"""
@@ -77,8 +77,6 @@ class ConfigManager:
     
     def get_config(self, index: Union[str, int]) -> Dict:
         """获取指定索引的配置"""
-        if index == "test":
-            return next((item for item in self.config_data if item.get("index") == "test"), {})
         index = int(index)
         return next((item for item in self.config_data if item.get("index") == index), {})
     
@@ -116,8 +114,8 @@ class ConfigManager:
                     errors.append(f"配置索引 {index} 重复")
                 indices.add(index)
                 
-                if index != "test" and not isinstance(index, int):
-                    errors.append(f"配置项 index 必须是整数或 'test'，当前值: {index}")
+                if not isinstance(index, int):
+                    errors.append(f"配置项 index 必须是整数，当前值: {index}")
             
             required_fields = ["name", "softwares"]
             for field in required_fields:
@@ -182,11 +180,14 @@ class ConfigManager:
         """获取设备特定的配置"""
         config = copy.deepcopy(self.get_config(index))
         if "softwares" in config:
-            config["softwares"] = [device if item == "device_place" else item for item in config["softwares"]]
+            config["softwares"] = [
+                device if item == "device_variant" else item
+                for item in config["softwares"]
+            ]
         config["device"] = device
         return config
     
-    def has_device_place(self, index: Union[str, int]) -> bool:
-        """检查指定index的配置是否包含device_place"""
+    def has_device_variant(self, index: Union[str, int]) -> bool:
+        """检查指定 index 的配置是否包含设备变体标记。"""
         config = self.get_config(index)
-        return "device_place" in config.get("softwares", [])
+        return "device_variant" in config.get("softwares", [])

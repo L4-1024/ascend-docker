@@ -85,10 +85,8 @@ def topological_sort_with_levels(targets: List[str]) -> List[List[str]]:
     
     return levels
 
-def has_device_place(index: str) -> bool:
-    """检查指定index的配置是否包含device_place"""
-    if index == "test":
-        return False
+def has_device_variant(index: str) -> bool:
+    """检查指定 index 的配置是否包含设备变体标记。"""
     try:
         build_data = _load_config()
         index_int = int(index)
@@ -100,12 +98,12 @@ def has_device_place(index: str) -> bool:
         if not build_config:
             logger.warning(f"未找到索引为 {index} 的配置")
             return False
-        return "device_place" in build_config.get("softwares", [])
+        return "device_variant" in build_config.get("softwares", [])
     except ValueError:
         logger.warning(f"无效的索引值: {index}")
         return False
     except Exception as e:
-        logger.error(f"检查 device_place 失败: {str(e)}")
+        logger.error(f"检查设备变体标记失败: {str(e)}")
         return False
 
 def classify_images_by_device(targets: List[str], devices: List[str]) -> tuple:
@@ -114,7 +112,7 @@ def classify_images_by_device(targets: List[str], devices: List[str]) -> tuple:
     device_specific_indices: Dict[str, List[str]] = {device: [] for device in devices}
     
     for index in targets:
-        if has_device_place(index):
+        if has_device_variant(index):
             for device in devices:
                 device_specific_indices[device].append(index)
         else:
@@ -130,5 +128,5 @@ def get_valid_indices() -> List[str]:
 
 def validate_target(target: str) -> bool:
     """验证构建目标是否有效"""
-    valid_targets = {"1", "2", "3", "4", "5", "6", "7", "test", "npu"}
+    valid_targets = {"1", "2", "3", "4", "5", "6", "7", "8", "npu"}
     return target in valid_targets

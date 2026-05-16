@@ -8,8 +8,9 @@ import json
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(PROJECT_ROOT, 'scripts'))
 
-# 导入构建脚本中的函数
-from build import resolve_env_var, get_dest_image, get_base_image, get_build_args
+from build_context import BuildContext
+from image_planner import get_build_args, get_dest_image
+from tools import resolve_env_var
 
 print("测试构建脚本中的环境变量解析功能:")
 print("=" * 70)
@@ -61,21 +62,14 @@ try:
     with open(software_json_path, "w") as f:
         json.dump(test_software_info, f)
     
-    # 修改PROJECT_ROOT为临时目录
-    import build
-    original_project_root = build.PROJECT_ROOT
-    build.PROJECT_ROOT = temp_dir
-    
     # 测试get_dest_image
-    dest_image = get_dest_image(test_build_params, "${DOCKER_TAG:-}")
+    context = BuildContext(temp_dir, strict_config=False)
+    dest_image = get_dest_image(context, test_build_params, "${DOCKER_TAG:-}")
     print(f"  测试结果: {dest_image}")
     # 验证结果不包含未解析的环境变量
     assert '${' not in dest_image, f"测试失败: 结果中仍包含未解析的环境变量: {dest_image}"
     assert '}' not in dest_image, f"测试失败: 结果中仍包含未解析的环境变量: {dest_image}"
     print("  ✓ 测试通过")
-    
-    # 恢复PROJECT_ROOT
-    build.PROJECT_ROOT = original_project_root
 finally:
     # 清理临时目录
     shutil.rmtree(temp_dir)
@@ -88,7 +82,8 @@ test_key_value = {
     "MAMBA_ENV": "${MAMBA_ENV:-ascend-torch}"
 }
 
-build_args = get_build_args(test_key_value)
+context = BuildContext(PROJECT_ROOT)
+build_args = get_build_args(context, test_key_value)
 print(f"  测试结果: {build_args}")
 # 验证结果不包含未解析的环境变量
 for arg in build_args:

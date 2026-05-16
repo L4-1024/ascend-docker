@@ -6,17 +6,15 @@ import json
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
 
-def has_device_place(index):
-    """检查指定index的配置是否包含device_place"""
-    if index == "test":
-        return False
+def has_device_variant(index):
+    """检查指定 index 的配置是否包含 device_variant。"""
     try:
         config_path = os.path.join(PROJECT_ROOT, "config", "config.json")
         with open(config_path, "r", encoding="utf-8") as f:
             build_data = json.load(f)
             assert isinstance(build_data, list)
             build_config = next(build_config for build_config in build_data if build_config.get("index") == int(index))
-            return "device_place" in build_config.get("softwares", [])
+            return "device_variant" in build_config.get("softwares", [])
     except:
         return False
 
@@ -29,14 +27,14 @@ def simulate_build(targets, device):
         print(f"\n设备类型: {dev}")
         for arg in targets:
             if arg == "npu":
-                for index in ["1", "2", "4", "5", "6"]:
-                    if device == "all" and not has_device_place(index) and dev != "a2":
+                for index in ["1", "2", "4", "5", "6", "7", "8"]:
+                    if device == "all" and not has_device_variant(index) and dev != "a2":
                         print(f"  跳过 {index}，因为不涉及设备类型差异，已在 a2 中构建")
                         continue
                     print(f"  构建镜像 {index} ({dev})")
                     build_plan.append((index, dev))
             else:
-                if device == "all" and not has_device_place(arg) and dev != "a2":
+                if device == "all" and not has_device_variant(arg) and dev != "a2":
                     print(f"  跳过 {arg}，因为不涉及设备类型差异，已在 a2 中构建")
                     continue
                 print(f"  构建镜像 {arg} ({dev})")
@@ -49,9 +47,9 @@ if __name__ == "__main__":
     print("验证 ./build.sh npu 构建逻辑")
     print("=" * 60)
     
-    print("\n检查哪些 index 涉及 device_place:")
-    for index in ["1", "2", "4", "5", "6"]:
-        result = has_device_place(index)
+    print("\n检查哪些 index 涉及 device_variant:")
+    for index in ["1", "2", "4", "5", "6", "7", "8"]:
+        result = has_device_variant(index)
         print(f"  Index {index}: {result}")
     
     print("\n" + "=" * 60)

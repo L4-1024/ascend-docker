@@ -36,11 +36,7 @@ SYSTEM_PARAM_WITH_ARCH = [
 ]
 
 AUTHOR = "'Liao lile'"
-DEVICE_OPS = {
-    "a2": "ascend910b",
-    "a3": "ascend910_93",
-    "a5": "ascend950",
-}
+SUPPORTED_DEVICE_VARIANTS = {"a2", "a3", "a5"}
 
 
 @dataclass(frozen=True)
@@ -60,10 +56,8 @@ def get_dest_image(
     context: BuildContext,
     build_params: Dict[str, Any],
     tag: Optional[str],
-    arch: Optional[str] = None,
 ) -> str:
-    """获取目标镜像名称。arch 参数保留用于兼容旧调用。"""
-    del arch
+    """获取目标镜像名称。"""
     resolved_tag = resolve_env_var(tag) if tag is not None else ""
     if resolved_tag == "":
         resolved_tag = context.global_tag
@@ -89,16 +83,12 @@ def get_dest_image(
 def get_base_image(
     context: BuildContext,
     index: Union[int, str],
-    arch: Optional[str],
     device: str,
 ) -> str:
     """获取基础镜像。"""
-    del arch
-    normalized_index: Union[int, str] = index
-    if index != "test":
-        normalized_index = int(index)
+    normalized_index = int(index)
 
-    if normalized_index == 1 or normalized_index == "test":
+    if normalized_index == 1:
         return BASE_UBUNTU_IMAGE
 
     build_params = context.get_device_build_params(normalized_index, device)
@@ -193,7 +183,11 @@ def system_params_for_arch(arch: Optional[str]) -> List[str]:
         system_params = SYSTEM_PARAM_WITH_DOUBLE_ARCH.copy()
     else:
         system_params = [param.replace("DEST_ARCH", arch) for param in SYSTEM_PARAM_WITH_ARCH]
-    return system_params + COMMON_SYSTEM_PARAM + ["--no-cache"]
+
+    params = system_params + COMMON_SYSTEM_PARAM
+    if os.environ.get("DISABLE_DOCKER_BUILD_CACHE", "0") in ("1", "true", "TRUE", "yes", "YES"):
+        params.append("--no-cache")
+    return params
 
 
 def image_tags(
@@ -220,27 +214,15 @@ def image_tags(
 
 
 def prepare_dockerfile(context: BuildContext, index: Union[int, str], build_params: Dict[str, Any], device: str) -> str:
-    """获取 Dockerfile 路径，并为需要设备替换的镜像生成临时 Dockerfile。"""
-    if index == "test":
-        return context.dockerfile_path("test.dockerfile")
-
+    """获取 Dockerfile 路径。设备差异通过构建参数传入 Dockerfile。"""
+    del index, device
     dockerfile = context.dockerfile_path(f"{build_params['index']}-{build_params['name']}.dockerfile")
-    if int(index) != 4:
-        return dockerfile
-
-    os.makedirs(context.tmp_dir, exist_ok=True)
-    ops = DEVICE_OPS[device]
-    tmp_dockerfile = os.path.join(context.tmp_dir, f"tmp-{device}.dockerfile")
-    with open(dockerfile, "r", encoding="utf-8") as source:
-        content = source.read()
-    with open(tmp_dockerfile, "w", encoding="utf-8") as target:
-        target.write(content.replace("DEVICE_PLACE_HOLDER", ops))
-    return tmp_dockerfile
+    return dockerfile
 
 
 def log_filename(target: str, device: str) -> str:
     """构建日志文件名。"""
-    is_device_specific = target in ["4", "5", "6", "7"] and device in DEVICE_OPS
+    is_device_specific = target in ["4", "5", "6", "7", "8"] and device in SUPPORTED_DEVICE_VARIANTS
     return f"{target}-{device}.log" if is_device_specific else f"{target}.log"
 
 
@@ -253,20 +235,15 @@ def create_image_build_plan(
     """生成单镜像构建计划。"""
     target_str = str(target)
 
-    if target_str == "test":
-        build_params = context.get_device_build_params("test", device)
-        initial_dest_image = f"{context.registry}/test:v1"
-        build_args: List[str] = []
-    else:
-        index = int(target_str)
-        build_params = context.get_device_build_params(index, device)
-        initial_dest_image = get_dest_image(context, build_params, build_params.get("tag"), arch)
-        build_args = get_build_args(context, build_params.get("arg", {}))
+    index = int(target_str)
+    build_params = context.get_device_build_params(index, device)
+    initial_dest_image = get_dest_image(context, build_params, build_params.get("tag"))
+    build_args = get_build_args(context, build_params.get("arg", {}))
 
     dockerfile = prepare_dockerfile(context, target_str, build_params, device)
     image_build_params, dest_image = image_tags(context, initial_dest_image, build_params, device)
     dest_description = generate_description(context, build_params)
-    base_image = get_base_image(context, target_str, arch, device)
+    base_image = get_base_image(context, target_str, device)
 
     docker_cmd = (
         ["docker", "buildx", "build"]

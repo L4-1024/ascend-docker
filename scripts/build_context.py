@@ -66,9 +66,7 @@ class BuildContext:
         return os.path.join(self.project_root, "dockerfiles", filename)
 
     def get_config(self, index: Union[int, str]) -> Dict[str, Any]:
-        normalized_index: Union[int, str] = index
-        if index != "test":
-            normalized_index = int(index)
+        normalized_index = int(index)
 
         for item in self.config_data:
             if item.get("index") == normalized_index:
@@ -78,7 +76,7 @@ class BuildContext:
     def get_device_build_params(self, index: Union[int, str], device: str) -> Dict[str, Any]:
         build_config = self.get_config(index)
         build_config["softwares"] = [
-            device if item == "device_place" else item
+            device if item == "device_variant" else item
             for item in build_config.get("softwares", [])
         ]
         build_config["device"] = device

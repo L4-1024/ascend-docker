@@ -8,7 +8,11 @@
 import os
 import re
 import subprocess
+import sys
 import logging
+import shutil
+import stat
+from urllib.parse import urljoin
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
@@ -17,6 +21,54 @@ logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(
 logger = logging.getLogger(__name__)
 
 SOFTWARE_PATH = os.path.join(PROJECT_ROOT, "tmp")
+CANN_DOWNLOAD_BASE_URL = os.environ.get(
+    "CANN_DOWNLOAD_BASE_URL",
+    "https://ascend-repo.obs.cn-east-2.myhuaweicloud.com/CANN/CANN%20{version}/",
+)
+CANN_OPS_PACKAGES = {
+    "a2": "Ascend-cann-910b-ops",
+    "a3": "Ascend-cann-A3-ops",
+    "a5": "Ascend-cann-950-ops",
+}
+ARCH_MAPPINGS = {
+    "amd64": {
+        "container": "amd64",
+        "cpu": "x86_64",
+        "node": "x64",
+    },
+    "arm64": {
+        "container": "arm64",
+        "cpu": "aarch64",
+        "node": "arm64",
+    },
+}
+CPU_TO_CONTAINER_ARCH = {item["cpu"]: item["container"] for item in ARCH_MAPPINGS.values()}
+CONTAINER_TO_CPU_ARCH = {item["container"]: item["cpu"] for item in ARCH_MAPPINGS.values()}
+CPU_TO_NODE_ARCH = {item["cpu"]: item["node"] for item in ARCH_MAPPINGS.values()}
+
+
+def supported_cpu_arches():
+    return list(CPU_TO_CONTAINER_ARCH.keys())
+
+
+def cpu_to_container_arch(cpu_arch: str) -> str:
+    return CPU_TO_CONTAINER_ARCH.get(cpu_arch, cpu_arch)
+
+
+def container_to_cpu_arch(container_arch: str) -> str:
+    return CONTAINER_TO_CPU_ARCH.get(container_arch, container_arch)
+
+
+def node_arch_for_cpu(cpu_arch: str) -> str:
+    return CPU_TO_NODE_ARCH.get(cpu_arch, cpu_arch)
+
+
+def rewrite_cpu_arch_tokens(value: str) -> str:
+    for cpu_arch, container_arch in CPU_TO_CONTAINER_ARCH.items():
+        value = value.replace(cpu_arch, container_arch)
+    return value
+
+
 def resolve_env_var(value: str) -> str:
     """解析环境变量，支持 ${VAR:-default} 和 $VAR 格式"""
     if not value:
@@ -49,10 +101,16 @@ def run_command(cmd, check=True):
         logger.error(f"Error: {e.stderr}")
         raise
 
+def valid_tar_archive(path):
+    """检查 tar 包是否可读取，避免复用中断下载留下的半截文件。"""
+    if not os.path.exists(path):
+        return False
+    result = run_command(f"tar -tf {path} >/dev/null", check=False)
+    return result.returncode == 0
+
 def download_file(download_url, cpu_arch_file_path):
     os.makedirs(os.path.dirname(cpu_arch_file_path), exist_ok=True)
-    container_arch_file_path = cpu_arch_file_path.replace("x86_64", "amd64")
-    container_arch_file_path = container_arch_file_path.replace("aarch64", "arm64")
+    container_arch_file_path = container_arch_path(cpu_arch_file_path)
     if os.path.exists(container_arch_file_path):
         logger.info(f"文件 {container_arch_file_path} 已存在，跳过下载")
         return
@@ -69,25 +127,16 @@ def download_cpu_arch_file(download_url, cpu_arch_file_path):
     wget_cmd = ["wget", "--no-check-certificate", "--progress=dot:giga", "--timeout=30", "--tries=3", "-O", cpu_arch_file_path, download_url]
     run_command(" ".join(wget_cmd))
 
-def container_2_cpu(arch: str) -> str:
-    """
-    将常见架构字符串映射为内部使用的架构名。
-    amd64 -> x86_64
-    arm64 -> aarch64
-    其他输入原样返回。
-    """
-    mapping = {
-        "amd64": "x86_64",
-        "arm64": "aarch64",
-    }
-    return mapping.get(arch, arch)
+def valid_wheel(path):
+    """检查 wheel 是否完整可读，避免复用中断下载留下的空文件。"""
+    return os.path.exists(path) and os.path.getsize(path) > 0 and shutil.which("unzip") and run_command(
+        f"unzip -t {path} >/dev/null",
+        check=False,
+    ).returncode == 0
 
 def package_name_2_container_arch(cpu_arch_file_path):
-    container_arch_file_path = cpu_arch_file_path.replace("x86_64", "amd64")
-    container_arch_file_path = container_arch_file_path.replace("aarch64", "arm64")
+    container_arch_file_path = container_arch_path(cpu_arch_file_path)
     if os.path.exists(cpu_arch_file_path):
-        container_arch_file_path = cpu_arch_file_path.replace("x86_64", "amd64")
-        container_arch_file_path = container_arch_file_path.replace("aarch64", "arm64")
         if os.path.exists(container_arch_file_path):
             logger.info(f"文件 {container_arch_file_path} 已存在，跳过移动")
             return
@@ -95,13 +144,56 @@ def package_name_2_container_arch(cpu_arch_file_path):
         logger.info(f"执行命令: {cmd}")
         run_command(cmd)
 
+def existing_container_arch_path(cpu_arch_file_path):
+    """返回按下载规则实际落盘的路径。"""
+    container_arch_file_path = container_arch_path(cpu_arch_file_path)
+    if os.path.exists(container_arch_file_path):
+        return container_arch_file_path
+    return cpu_arch_file_path
+
+def container_arch_path(cpu_arch_file_path):
+    """将 CPU 架构命名路径转换为容器架构命名路径。"""
+    return rewrite_cpu_arch_tokens(cpu_arch_file_path)
+
+def remove_tree(path):
+    """删除可能来自压缩包且权限异常的目录。"""
+    def make_writable_and_retry(func, target_path, exc_info):
+        del exc_info
+        os.chmod(target_path, stat.S_IWRITE | stat.S_IREAD | stat.S_IEXEC)
+        func(target_path)
+
+    if os.path.isdir(path):
+        shutil.rmtree(path, onerror=make_writable_and_retry)
+
 def download_uv(cpu_arch):
     uv_url = f"https://github.com/astral-sh/uv/releases/latest/download/uv-{cpu_arch}-unknown-linux-gnu.tar.gz"
     uv_file = f"{SOFTWARE_PATH}/uv/uv-{cpu_arch}-unknown-linux-gnu.tar.gz"
     logger.info(f"当前下载的uv包名为: uv-{cpu_arch}-unknown-linux-gnu.tar.gz 下载全路径地址为: {uv_url}")
     download_file(uv_url, uv_file)
-    run_command(f"tar -xzf {uv_file} -C {SOFTWARE_PATH}/uv/")
-    package_name_2_container_arch(f"{SOFTWARE_PATH}/uv/uv-{cpu_arch}-unknown-linux-gnu")
+    uv_archive = existing_container_arch_path(uv_file)
+    if not valid_tar_archive(uv_archive):
+        logger.warning(f"文件 {uv_archive} 不是有效 tar 包，删除后重新下载")
+        os.remove(uv_archive)
+        download_file(uv_url, uv_file)
+        uv_archive = existing_container_arch_path(uv_file)
+    container_dir = container_arch_path(uv_file[:-len(".tar.gz")])
+    uv_bin = os.path.join(container_dir, "uv")
+    uvx_bin = os.path.join(container_dir, "uvx")
+    normalized_dir = os.path.join(SOFTWARE_PATH, "uv", container_arch_path(cpu_arch))
+    if os.path.exists(uv_bin) and os.path.exists(uvx_bin):
+        remove_tree(normalized_dir)
+        shutil.copytree(container_dir, normalized_dir)
+        logger.info(f"目录 {container_dir} 已存在，跳过解压")
+        return
+
+    remove_tree(container_dir)
+    os.makedirs(container_dir, exist_ok=True)
+    run_command(
+        f"tar --no-same-owner --no-overwrite-dir --strip-components=1 "
+        f"-xzf {uv_archive} -C {container_dir}"
+    )
+    remove_tree(normalized_dir)
+    shutil.copytree(container_dir, normalized_dir)
 
 def download_latest_miniforge(cpu_arch):
     miniforge_url = f"https://mirrors.tuna.tsinghua.edu.cn/github-release/conda-forge/miniforge/LatestRelease/Miniforge3-Linux-{cpu_arch}.sh"
@@ -112,31 +204,84 @@ def download_latest_miniforge(cpu_arch):
 
 def download_torch_npu(cpu_arch):
     logger.info(f"开始下载NPU版本的torch包, 架构: {cpu_arch}")
-    torch_npu_urls = {
-        "x86_64": "https://gitcode.com/Ascend/pytorch/releases/download/v26.0.0-pytorch2.10.0/torch_npu-2.10.0-cp313-cp313-manylinux_2_28_x86_64.whl",
-        "aarch64": "https://gitcode.com/Ascend/pytorch/releases/download/v26.0.0-pytorch2.10.0/torch_npu-2.10.0-cp313-cp313-manylinux_2_28_aarch64.whl",
+    container_arch = container_arch_path(cpu_arch)
+    torch_npu_packages = {
+        "x86_64": "torch_npu-2.10.0-cp313-cp313-manylinux_2_28_x86_64.whl",
+        "aarch64": "torch_npu-2.10.0-cp313-cp313-manylinux_2_28_aarch64.whl",
     }
-    download_url = torch_npu_urls[cpu_arch]
-    pkg_file = f"{SOFTWARE_PATH}/torch_npu/{os.path.basename(download_url)}"
-    logger.info(f"当前下载的torch_npu包名为: {os.path.basename(pkg_file)} 下载全路径地址为: {download_url}")
-    download_cpu_arch_file(download_url, pkg_file)
+    pkg_file = f"{SOFTWARE_PATH}/torch_npu/{torch_npu_packages[cpu_arch]}"
+    normalized_dir = f"{SOFTWARE_PATH}/torch_npu/{container_arch}"
+    normalized_file = os.path.join(normalized_dir, "torch_npu.whl")
+    if valid_wheel(pkg_file):
+        logger.info(f"文件 {pkg_file} 已存在且校验通过，跳过下载")
+        os.makedirs(normalized_dir, exist_ok=True)
+        shutil.copy2(pkg_file, normalized_file)
+        return
+    if os.path.exists(pkg_file):
+        logger.warning(f"文件 {pkg_file} 不是有效 wheel，删除后重新下载")
+        os.remove(pkg_file)
+
+    run_command(
+        " ".join([
+            sys.executable,
+            "-m",
+            "pip",
+            "download",
+            "--no-deps",
+            "--only-binary=:all:",
+            "--platform",
+            f"manylinux_2_28_{cpu_arch}",
+            "--python-version",
+            "3.13",
+            "--implementation",
+            "cp",
+            "--abi",
+            "cp313",
+            "-d",
+            f"{SOFTWARE_PATH}/torch_npu",
+            "torch-npu==2.10.0",
+        ])
+    )
+    if not valid_wheel(pkg_file):
+        raise RuntimeError(f"下载后的 torch_npu wheel 无效: {pkg_file}")
+    os.makedirs(normalized_dir, exist_ok=True)
+    shutil.copy2(pkg_file, normalized_file)
 
 def download_mindstudio_jupyterlab(cpu_arch):
     logger.info(f"开始下载MindStudio Jupyterlab包, 架构: {cpu_arch}")
+    container_arch = container_arch_path(cpu_arch)
     os.makedirs(f"{SOFTWARE_PATH}/mindstudio_jupyter", exist_ok=True)
     download_url = f"https://ascend-repo.obs.cn-east-2.myhuaweicloud.com/MindStudio/MindStudio%208.2.RC1/mindstudio_insight_jupyterlab-8.2.1-py3-none-linux_{cpu_arch}.whl?response-content-type=application/octet-stream"
     pkg_file = f"{SOFTWARE_PATH}/mindstudio_jupyter/mindstudio_insight_jupyterlab-8.2.1-py3-none-linux_{cpu_arch}.whl"
     download_cpu_arch_file(download_url, pkg_file)
+    normalized_dir = f"{SOFTWARE_PATH}/mindstudio_jupyter/{container_arch}"
+    os.makedirs(normalized_dir, exist_ok=True)
+    shutil.copy2(pkg_file, os.path.join(normalized_dir, "mindstudio_jupyter.whl"))
+
+def download_triton_ascend(cpu_arch):
+    logger.info(f"开始下载triton-ascend包, 架构: {cpu_arch}")
+    container_arch = container_arch_path(cpu_arch)
+    triton_packages = {
+        "x86_64": "triton_ascend-3.2.1-cp313-cp313-manylinux_2_27_x86_64.manylinux_2_28_x86_64.whl",
+        "aarch64": "triton_ascend-3.2.1-cp313-cp313-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl",
+    }
+    package_name = triton_packages[cpu_arch]
+    download_url = f"https://gitcode.com/Ascend/triton-ascend/releases/download/v3.2.1/{package_name}"
+    pkg_file = f"{SOFTWARE_PATH}/triton_ascend/{package_name}"
+    os.makedirs(f"{SOFTWARE_PATH}/triton_ascend", exist_ok=True)
+    if not valid_wheel(pkg_file):
+        if os.path.exists(pkg_file):
+            logger.warning(f"文件 {pkg_file} 不是有效 wheel，删除后重新下载")
+            os.remove(pkg_file)
+        download_cpu_arch_file(download_url, pkg_file)
+    normalized_dir = f"{SOFTWARE_PATH}/triton_ascend/{container_arch}"
+    os.makedirs(normalized_dir, exist_ok=True)
+    shutil.copy2(pkg_file, os.path.join(normalized_dir, "triton_ascend.whl"))
 
 def download_nodejs(cpu_arch):
     version = "v22.22.0"
-    arch = ""
-    if cpu_arch == "x86_64":
-        arch = "x64"
-        container_arch = "amd64"
-    elif cpu_arch == "aarch64":
-        arch = "arm64"
-        container_arch = "arm64"
+    arch = node_arch_for_cpu(cpu_arch)
+    container_arch = cpu_to_container_arch(cpu_arch)
     
     logger.info(f"开始下载Nodejs包, 架构: {cpu_arch}")
     os.makedirs(f"{SOFTWARE_PATH}/nodejs", exist_ok=True)
@@ -155,14 +300,54 @@ def download_sii():
     download_cpu_arch_file(download_url, pkg_file)
     run_command(f"chmod +x {pkg_file}")
 
+def valid_runfile(path):
+    """检查 run 包是否已存在且非空。"""
+    return os.path.exists(path) and os.path.getsize(path) > 0
 
-def download_if_neccessary(index, container_arch):
-    cpu_archs = []
-    if container_arch is None:
-        cpu_archs.append("x86_64")
-        cpu_archs.append("aarch64")
+def cann_package_names(cann_version, device="a2"):
+    """返回 Dockerfile 离线安装 CANN 所需 run 包名。"""
+    ops_prefix = CANN_OPS_PACKAGES.get(device)
+    if not ops_prefix:
+        raise ValueError(f"不支持的设备类型: {device}")
+    return [
+        f"Ascend-cann-toolkit_{cann_version}_linux-{{arch}}.run",
+        f"{ops_prefix}_{cann_version}_linux-{{arch}}.run",
+        f"Ascend-cann-nnal_{cann_version}_linux-{{arch}}.run",
+    ]
+
+def cann_download_url(cann_version, package_name):
+    """生成 CANN run 包下载地址，可通过 CANN_DOWNLOAD_BASE_URL 覆盖基础地址。"""
+    base_url = CANN_DOWNLOAD_BASE_URL.format(version=cann_version)
+    if not base_url.endswith("/"):
+        base_url += "/"
+    return urljoin(base_url, package_name)
+
+def download_cann(cpu_arch, cann_version=None, device="a2"):
+    """提前下载 CANN 离线 run 包，供 Dockerfile 从 tmp/cann<version> COPY 安装。"""
+    cann_version = cann_version or resolve_env_var(os.environ.get("CANN_VERSION", "9.0.0"))
+    container_arch = container_arch_path(cpu_arch)
+    cann_dir = os.path.join(SOFTWARE_PATH, f"cann{cann_version}")
+    os.makedirs(cann_dir, exist_ok=True)
+
+    for name_template in cann_package_names(cann_version, device):
+        package_name = name_template.format(arch=container_arch)
+        pkg_file = os.path.join(cann_dir, package_name)
+        if valid_runfile(pkg_file):
+            logger.info(f"文件 {pkg_file} 已存在，跳过下载")
+            continue
+        if os.path.exists(pkg_file):
+            logger.warning(f"文件 {pkg_file} 为空或无效，删除后重新下载")
+            os.remove(pkg_file)
+        download_cpu_arch_file(cann_download_url(cann_version, package_name), pkg_file)
+        run_command(f"chmod +x {pkg_file}")
+
+
+def prepare_build_dependencies(index, target_arch, cann_version=None, device="a2"):
+    """准备指定构建层需要的本地离线依赖。"""
+    if target_arch is None:
+        cpu_archs = supported_cpu_arches()
     else:
-        cpu_archs.append(container_2_cpu(container_arch))
+        cpu_archs = [container_to_cpu_arch(target_arch)]
     
     for cpu_arch in cpu_archs:
         if index == 1:
@@ -171,8 +356,11 @@ def download_if_neccessary(index, container_arch):
         elif index == 2:
             download_latest_miniforge(cpu_arch)
         elif index == 4:
+            download_cann(cpu_arch, cann_version, device)
             download_mindstudio_jupyterlab(cpu_arch)
             download_torch_npu(cpu_arch)
+        elif index == 6:
+            download_triton_ascend(cpu_arch)
         elif index == 7:
             download_sii()
         else:
