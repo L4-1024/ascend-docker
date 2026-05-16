@@ -1,0 +1,83 @@
+# Evaluation, migration, profiling, build, and integration tooling.
+
+# AWS S3/object-storage client used by development, evaluation, and artifact workflows.
+boto3
+
+# YAML parser used by model, training, and tool configuration files.
+pyyaml
+
+# Command-line YAML processor used by scripts and shell tooling.
+yq
+
+# Test runner used by installed source packages and validation scripts.
+pytest
+
+# Backport pathlib helpers for packages that still import pathlib2.
+pathlib2
+
+# Python package build/install backend used by source installs.
+setuptools
+
+# ModelScope hub client and dataset/model utility library.
+modelscope
+
+# DashScope model/service client used by evaluation or integration tools.
+dashscope
+
+# Model evaluation and performance benchmarking toolkit.
+evalscope[perf]
+
+# opencompass disabled: pulls tree-sitter-languages without cp313 wheels and conflicts with existing pins.
+# PyTorch internal expectation-test helper used by upstream test suites.
+expecttest
+
+# PyTorch memory inspection tool for leak and allocation analysis.
+pytorch-memlab
+
+# Concrete syntax tree library used by migration and source-code rewriting tools.
+libcst
+
+# Console table formatting utility used by reports and CLI output.
+prettytable
+
+# Incremental JSON parser used for large profiling or result files.
+ijson
+
+# Excel writer used for profiling and evaluation reports.
+xlsxwriter
+
+# SQL toolkit used by analysis tools that persist structured profiling data.
+sqlalchemy
+
+# Table formatting helper used by CLI reports.
+tabulate
+
+# Template engine used by report and config generation tools.
+jinja2
+
+# MindStudio probe package for Ascend profiling and diagnostics.
+mindstudio-probe
+
+# TensorBoard visualization support for training and profiling outputs.
+tensorboard
+
+# Ascend TensorBoard graph visualization plugin.
+tb-graph-ascend==8.3.0
+
+# Ascend msprof analysis package for profiling result parsing.
+msprof-analyze==8.2.0
+
+# PEP 517 build frontend used by source package build steps.
+build
+
+# Python package publishing/build utility used by wheel workflows.
+twine
+
+# setuptools version discovery helper required by several source builds.
+setuptools-scm
+
+# Small C++ extension build helper used by native Python package builds.
+nanobind
+
+# Lark OpenAPI client used by notification or integration tooling.
+lark-oapi

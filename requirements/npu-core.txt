@@ -1,0 +1,19 @@
+# Core PyTorch and Python runtime dependencies shared by NPU images.
+
+# CPU PyTorch base required before installing torch_npu.
+torch==2.10.0
+
+# PyTorch audio domain package aligned with the base torch version.
+torchaudio==2.10.0
+
+# PyTorch vision domain package aligned with the base torch version.
+torchvision==0.25.0
+
+# LLVM binding required by numba for JIT-compiled numerical kernels.
+llvmlite==0.47.0
+
+# JIT compiler used by numerical and signal-processing dependencies.
+numba==0.65.1
+
+# Primary NumPy runtime for the NPU base environment.
+numpy==2.4.4

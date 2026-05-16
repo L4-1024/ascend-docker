@@ -1,34 +1,89 @@
-###下述的软件不需要在昇腾上安装
+# CUDA BLAS runtime; excluded from Ascend images to avoid pulling NVIDIA GPU libraries.
 nvidia-cublas-cu12
+
+# CUDA profiling tools interface runtime; excluded because Ascend images do not use NVIDIA CUPTI.
 nvidia-cuda-cupti-cu12
+
+# CUDA runtime compilation library; excluded because NPU images do not build CUDA kernels.
 nvidia-cuda-nvrtc-cu12
+
+# CUDA runtime library; excluded because Ascend images use CANN runtime instead.
 nvidia-cuda-runtime-cu12
+
+# NVIDIA cuDNN deep-learning primitives; excluded because Ascend uses CANN/NNAL kernels.
 nvidia-cudnn-cu12
+
+# CUDA FFT library; excluded because Ascend images should not pull CUDA math libraries.
 nvidia-cufft-cu12
+
+# CUDA file I/O acceleration library; excluded because it is NVIDIA-specific.
 nvidia-cufile-cu12
+
+# CUDA random-number generation library; excluded because it is NVIDIA-specific.
 nvidia-curand-cu12
+
+# CUDA sparse/dense solver library; excluded because Ascend images do not use cuSolver.
 nvidia-cusolver-cu12
+
+# CUDA sparse matrix library; excluded because Ascend images do not use cuSparse.
 nvidia-cusparse-cu12
+
+# CUDA sparse matrix lightweight tensor library; excluded because it is NVIDIA-specific.
 nvidia-cusparselt-cu12
+
+# NVIDIA collective communication library; excluded because Ascend uses HCCL/CANN communication stacks.
 nvidia-nccl-cu12
+
+# NVIDIA JIT link library; excluded because NPU images do not link CUDA kernels.
 nvidia-nvjitlink-cu12
+
+# NVIDIA Tools Extension runtime; excluded because Ascend profiling uses CANN/MindStudio tools.
 nvidia-nvtx-cu12
+
+# cuDNN frontend API package; excluded with cuDNN runtime from Ascend images.
 nvidia-cudnn-frontend
+
+# NVIDIA CUTLASS DSL package; excluded because Ascend images do not compile CUDA CUTLASS kernels.
 nvidia-cutlass-dsl
+
+# NVIDIA management library bindings; excluded because Ascend images do not manage NVIDIA GPUs.
 nvidia-ml-py
+
+# NVIDIA NVSHMEM package; excluded because Ascend images do not use NVIDIA shared-memory communication.
 nvidia-nvshmem-cu12
+
+# CuPy CUDA 12 build; excluded because it would pull CUDA-specific array kernels.
 cupy-cuda12x
+
+# CUDA Python bindings; excluded because CANN APIs are used instead of CUDA APIs.
 cuda-python
+
+# CUDA path discovery helper; excluded because CUDA paths are irrelevant in Ascend images.
 cuda-pathfinder
+
+# CUDA low-level bindings; excluded because Ascend images should not depend on CUDA bindings.
 cuda-bindings
 
-## 下述的软件版本不需要在安装过程调整版本
+# Torch base package is already provided by the curated CPU torch install and should not be replaced by dependency resolution.
 torch
+
+# Torchaudio is already provided by the curated CPU torch install and should stay version-aligned with torch.
 torchaudio
+
+# Torchvision is already provided by the curated CPU torch install and should stay version-aligned with torch.
 torchvision
+
+# Torch-NPU is installed from the prepared local wheel and should not be resolved from PyPI dependencies.
 torch-npu
+
+# Triton is controlled by the inference layer or excluded where incompatible with Ascend.
 triton
-## numpy版本一直保持1.26.4
+
+# NumPy version is controlled by the base NPU requirements or multi-version export path.
 numpy
+
+# Transformers version is controlled by the base NPU requirements or multi-version export path.
 transformers
+
+# Diffusers is installed explicitly where needed and should not be upgraded implicitly by editable source installs.
 diffusers

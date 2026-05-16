@@ -1,8 +1,3 @@
-#### no_arm torchcodec==0.10.0
-#### no_arm intel_extension_for_pytorch==2.8.0
-### no_arm decord==0.6.0
-
-easydict==1.13
-librosa==0.11.0
-numpy==1.26.4
-remote_pdb==2.1.0
+# MindSpeed/MindIE layer-specific PyPI dependencies.
+# Shared NPU packages live in npu.txt.
+# This file is intentionally empty until a dependency is owned only by the MindSpeed/MindIE layer.

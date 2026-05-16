@@ -1,0 +1,5 @@
+# Lightweight patch requirements for layer 10.
+#
+# Keep this file focused on day-to-day fixes that should land on the published
+# latest image without rebuilding the heavy layer 9 inference stack. Move stable,
+# broadly shared pins down into the owning lower layer after they settle.

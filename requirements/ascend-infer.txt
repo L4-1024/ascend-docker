@@ -1,6 +1,8 @@
-easydict==1.13
-librosa==0.11.0
-numpy==1.26.4
-remote_pdb==2.1.0
+# vLLM/SGLang inference layer-specific PyPI dependencies.
+# Shared NPU packages live in npu.txt.
+
+# Router process for SGLang serving and request dispatch.
 sglang-router
+
+# Ascend inference memory-fabric load-balancing helper used by the vLLM/SGLang stack.
 memfabric-zbal==1.1.0

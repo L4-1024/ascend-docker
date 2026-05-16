@@ -1,0 +1,14 @@
+# Core PyTorch/Python runtime packages for the shared NPU environment.
+-r npu-core.txt
+
+# Multimodal media processing packages used by NPU validation and model workflows.
+-r npu-media.txt
+
+# Model training, inference, and distributed runtime packages.
+-r npu-modeling.txt
+
+# Data access, service-client, and general runtime utility packages.
+-r npu-data-tools.txt
+
+# Evaluation, profiling, migration, and source-build helper packages.
+-r npu-dev-tools.txt
