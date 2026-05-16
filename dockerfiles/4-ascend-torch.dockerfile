@@ -17,7 +17,6 @@ ARG CANN_VERSION=place_holder
 ARG TORCH_VERSION=place_holder
 ARG PYTHON_VERSION=place_holder
 ARG MAMBA_ENV=place_holder
-ARG DEVICE=place_holder
 ARG PACKAGE_SUFFIX=_linux-${TARGETARCH}.run \
     CANN_PREFIX="Ascend-cann-"
 
@@ -44,17 +43,7 @@ RUN set -eux; \
       test -f "$run_path"; \
       bash "$run_path" --install --force --nox11 --quiet --install-for-all; \
     }; \
-    if [ "${DEVICE}" = "a2" ]; then \
-      ops_pkg="Ascend-cann-910b-ops_${CANN_VERSION}_linux-${TARGETARCH}.run"; \
-    elif [ "${DEVICE}" = "a3" ]; then \
-      ops_pkg="Ascend-cann-A3-ops_${CANN_VERSION}_linux-${TARGETARCH}.run"; \
-    elif [ "${DEVICE}" = "a5" ]; then \
-      ops_pkg="Ascend-cann-950-ops_${CANN_VERSION}_linux-${TARGETARCH}.run"; \
-    else \
-      echo "Unsupported DEVICE=${DEVICE}" >&2; exit 1; \
-    fi; \
     install_run "Ascend-cann-toolkit_${CANN_VERSION}_linux-${TARGETARCH}.run"; \
-    install_run "${ops_pkg}"; \
     export ASCEND_TOOLKIT_HOME=/usr/local/Ascend/ascend-toolkit/latest; \
     export ASCEND_NNAE_HOME=/usr/local/Ascend/ascend-toolkit/latest; \
     source /usr/local/Ascend/ascend-toolkit/set_env.sh; \
@@ -70,32 +59,32 @@ RUN mkdir -p ${REQUIREMENTS_DIR}
 
 COPY requirements/* ${REQUIREMENTS_DIR}/
 
-RUN uv pip install -r ${REQUIREMENTS_DIR}/common.txt \
+RUN uv pip install -r ${REQUIREMENTS_DIR}/npu.txt \
       --exclude ${REQUIREMENTS_DIR}/exclude.txt \
       --no-cache-dir && \
     uv cache clean
 
+# onnxruntime-cann is built by the host prepare step and cached under tmp for reuse.
+COPY tmp/onnxruntime_cann/${TARGETARCH}/onnxruntime_cann.whl /tmp/onnxruntime_cann.whl
+
+RUN uv pip install /tmp/onnxruntime_cann.whl --no-cache-dir && \
+    uv cache clean && \
+    rm -rf /tmp/onnxruntime_cann.whl
+
 # 安装脚本已按 TARGETARCH 预处理成固定文件名，Dockerfile 不再维护架构分支。
 COPY tmp/torch_npu/${TARGETARCH}/torch_npu.whl /tmp/torch_npu.whl
 COPY tmp/mindstudio_jupyter/${TARGETARCH}/mindstudio_jupyter.whl /tmp/mindstudio_jupyter.whl
+COPY tmp/torchvision_npu/${TARGETARCH}/torchvision_npu.whl /tmp/torchvision_npu.whl
+COPY tmp/torchcodec/${TARGETARCH}/torchcodec.whl /tmp/torchcodec.whl
 COPY requirements/${TARGETARCH}.txt ${REQUIREMENTS_DIR}/arch.txt
 
-RUN uv pip install /tmp/torch_npu.whl /tmp/mindstudio_jupyter.whl --no-cache-dir && \
+RUN uv pip install /tmp/torch_npu.whl /tmp/mindstudio_jupyter.whl /tmp/torchvision_npu.whl /tmp/torchcodec.whl --no-cache-dir && \
     uv pip install -r ${REQUIREMENTS_DIR}/arch.txt --no-cache-dir && \
     uv cache clean && \
-    rm -rf /tmp/torch_npu.whl /tmp/mindstudio_jupyter.whl
-
-### 安装torchvision-npu
-ENV PATH=/opt/mamba/envs/ascend-torch/bin:${PATH}
-RUN source /usr/local/Ascend/ascend-toolkit/set_env.sh && \
-    cd $WORKSPACE/ && \
-    git clone https://gitcode.com/Ascend/vision.git && \
-    cd vision && \
-    python setup.py bdist_wheel && \
-    uv pip install dist/torchvision_npu*.whl --no-cache-dir && \
-    uv cache clean
+    rm -rf /tmp/torch_npu.whl /tmp/mindstudio_jupyter.whl /tmp/torchvision_npu.whl /tmp/torchcodec.whl
 
 # 克隆并安装yunchang和diffusers
+ENV PATH=/opt/mamba/envs/ascend-torch/bin:${PATH}
 RUN mkdir -p $WORKSPACE && cd $WORKSPACE && \
     git clone --depth 1 https://gitcode.com/leland17/yunchang.git && \
     cd yunchang && \
@@ -136,7 +125,6 @@ ARG DEST_IMAGE=place_holder \
     AUTHOR=place_holder \
     MAMBA_ENV=place_holder \
     CANN_VERSION=place_holder \
-    DEVICE=place_holder \
     PYTHON_VERSION=place_holder
 
 COPY tmp/ascend_install.md /opt/ascend_install.md

@@ -27,6 +27,8 @@ ENV UV_HTTP_TIMEOUT=120
 # Refresh requirements from current build context; base image may contain stale /tmp/requirements.
 COPY requirements/* ${REQUIREMENTS_DIR}/
 COPY tmp/triton_ascend/${TARGETARCH}/triton_ascend.whl /tmp/triton_ascend.whl
+COPY tmp/sgl_kernel_npu/${TARGETARCH}/deep_ep.whl /tmp/deep_ep.whl
+COPY tmp/sgl_kernel_npu/${TARGETARCH}/sgl_kernel_npu.whl /tmp/sgl_kernel_npu.whl
 
 RUN uv pip install /tmp/triton_ascend.whl --no-cache-dir && \
     uv pip install -r ${REQUIREMENTS_DIR}/${MAMBA_INFER}.txt && \
@@ -38,15 +40,9 @@ RUN mkdir -p $WORKSPACE && cd $WORKSPACE && \
     cd sglang/python && rm -rf pyproject.toml && mv pyproject_npu.toml pyproject.toml && \
     uv pip install -e .[all_npu] --exclude ${REQUIREMENTS_DIR}/exclude.txt
 
-# sgl-kernel-npu安装
-RUN cd $WORKSPACE && \
-    git clone https://gitcode.com/leland17/sgl-kernel-npu.git && \
-    source /usr/local/Ascend/ascend-toolkit/set_env.sh && \
-    cd sgl-kernel-npu && \
-    sed -i 's#add_compile_options(-hno-unused-parameter -lno-unused-function -Wunused-value -Wcast-align)#add_compile_options( -lno-unused-function -Wunused-value -Wcast-align)#g' CMakeLists.txt && \
-    bash build.sh -a deepep2 && \
-    bash build.sh -a kernels && \
-    uv pip install output/deep_ep*.whl output/sgl_kernel_npu*.whl --no-cache-dir && \
+# sgl-kernel-npu wheels are built by the host prepare step and cached under tmp for reuse.
+RUN uv pip install /tmp/deep_ep.whl /tmp/sgl_kernel_npu.whl --no-cache-dir && \
+    rm -f /tmp/deep_ep.whl /tmp/sgl_kernel_npu.whl && \
     cd "$(pip show deep-ep | grep -E '^Location:' | awk '{print $2}')" && ln -s deep_ep/deep_ep_cpp*.so
 
 # vllm安装
@@ -117,7 +113,6 @@ LABEL name="${DEST_IMAGE}" \
 
 ## 拷贝ascend-infer三方软件安装包
 COPY --from=builder $WORKSPACE/sglang $WORKSPACE/sglang
-COPY --from=builder $WORKSPACE/sgl-kernel-npu $WORKSPACE/sgl-kernel-npu
 COPY --from=builder $WORKSPACE/vllm $WORKSPACE/vllm
 COPY --from=builder $WORKSPACE/vllm-ascend $WORKSPACE/vllm-ascend
 
@@ -127,3 +122,7 @@ COPY --from=builder ${MAMBA_INSTALL_PATH}/envs/${MAMBA_INFER} ${MAMBA_INSTALL_PA
 # COPY --from=builder /vllm/ /opt/mamba/envs/${MAMBA_INFER}/lib/python${PYTHON_VERSION}/site-packages/vllm/
 COPY --from=builder /torch/ /opt/mamba/envs/${MAMBA_INFER}/lib/python${PYTHON_VERSION}/site-packages/torch/
 COPY --from=builder /pkgs/ ${MAMBA_INSTALL_PATH}/pkgs/
+
+### 把当前的pip软件导出存档
+RUN mkdir -p /opt/requirements && \
+    /opt/mamba/envs/${MAMBA_INFER}/bin/pip freeze > /opt/requirements/${MAMBA_INFER}.txt

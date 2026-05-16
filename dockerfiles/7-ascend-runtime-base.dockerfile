@@ -10,11 +10,12 @@ LABEL name="${DEST_IMAGE}" \
       authors="${AUTHOR}"
 
 ARG MAMBA_ENV=place_holder
-ARG DEVICE=place_holder
 ARG TARGETARCH
 
 SHELL ["mamba","run","-n","ascend-torch","/bin/bash", "-c"]
 ENV PATH=/opt/mamba/envs/ascend-torch/bin:${PATH}
+
+COPY requirements/* ${REQUIREMENTS_DIR}/
 
 ## 配套模型验证运行环境
 RUN cd $WORKSPACE/ && git clone https://gitcode.com/Ascend-SACT/ascend-test.git && cd ascend-test && \
@@ -27,11 +28,11 @@ RUN cd $WORKSPACE/ && git clone https://gitcode.com/Ascend-SACT/ascend-test.git 
 
 ### 多版本的transformers安装
 # PYTHONPATH=/workspace/transformers-4.57.6的使用
-RUN uv pip install transformers==4.57.6 --target=$WORKSPACE/transformers-4.57.6
+RUN uv pip install -r ${REQUIREMENTS_DIR}/multi-version.txt --target=$WORKSPACE/transformers-4.57.6
 
 ### 多版本的numpy安装
 # PYTHONPATH=/workspace/numpy-1.26.4的使用
-RUN uv pip install numpy==1.26.4 --target=$WORKSPACE/numpy-1.26.4
+RUN uv pip install -r ${REQUIREMENTS_DIR}/multi-version.txt --target=$WORKSPACE/numpy-1.26.4
 
 ## 三方/usr/local/Ascend/thirdparty软件安装
 ## 安装Qwen-Image/MOVA/Wan2.2
@@ -49,6 +50,6 @@ RUN mkdir -p /usr/local/Ascend/thirdparty && cd /usr/local/Ascend/thirdparty && 
 
 ### 把当前的pip软件导出存档
 RUN mkdir -p /opt/requirements && \
-    for env in ascend-torch ascend-mind ascend-infer; do \
+    for env in ascend-torch ascend-mind; do \
         /opt/mamba/envs/${env}/bin/pip freeze > /opt/requirements/${env}.txt; \
     done

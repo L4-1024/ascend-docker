@@ -7,10 +7,13 @@ ARG PYTHON_VERSION=place_holder
 ARG MAMBA_ENV=place_holder
 ARG MAMBA_MIND=ascend-mind
 ARG MINDSPEED_VERSION=place_holder
+ARG MINDIE_VERSION=place_holder
 
 RUN ls -l /opt/mamba/pkgs/ | awk '{print $6, $7, $8, $9}' | sort > /tmp/before_pkgs
 RUN conda create -n $MAMBA_MIND --clone $MAMBA_ENV
 SHELL ["mamba", "run", "-n", "ascend-mind", "/bin/bash", "-c"]
+
+COPY tmp/mindie_sd/${TARGETARCH}/mindiesd.whl /tmp/mindiesd.whl
 
 RUN uv pip install -r ${REQUIREMENTS_DIR}/${MAMBA_MIND}.txt
 
@@ -26,22 +29,13 @@ RUN cd /usr/local/Ascend/MindSpeed-MM/MindSpeed && uv pip install --exclude ${RE
 
 RUN cd /usr/local/Ascend/MindSpeed-MM && uv pip install --exclude ${REQUIREMENTS_DIR}/exclude.txt --no-cache-dir -e .[evaluate]
 
-ARG MINDIE_VERSION=place_holder
-
 RUN export LD_LIBRARY_PATH=/usr/local/Ascend/driver/:$LD_LIBRARY_PATH && \
     export LD_LIBRARY_PATH=/usr/local/Ascend/driver/lib64/driver/:$LD_LIBRARY_PATH && \
     source /usr/local/Ascend/ascend-toolkit/set_env.sh && \
-    git clone -b ${MINDIE_VERSION} https://gitcode.com/Ascend/MindIE-SD.git && cd MindIE-SD && \
-    python setup.py bdist_wheel && cd dist && \
-    uv pip install mindiesd-*.whl
+    uv pip install /tmp/mindiesd.whl --no-cache-dir && \
+    rm -f /tmp/mindiesd.whl
 RUN chmod 640 /opt/mamba/envs/ascend-mind/lib/python${PYTHON_VERSION}/site-packages/mindiesd/plugin/libPTAExtensionOPS.so
 
-
-### 给当前ascend-torch环境安装通用软件，后续的其他环境均基于此clone出来
-RUN uv pip install -r ${REQUIREMENTS_DIR}/common.txt \
-      --exclude ${REQUIREMENTS_DIR}/exclude.txt \
-      --no-cache-dir && \
-    uv cache clean
 
 ### 增量复制对应mamba pkgs的内容到新的layer
 RUN ls -l /opt/mamba/pkgs/ | awk '{print $6, $7, $8, $9}' | sort > /tmp/after_pkgs && \

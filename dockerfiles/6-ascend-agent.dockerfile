@@ -10,7 +10,6 @@ LABEL name="${DEST_IMAGE}" \
       authors="${AUTHOR}"
 
 ARG MAMBA_ENV=place_holder
-ARG DEVICE=place_holder
 ARG TARGETARCH
 
 ## hermes-agent
