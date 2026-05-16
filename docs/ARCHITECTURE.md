@@ -123,8 +123,7 @@ flowchart TD
 - **requirements/npu-data-tools.txt**：数据、服务、云客户端和通用运行工具
 - **requirements/npu-dev-tools.txt**：评估、迁移、性能分析、构建和集成工具
 - **requirements/ascend-infer.txt**：推理环境依赖
-- **requirements/ascend-mind.txt**：Mind环境依赖
-- **requirements/amd64.txt / requirements/arm64.txt**：架构差异依赖，仅保留 wheel 可用性导致的差异
+- **requirements/latest.txt**：最终发布层的轻量补丁依赖入口
 - **requirements/exclude.txt**：排除依赖
 
 ### 2.4 源码 wheel 产物缓存

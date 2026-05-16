@@ -267,7 +267,7 @@ class TestBuildScript(unittest.TestCase):
         command = " ".join(plan.docker_cmd)
         self.assertIn("--cache-from type=registry,ref=", command)
         self.assertIn("--cache-to type=registry,ref=", command)
-        self.assertIn("build-cache:v3.7-index4-common-multi", command)
+        self.assertIn(f"build-cache:{context.global_tag}-index4-common-multi", command)
 
     def test_build_command_disables_registry_cache_with_env(self):
         """测试可通过环境变量关闭 registry cache"""
@@ -294,8 +294,16 @@ class TestBuildScript(unittest.TestCase):
         """测试设备层 cache ref 包含 device，避免互相污染"""
         context = BuildContext(PROJECT_ROOT)
 
-        self.assertTrue(registry_cache_ref(context, "8", "amd64", "a3").endswith(":v3.7-index8-a3-amd64"))
-        self.assertTrue(registry_cache_ref(context, "4", "amd64", "a3").endswith(":v3.7-index4-common-amd64"))
+        self.assertTrue(
+            registry_cache_ref(context, "8", "amd64", "a3").endswith(
+                f":{context.global_tag}-index8-a3-amd64"
+            )
+        )
+        self.assertTrue(
+            registry_cache_ref(context, "4", "amd64", "a3").endswith(
+                f":{context.global_tag}-index4-common-amd64"
+            )
+        )
 
     def test_existing_multi_arch_image_is_skipped(self):
         """测试目标镜像已包含双架构时跳过构建"""
@@ -513,7 +521,8 @@ class TestBuildScript(unittest.TestCase):
             content,
         )
         self.assertIn("COPY tmp/torchcodec/${TARGETARCH}/torchcodec.whl /tmp/torchcodec.whl", content)
-        self.assertIn("COPY requirements/${TARGETARCH}.txt ${REQUIREMENTS_DIR}/arch.txt", content)
+        self.assertNotIn("COPY requirements/${TARGETARCH}.txt ${REQUIREMENTS_DIR}/arch.txt", content)
+        self.assertNotIn("uv pip install -r ${REQUIREMENTS_DIR}/arch.txt", content)
         self.assertNotIn('if [ "$TARGETARCH" = "amd64" ]', content)
         self.assertNotIn('if [ "$TARGETARCH" = "arm64" ]', content)
         self.assertNotIn("ls /tmp/torch_npu-", content)
@@ -537,22 +546,17 @@ class TestBuildScript(unittest.TestCase):
 
     def test_arch_requirements_stay_aligned_with_documented_exceptions(self):
         """测试架构 requirements 只保留明确的 wheel 可用性差异"""
-        with open(os.path.join(PROJECT_ROOT, "requirements", "amd64.txt"), encoding="utf-8") as f:
-            amd64_requirements = f.read()
-        with open(os.path.join(PROJECT_ROOT, "requirements", "arm64.txt"), encoding="utf-8") as f:
-            arm64_requirements = f.read()
         common_requirements = read_requirement_closure("npu.txt")
         with open(os.path.join(PROJECT_ROOT, "dockerfiles", "4-ascend-torch.dockerfile"), encoding="utf-8") as f:
             dockerfile = f.read()
 
-        self.assertNotIn("torchcodec==0.10.0", amd64_requirements)
-        self.assertNotIn("git+https://github.com/pytorch/torchcodec.git@v0.10.0", arm64_requirements)
+        self.assertFalse(os.path.exists(os.path.join(PROJECT_ROOT, "requirements", "amd64.txt")))
+        self.assertFalse(os.path.exists(os.path.join(PROJECT_ROOT, "requirements", "arm64.txt")))
         self.assertIn("COPY tmp/torchcodec/${TARGETARCH}/torchcodec.whl", dockerfile)
         self.assertIn("decord2==3.3.0", common_requirements)
-        self.assertNotIn("decord==0.6.0", amd64_requirements)
-        self.assertNotIn("decord 0.6.0", arm64_requirements)
-        self.assertNotIn("intel_extension_for_pytorch", amd64_requirements)
-        self.assertIn("COPY requirements/${TARGETARCH}.txt ${REQUIREMENTS_DIR}/arch.txt", dockerfile)
+        self.assertNotIn("decord==0.6.0", common_requirements)
+        self.assertNotIn("intel_extension_for_pytorch", common_requirements)
+        self.assertNotIn("COPY requirements/${TARGETARCH}.txt ${REQUIREMENTS_DIR}/arch.txt", dockerfile)
 
     def test_download_prepares_targetarch_wheel_names(self):
         """测试下载准备阶段生成 Dockerfile 固定读取的架构 wheel 名称"""
@@ -830,8 +834,10 @@ class TestBuildScript(unittest.TestCase):
             infer_dockerfile = f.read()
 
         self.assertFalse(os.path.exists(os.path.join(PROJECT_ROOT, "requirements", "npu-runtime.txt")))
+        self.assertFalse(os.path.exists(os.path.join(PROJECT_ROOT, "requirements", "ascend-mind.txt")))
         self.assertNotIn("npu-runtime.txt", mind_dockerfile)
         self.assertNotIn("npu-runtime.txt", infer_dockerfile)
+        self.assertNotIn("uv pip install -r ${REQUIREMENTS_DIR}/${MAMBA_MIND}.txt", mind_dockerfile)
         self.assertIn("easydict==1.13", common_requirements)
         self.assertIn("librosa==0.11.0", common_requirements)
         self.assertIn("remote_pdb==2.1.0", common_requirements)
@@ -845,9 +851,10 @@ class TestBuildScript(unittest.TestCase):
         npu_requirements = read_requirement_closure("npu.txt")
 
         self.assertIn("uv pip install -r ${REQUIREMENTS_DIR}/cuda.txt", cuda_dockerfile)
-        self.assertNotIn("git+https://github.com/descriptinc/audiotools", cuda_requirements)
-        self.assertNotIn("git+https://github.com/descriptinc/audiotools", npu_requirements)
+        self.assertIn("git+https://github.com/descriptinc/audiotools", cuda_requirements)
+        self.assertIn("git+https://github.com/descriptinc/audiotools", npu_requirements)
         self.assertNotIn("audiotool\n", cuda_requirements)
+        self.assertNotIn("descript-audiotools==0.7.2", cuda_requirements)
         self.assertNotIn("descript-audiotools==0.7.2", npu_requirements)
         self.assertNotIn("uv pip install diffusers peft librosa audiotool yunchang", cuda_dockerfile)
 

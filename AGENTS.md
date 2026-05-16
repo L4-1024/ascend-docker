@@ -87,8 +87,8 @@ Keep changes focused on faster builds, smaller images, and maximum Docker layer 
 
 - `requirements/npu.txt` is the shared NPU install manifest and should only include grouped NPU files. Put actual shared package pins in `npu-core.txt`, `npu-media.txt`, `npu-modeling.txt`, `npu-data-tools.txt`, or `npu-dev-tools.txt`.
 - Keep one-off build helpers such as `setuptools-scm` and `nanobind` in `requirements/npu-dev-tools.txt`; avoid ad hoc installs for these in later Dockerfiles.
-- `requirements/amd64.txt` and `requirements/arm64.txt` should stay semantically aligned; differences are allowed only for unavailable wheels or required source-install fallbacks.
-- `requirements/arm64.txt` builds torchcodec from source because this stack does not have the matching arm64 wheel; shared video packages such as `decord2==3.3.0` belong under `requirements/npu-media.txt`.
+- Avoid empty architecture-specific requirements files; use them only when an architecture has real package ownership that cannot be normalized through prepared wheels.
+- TorchCodec is installed from the prepared local wheel because arm64 has no matching published wheel for this stack; shared video packages such as `decord2==3.3.0` belong under `requirements/npu-media.txt`.
 - `requirements/ascend-infer.txt` uses `memfabric-zbal==1.1.0`; do not reintroduce `memfabric-hybrid`.
 - `triton-ascend` for Python 3.13 is installed from the prepared local cp313 wheel before `ascend-infer.txt`, not from the old PyPI pin.
 

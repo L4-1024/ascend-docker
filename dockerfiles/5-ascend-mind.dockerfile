@@ -15,8 +15,6 @@ SHELL ["mamba", "run", "-n", "ascend-mind", "/bin/bash", "-c"]
 
 COPY tmp/mindie_sd/${TARGETARCH}/mindiesd.whl /tmp/mindiesd.whl
 
-RUN uv pip install -r ${REQUIREMENTS_DIR}/${MAMBA_MIND}.txt
-
 RUN cd /usr/local/Ascend && \
     git clone -b ${MINDSPEED_VERSION} https://gitcode.com/Ascend/MindSpeed-MM.git && \
     cd ./MindSpeed-MM && \

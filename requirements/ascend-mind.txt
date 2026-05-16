@@ -1,3 +1,0 @@
-# MindSpeed/MindIE layer-specific PyPI dependencies.
-# Shared NPU packages live in npu.txt.
-# This file is intentionally empty until a dependency is owned only by the MindSpeed/MindIE layer.

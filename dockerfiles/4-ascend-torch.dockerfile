@@ -76,10 +76,8 @@ COPY tmp/torch_npu/${TARGETARCH}/torch_npu.whl /tmp/torch_npu.whl
 COPY tmp/mindstudio_jupyter/${TARGETARCH}/mindstudio_jupyter.whl /tmp/mindstudio_jupyter.whl
 COPY tmp/torchvision_npu/${TARGETARCH}/torchvision_npu.whl /tmp/torchvision_npu.whl
 COPY tmp/torchcodec/${TARGETARCH}/torchcodec.whl /tmp/torchcodec.whl
-COPY requirements/${TARGETARCH}.txt ${REQUIREMENTS_DIR}/arch.txt
 
 RUN uv pip install /tmp/torch_npu.whl /tmp/mindstudio_jupyter.whl /tmp/torchvision_npu.whl /tmp/torchcodec.whl --no-cache-dir && \
-    uv pip install -r ${REQUIREMENTS_DIR}/arch.txt --no-cache-dir && \
     uv cache clean && \
     rm -rf /tmp/torch_npu.whl /tmp/mindstudio_jupyter.whl /tmp/torchvision_npu.whl /tmp/torchcodec.whl
 

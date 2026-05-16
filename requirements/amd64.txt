@@ -1,4 +1,0 @@
-# Architecture-specific video dependencies for ascend-torch.
-# Keep this file aligned with arm64.txt; only package source/wheel availability should differ.
-
-# TorchCodec is installed from the prepared local wheel to keep amd64 and arm64 aligned.
