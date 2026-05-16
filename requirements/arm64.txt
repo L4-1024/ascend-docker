@@ -1,0 +1,2 @@
+### torchcodec does not publish arm64 wheels for this stack; build from source.
+git+https://github.com/pytorch/torchcodec.git@v0.10.0

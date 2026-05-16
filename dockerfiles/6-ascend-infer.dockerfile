@@ -24,7 +24,13 @@ SHELL ["mamba","run","-n","ascend-infer","/bin/bash", "-c"]
 
 ENV UV_HTTP_TIMEOUT=120
 
-RUN uv pip install -r ${REQUIREMENTS_DIR}/${MAMBA_INFER}.txt
+# Refresh requirements from current build context; base image may contain stale /tmp/requirements.
+COPY requirements/* ${REQUIREMENTS_DIR}/
+COPY tmp/triton_ascend/${TARGETARCH}/triton_ascend.whl /tmp/triton_ascend.whl
+
+RUN uv pip install /tmp/triton_ascend.whl --no-cache-dir && \
+    uv pip install -r ${REQUIREMENTS_DIR}/${MAMBA_INFER}.txt && \
+    rm -f /tmp/triton_ascend.whl
 
 # sglang安装
 RUN mkdir -p $WORKSPACE && cd $WORKSPACE && \
@@ -38,7 +44,8 @@ RUN cd $WORKSPACE && \
     source /usr/local/Ascend/ascend-toolkit/set_env.sh && \
     cd sgl-kernel-npu && \
     sed -i 's#add_compile_options(-hno-unused-parameter -lno-unused-function -Wunused-value -Wcast-align)#add_compile_options( -lno-unused-function -Wunused-value -Wcast-align)#g' CMakeLists.txt && \
-    bash build.sh && \
+    bash build.sh -a deepep2 && \
+    bash build.sh -a kernels && \
     uv pip install output/deep_ep*.whl output/sgl_kernel_npu*.whl --no-cache-dir && \
     cd "$(pip show deep-ep | grep -E '^Location:' | awk '{print $2}')" && ln -s deep_ep/deep_ep_cpp*.so
 
@@ -62,11 +69,20 @@ RUN if [ "${DEVICE}" = "a2" ]; then \
     source /usr/local/Ascend/nnal/atb/set_env.sh && \
     export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:/usr/local/Ascend/ascend-toolkit/latest/`uname -i`-linux/devlib && \
     cd $WORKSPACE && git clone -b ${VLLM_ASCEND_VERSION} https://gitcode.com/gh_mirrors/vl/vllm-ascend.git && cd vllm-ascend && \
-    uv pip install -e . --exclude ${REQUIREMENTS_DIR}/exclude.txt
+    sed -i 's/^torch==2\.9\.0$/# skipped for cp313 base image: torch==2.9.0/' requirements.txt && \
+    sed -i 's/^torchvision==0\.24\.0$/# skipped for cp313 base image: torchvision==0.24.0/' requirements.txt && \
+    sed -i 's/^torchaudio==2\.9\.0$/# skipped for cp313 base image: torchaudio==2.9.0/' requirements.txt && \
+    sed -i 's/^torch-npu==2\.9\.0$/# skipped for cp313 base image: torch-npu==2.9.0/' requirements.txt && \
+    sed -i 's/^triton-ascend==3\.2\.0$/# provided by local cp313 wheel: triton-ascend==3.2.1/' requirements.txt && \
+    sed -i 's/^memfabric_hybrid$/memfabric-zbal==1.1.0/' requirements.txt && \
+    sed -i 's/^memcache_hybrid$/# skipped for cp313 base image: memcache_hybrid/' requirements.txt && \
+    sed -i 's/if(NOT ${TORCH_VERSION} VERSION_EQUAL "2.9.0")/if(NOT ("${TORCH_VERSION}" MATCHES "^2\\.(9|10)\\.0"))/' CMakeLists.txt && \
+    sed -i 's/Expected PyTorch version 2.9.0, but found ${TORCH_VERSION}/Expected PyTorch version 2.9.0 or 2.10.0*, but found ${TORCH_VERSION}/' CMakeLists.txt && \
+    uv pip install -e . --no-build-isolation --exclude ${REQUIREMENTS_DIR}/exclude.txt
 
 # 性能寻优工具msserviceprofiler安装
 RUN mkdir -p /workspace/mssprofiler && cd /workspace/mssprofiler && git clone https://gitcode.com/tt0cool/MindStudio-Service-Profiler_xql.git && cd MindStudio-Service-Profiler_xql && \
-    uv pip install -e . && cd ms_serviceparam_optimizer && uv pip install -e .[real] && cd ../plugins/optimizer/evalscopeplugin/ && uv pip install -e . && apt-get clean && rm -rf /var/lib/apt/lists/*
+    uv pip install -e . && cd ms_serviceparam_optimizer && uv pip install -e .[real] && cd ../plugins/optimizer/evalscopeplugin/ && uv pip install -e .
 
 ## 移动vllm相关减少layer size
 # RUN mv /opt/mamba/envs/${MAMBA_INFER}/lib/python${PYTHON_VERSION}/site-packages/vllm /vllm && \

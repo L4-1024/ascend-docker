@@ -93,6 +93,7 @@ RUN stdbuf -oL -eL bash -c 'apt-get update && DEBIAN_FRONTEND=noninteractive apt
         trash-cli \
         patchutils \
         build-essential \
+        pkg-config \
         ca-certificates \
         apt-transport-https \
         squid \
@@ -109,6 +110,7 @@ RUN stdbuf -oL -eL bash -c 'apt-get update && DEBIAN_FRONTEND=noninteractive apt
         tmux \
         ripgrep \
         libsqlite3-dev \
+        libssl-dev \
         bubblewrap \
         linux-headers-$(uname -r) \
     && apt-get clean \
@@ -116,19 +118,21 @@ RUN stdbuf -oL -eL bash -c 'apt-get update && DEBIAN_FRONTEND=noninteractive apt
     && rm -rf /var/tmp/* \
     && rm -rf /tmp/*' 
 
-## 安装rust Explore Harness: Rust harness sources are packaged, but no compatible packaged prebuilt or cargo was found
-# RUN curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
+## Python 3.13 下部分依赖无 wheel 时需要源码构建，Ubuntu 24.04 apt 的 cargo 版本不足以支持 edition2024。
+ENV RUSTUP_DIST_SERVER=https://rsproxy.cn \
+    RUSTUP_UPDATE_ROOT=https://rsproxy.cn/rustup \
+    PATH=/root/.cargo/bin:${PATH}
+RUN curl --proto '=https' --tlsv1.2 -sSf https://rsproxy.cn/rustup-init.sh | \
+    sh -s -- -y --profile minimal --default-toolchain stable && \
+    rustc --version && cargo --version
 
-# 复制工具文件到容器内
-COPY tmp/uv /tmp/uv
+# 复制构建脚本按 TARGETARCH 预处理好的 uv 工具文件
+COPY tmp/uv/${TARGETARCH}/ /usr/local/bin/
 
-# 复制工具文件
-RUN if [ "$TARGETARCH" = "amd64" ]; then \
-        UV_ARCH="x86_64"; \
-    elif [ "$TARGETARCH" = "arm64" ]; then \
-        UV_ARCH="aarch64"; \
-    fi && \
-    cp -f /tmp/uv/uv-${UV_ARCH}-unknown-linux-gnu/* /usr/local/bin/
+## npm install的时候依赖python的环境，prebuild-install避免wstunnel的源码安装
+COPY tmp/nodejs/node-linux-${TARGETARCH} /usr/share/node-linux-${TARGETARCH}
+ENV PATH=$PATH:/usr/share/node-linux-${TARGETARCH}/bin
+RUN echo "export PATH=$PATH:/usr/share/node-linux-\${TARGETARCH}/bin" >> /etc/profile.d/myenv.sh
 
 RUN echo '[storage]' > /etc/containers/storage.conf && \
     echo 'driver = "vfs"' >> /etc/containers/storage.conf && \
@@ -146,7 +150,15 @@ RUN echo '[storage]' > /etc/containers/storage.conf && \
     echo 'LANG=C.UTF-8' > /etc/locale.conf && \
     echo 'LC_ALL=C.UTF-8' >> /etc/locale.conf && \
     dpkg -l > /opt/apt_packages.txt && \
-    touch /usr/local/bin/start.sh && \
+    { \
+      echo '#!/usr/bin/env bash'; \
+      echo 'set -e'; \
+      echo 'mkdir -p /run/sshd'; \
+      echo 'if command -v sshd >/dev/null 2>&1; then'; \
+      echo '  /usr/sbin/sshd || true'; \
+      echo 'fi'; \
+      echo 'exec "$@"'; \
+    } > /usr/local/bin/start.sh && \
     chmod +x /usr/local/bin/start.sh
 
 # 创建 .ssh 目录并设置安全权限
@@ -168,4 +180,5 @@ fi
 RUN groupadd -g 100 ma-group && useradd -d /home/ma-user -m -u 1000 -g 100 -s /bin/bash ma-user && chmod -R 750 /home/ma-user && chown -R 1000:100 /home/ma-user && usermod -aG root ma-user
 RUN echo "source /usr/local/Ascend/ascend-toolkit/set_env.sh" >> /home/ma-user/.bashrc && echo "source /usr/local/Ascend/ascend-toolkit/latest/share/info/ascendnpu-ir/bin/set_env.sh" >> /home/ma-user/.bashrc && echo "source /usr/local/Ascend/nnal/atb/set_env.sh" >> /home/ma-user/.bashrc
 
-CMD ["/usr/local/bin/start.sh"]
+ENTRYPOINT ["/usr/local/bin/start.sh"]
+CMD ["/bin/bash"]

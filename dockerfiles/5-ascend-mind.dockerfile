@@ -17,6 +17,7 @@ RUN uv pip install -r ${REQUIREMENTS_DIR}/${MAMBA_MIND}.txt
 RUN cd /usr/local/Ascend && \
     git clone -b ${MINDSPEED_VERSION} https://gitcode.com/Ascend/MindSpeed-MM.git && \
     cd ./MindSpeed-MM && \
+    sed -i 's/pandas==2.0.3/pandas==2.3.2/g' pyproject.toml && \
     git clone --depth 1 --branch core_v0.12.1 https://gitcode.com/GitHub_Trending/me/Megatron-LM.git && \
     cp -r ./Megatron-LM/megatron ./ && rm -rf Megatron-LM && \
     git clone -b 26.0.0_core_r0.12.1 https://gitcode.com/Ascend/MindSpeed.git
@@ -37,8 +38,9 @@ RUN chmod 640 /opt/mamba/envs/ascend-mind/lib/python${PYTHON_VERSION}/site-packa
 
 
 ### 给当前ascend-torch环境安装通用软件，后续的其他环境均基于此clone出来
-RUN echo "pyext" > /tmp/exclude.txt && \
-    uv pip install -r ${REQUIREMENTS_DIR}/common.txt --exclude /tmp/exclude.txt --no-cache-dir && \
+RUN uv pip install -r ${REQUIREMENTS_DIR}/common.txt \
+      --exclude ${REQUIREMENTS_DIR}/exclude.txt \
+      --no-cache-dir && \
     uv cache clean
 
 ### 增量复制对应mamba pkgs的内容到新的layer

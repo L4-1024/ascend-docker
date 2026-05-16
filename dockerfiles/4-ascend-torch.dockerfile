@@ -14,6 +14,7 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 ENV WORKSPACE=/workspace
 
 ARG CANN_VERSION=place_holder
+ARG TORCH_VERSION=place_holder
 ARG PYTHON_VERSION=place_holder
 ARG MAMBA_ENV=place_holder
 ARG DEVICE=place_holder
@@ -22,32 +23,44 @@ ARG PACKAGE_SUFFIX=_linux-${TARGETARCH}.run \
 
 # 设置环境变量
 ENV CANN_VERSION=${CANN_VERSION}
+ENV TORCH_VERSION=${TORCH_VERSION}
     
-
-COPY tmp/cann${CANN_VERSION}/${CANN_PREFIX}*${PACKAGE_SUFFIX} /tmp/
+COPY tmp/cann${CANN_VERSION}/${CANN_PREFIX}*${PACKAGE_SUFFIX} /tmp/cann/
 
 ## 获取当前pkgs目录下的所有文件信息，后续使用作为增量对比
 RUN ls -l /opt/mamba/pkgs/ | awk '{print $6, $7, $8, $9}' | sort > /tmp/before_pkgs
 
-# 创建mamba环境并设置shell
-RUN mamba create -n $MAMBA_ENV python=${PYTHON_VERSION} -y && \
+# 创建mamba环境并设置shell。基础镜像的 base 环境已锁定 Python 版本，克隆可避免重复联网求解。
+RUN mamba create -n $MAMBA_ENV --clone base -y && \
+    mamba run -n $MAMBA_ENV python -c "import sys; assert sys.version_info[:2] == tuple(map(int, '${PYTHON_VERSION}'.split('.')[:2]))" && \
     mamba clean -a -y
 
 SHELL ["mamba","run","-n","ascend-torch","/bin/bash", "-o", "pipefail", "-c"]
 
-RUN apt-get install -y --no-install-recommends ascend-cann-toolkit=${CANN_VERSION}
-RUN if [ "${DEVICE}" = "a2" ]; then \
-      apt-get install -y --no-install-recommends ascend-cann-910b-ops=${CANN_VERSION} \
+RUN set -eux; \
+    cd /tmp/cann; \
+    install_run() { \
+      local run_path="$1"; \
+      test -f "$run_path"; \
+      bash "$run_path" --install --force --nox11 --quiet --install-for-all; \
+    }; \
+    if [ "${DEVICE}" = "a2" ]; then \
+      ops_pkg="Ascend-cann-910b-ops_${CANN_VERSION}_linux-${TARGETARCH}.run"; \
     elif [ "${DEVICE}" = "a3" ]; then \
-      apt-get install -y --no-install-recommends ascend-cann-a3-ops=${CANN_VERSION} \
+      ops_pkg="Ascend-cann-A3-ops_${CANN_VERSION}_linux-${TARGETARCH}.run"; \
     elif [ "${DEVICE}" = "a5" ]; then \
-      apt-get install -y --no-install-recommends ascend-cann-950-ops=${CANN_VERSION} \
-    fi
-RUN apt-get install -y --no-install-recommends ascend-cann-nnal=${CANN_VERSION}
+      ops_pkg="Ascend-cann-950-ops_${CANN_VERSION}_linux-${TARGETARCH}.run"; \
+    else \
+      echo "Unsupported DEVICE=${DEVICE}" >&2; exit 1; \
+    fi; \
+    install_run "Ascend-cann-toolkit_${CANN_VERSION}_linux-${TARGETARCH}.run"; \
+    install_run "${ops_pkg}"; \
+    export ASCEND_TOOLKIT_HOME=/usr/local/Ascend/ascend-toolkit/latest; \
+    export ASCEND_NNAE_HOME=/usr/local/Ascend/ascend-toolkit/latest; \
+    source /usr/local/Ascend/ascend-toolkit/set_env.sh; \
+    install_run "Ascend-cann-nnal_${CANN_VERSION}_linux-${TARGETARCH}.run"; \
+    rm -rf /tmp/cann
 
-## 当前ascend-toolkit这一层安装包太大了，拆分多层copy，避免占用太多空间,尽量控制每层大小在 3G 以下
-## 当前opp整体5.1G,把其拆分多份，分别copy到新的layer
-## 可以考虑使用rsync -av进行优化
 RUN mv /usr/local/Ascend/cann-${CANN_VERSION}/opp /tmp/ && \
     mv /usr/local/Ascend/cann-${CANN_VERSION}/tools /tmp/
 
@@ -57,31 +70,30 @@ RUN mkdir -p ${REQUIREMENTS_DIR}
 
 COPY requirements/* ${REQUIREMENTS_DIR}/
 
-RUN echo "pyext" > /tmp/exclude.txt && \
-    uv pip install -r ${REQUIREMENTS_DIR}/common.txt --exclude /tmp/exclude.txt --no-cache-dir && \
+RUN uv pip install -r ${REQUIREMENTS_DIR}/common.txt \
+      --exclude ${REQUIREMENTS_DIR}/exclude.txt \
+      --no-cache-dir && \
     uv cache clean
 
-# 安装torch_npu和mindstudio_jupyter
-COPY tmp/torch_npu/. /tmp/
-COPY tmp/mindstudio_jupyter/. /tmp/
+# 安装脚本已按 TARGETARCH 预处理成固定文件名，Dockerfile 不再维护架构分支。
+COPY tmp/torch_npu/${TARGETARCH}/torch_npu.whl /tmp/torch_npu.whl
+COPY tmp/mindstudio_jupyter/${TARGETARCH}/mindstudio_jupyter.whl /tmp/mindstudio_jupyter.whl
+COPY requirements/${TARGETARCH}.txt ${REQUIREMENTS_DIR}/arch.txt
 
-RUN if [ "$TARGETARCH" = "amd64" ]; then \
-        torch_whl=$(ls /tmp/torch_npu-2.10.0*_x86_64.whl 2>/dev/null) && \
-        jupyter_whl=$(ls /tmp/mindstudio_insight_jupyterlab-8.2.1-py3-none-linux_x86_64.whl 2>/dev/null) && \
-        uv pip install "$torch_whl" --no-cache-dir && \
-        uv pip install "$jupyter_whl" --no-cache-dir && \
-        if [ -f "${REQUIREMENTS_DIR}/amd64.txt" ]; then \
-            uv pip install -r ${REQUIREMENTS_DIR}/amd64.txt --no-cache-dir; \
-        fi; \
-    fi && \
-    if [ "$TARGETARCH" = "arm64" ]; then \
-        torch_whl=$(ls /tmp/torch_npu-2.10.0*_aarch64.whl 2>/dev/null) && \
-        jupyter_whl=$(ls /tmp/mindstudio_insight_jupyterlab-8.2.1-py3-none-linux_aarch64.whl 2>/dev/null) && \
-        uv pip install "$torch_whl" --no-cache-dir && \
-        uv pip install "$jupyter_whl" --no-cache-dir; \
-    fi && \
+RUN uv pip install /tmp/torch_npu.whl /tmp/mindstudio_jupyter.whl --no-cache-dir && \
+    uv pip install -r ${REQUIREMENTS_DIR}/arch.txt --no-cache-dir && \
     uv cache clean && \
-    rm -rf /tmp/torch_npu-*.whl /tmp/mindstudio_insight_jupyterlab-*.whl
+    rm -rf /tmp/torch_npu.whl /tmp/mindstudio_jupyter.whl
+
+### 安装torchvision-npu
+ENV PATH=/opt/mamba/envs/ascend-torch/bin:${PATH}
+RUN source /usr/local/Ascend/ascend-toolkit/set_env.sh && \
+    cd $WORKSPACE/ && \
+    git clone https://gitcode.com/Ascend/vision.git && \
+    cd vision && \
+    python setup.py bdist_wheel && \
+    uv pip install dist/torchvision_npu*.whl --no-cache-dir && \
+    uv cache clean
 
 # 克隆并安装yunchang和diffusers
 RUN mkdir -p $WORKSPACE && cd $WORKSPACE && \

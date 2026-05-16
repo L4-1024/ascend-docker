@@ -1,0 +1,8 @@
+numpy
+accelerate==1.11.0
+torchcodec==0.10.0
+diffusers
+peft
+librosa
+audiotool
+yunchang

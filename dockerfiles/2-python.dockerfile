@@ -55,12 +55,8 @@ RUN echo 'always_copy: false' > ~/.condarc && \
     conda config --add channels https://mirrors.tuna.tsinghua.edu.cn/anaconda/pkgs/r/ && \
     pip3 config set global.index https://mirrors.huaweicloud.com/repository/pypi && \
     pip3 config set global.index-url https://mirrors.huaweicloud.com/repository/pypi/simple && \
-    pip3 config set global.trusted-host mirrors.huaweicloud.com && \
-    if [ ${TARGETARCH} = "amd64" ]; then \
-        echo "x86_64" > /opt/cpu_arch_${TARGETARCH}; \
-    else \
-        echo "aarch64" > /opt/cpu_arch_${TARGETARCH}; \
-    fi;
+    pip3 config set global.extra-index-url https://pypi.org/simple && \
+    pip3 config set global.trusted-host mirrors.huaweicloud.com
 
 RUN mkdir -p ~/.config/uv && cat > ~/.config/uv/uv.toml <<EOF
 # 定义国内索引（优先级从上到下）
@@ -73,6 +69,8 @@ default = true  # 设为默认主源
 url = "https://mirrors.huaweicloud.com/repository/pypi/simple"
 [[index]]
 url = "https://mirrors.aliyun.com/pypi/simple/"
+[[index]]
+url = "https://pypi.org/simple"
 [[index]]
 url = "https://download.pytorch.org/whl/cpu/"
 EOF

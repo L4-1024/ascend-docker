@@ -23,12 +23,13 @@ RUN wget https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86
     dpkg -i cuda-keyring_1.1-1_all.deb && \
     apt-get update && \
     apt-get -y install cuda-toolkit-13-0
-    
-RUN uv pip install torch==2.10.0 torchvision==0.25.0 torchaudio==2.10.0 --index-url https://download.pytorch.org/whl/cu130 --extra-index-url https://pypi.tuna.tsinghua.edu.cn/simple && \
-    uv pip install numpy && \
-    uv pip install accelerate==1.11.0 && \
-    uv pip install torchcodec==0.10.0 && \
-    uv pip install diffusers peft librosa audiotool yunchang && \
+
+ENV REQUIREMENTS_DIR=/tmp/requirements
+RUN mkdir -p ${REQUIREMENTS_DIR}
+COPY requirements/* ${REQUIREMENTS_DIR}/
+
+RUN uv pip install torch==2.10.0 torchvision==0.25.0 torchaudio==2.10.0 --index-url https://download.pytorch.org/whl/cu130 --extra-index-url https://pypi.tuna.tsinghua.edu.cn/simple --extra-index-url https://pypi.org/simple && \
+    uv pip install -r ${REQUIREMENTS_DIR}/cuda.txt && \
     uv pip cache purge && \
     echo "conda activate torch" >> ~/.bashrc && \
     echo "export PATH=/usr/local/cuda-13.0/bin:$PATH" >> ~/.bashrc && \
