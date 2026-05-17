@@ -6,12 +6,6 @@ ARG DEST_IMAGE=place_holder \
     AUTHOR=place_holder \
     MAMBA_INFER=ascend-infer
 
-LABEL name="${DEST_IMAGE}" \
-      description="${DEST_DESCRIPTION}" \
-      authors="${AUTHOR}"
-
-COPY tmp/ascend_install.md /opt/ascend_install.md
-
 # Refresh only the small patch manifest from the current build context.
 # Layer 10 is intentionally a thin release patch layer over ascend-infer.
 COPY requirements/latest.txt ${REQUIREMENTS_DIR}/latest.txt
@@ -25,3 +19,8 @@ RUN if [ -s "${REQUIREMENTS_DIR}/latest.txt" ] && grep -Ev '^\s*(#|$)' "${REQUIR
     fi && \
     mkdir -p /opt/requirements && \
     pip freeze > /opt/requirements/${MAMBA_INFER}-latest.txt
+
+COPY tmp/ascend_install.md /opt/ascend_install.md
+LABEL name="${DEST_IMAGE}" \
+      description="${DEST_DESCRIPTION}" \
+      authors="${AUTHOR}"

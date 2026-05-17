@@ -157,7 +157,7 @@ RUN echo '[storage]' > /etc/containers/storage.conf && \
 RUN mkdir -p /root/.ssh && chmod 700 /root/.ssh
 
 # 拷贝公钥并设置只读权限
-COPY config/id_ed25519_ascend.pub /root/.ssh/
+COPY config/secrets/id_ed25519_ascend.pub /root/.ssh/
 RUN chmod 400 /root/.ssh/id_ed25519_ascend.pub
 
 # 追加公钥到 authorized_keys 并限制权限
@@ -172,10 +172,10 @@ fi
 RUN groupadd -g 100 ma-group && useradd -d /home/ma-user -m -u 1000 -g 100 -s /bin/bash ma-user && chmod -R 750 /home/ma-user && chown -R 1000:100 /home/ma-user && usermod -aG root ma-user
 RUN echo "source /usr/local/Ascend/ascend-toolkit/set_env.sh" >> /home/ma-user/.bashrc && echo "source /usr/local/Ascend/ascend-toolkit/latest/share/info/ascendnpu-ir/bin/set_env.sh" >> /home/ma-user/.bashrc && echo "source /usr/local/Ascend/nnal/atb/set_env.sh" >> /home/ma-user/.bashrc
 
+ENTRYPOINT ["/usr/local/bin/start.sh"]
+CMD ["/bin/bash"]
+
 COPY tmp/ascend_install.md /opt/ascend_install.md
 LABEL name="${DEST_IMAGE}" \
       description="${DEST_DESCRIPTION}" \
       authors="${AUTHOR}"
-
-ENTRYPOINT ["/usr/local/bin/start.sh"]
-CMD ["/bin/bash"]

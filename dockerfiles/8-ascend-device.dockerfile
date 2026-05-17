@@ -13,14 +13,14 @@ ARG DEST_IMAGE=place_holder \
     DEST_DESCRIPTION=place_holder \
     AUTHOR=place_holder
 
-COPY tmp/ascend_install.md /opt/ascend_install.md
-LABEL name="${DEST_IMAGE}" \
-      description="${DEST_DESCRIPTION}" \
-      authors="${AUTHOR}"
-
 COPY tmp/cann_device/${TARGETARCH}/${DEVICE}/ops.run /tmp/cann/ops.run
 
 RUN set -eux; \
     test -f /tmp/cann/ops.run; \
     bash /tmp/cann/ops.run --install --force --nox11 --quiet --install-for-all; \
     rm -rf /tmp/cann
+
+COPY tmp/ascend_install.md /opt/ascend_install.md
+LABEL name="${DEST_IMAGE}" \
+      description="${DEST_DESCRIPTION}" \
+      authors="${AUTHOR}"

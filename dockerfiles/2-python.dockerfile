@@ -27,15 +27,11 @@ ARG DEST_IMAGE=place_holder \
     DEST_DESCRIPTION=place_holder \
     AUTHOR=place_holder
 
-COPY tmp/ascend_install.md /opt/ascend_install.md
-LABEL name="${DEST_IMAGE}" \
-      description="${DEST_DESCRIPTION}" \
-      authors="${AUTHOR}"
-
 SHELL ["/bin/bash", "-c"]
 
 ENV MAMBA_INSTALL_PATH=/opt/mamba
-ENV PATH=${MAMBA_INSTALL_PATH}/bin:${PATH}
+ENV PATH=${MAMBA_INSTALL_PATH}/bin:${PATH} \
+    UV_HTTP_TIMEOUT=120
 RUN echo "export PATH=/opt/mamba/bin:${PATH}" >> /etc/profile.d/myenv.sh
 
 COPY --from=builder ${MAMBA_INSTALL_PATH} ${MAMBA_INSTALL_PATH}
@@ -71,3 +67,8 @@ url = "https://mirrors.aliyun.com/pypi/simple/"
 [[index]]
 url = "https://download.pytorch.org/whl/cpu/"
 EOF
+
+COPY tmp/ascend_install.md /opt/ascend_install.md
+LABEL name="${DEST_IMAGE}" \
+      description="${DEST_DESCRIPTION}" \
+      authors="${AUTHOR}"

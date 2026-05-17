@@ -8,11 +8,6 @@ ARG DEST_IMAGE=place_holder
 ARG DEST_DESCRIPTION=place_holder
 ARG AUTHOR=place_holder
 ARG PYTHON_VERSION=place_holder
-COPY tmp/ascend_install.md /opt/ascend_install.md
-LABEL name="${DEST_IMAGE}" \
-      description="${DEST_DESCRIPTION}" \
-      authors="${AUTHOR}"
-
 # 创建mamba环境并设置shell
 RUN mamba create -n torch python=${PYTHON_VERSION} -y && \
     mamba clean -a -y
@@ -34,3 +29,8 @@ RUN uv pip install torch==2.10.0 torchvision==0.25.0 torchaudio==2.10.0 --index-
     echo "conda activate torch" >> ~/.bashrc && \
     echo "export PATH=/usr/local/cuda-13.0/bin:$PATH" >> ~/.bashrc && \
     echo "export LD_LIBRARY_PATH=/usr/local/cuda-13.0/lib64:$LD_LIBRARY_PATH" >> ~/.bashrc
+
+COPY tmp/ascend_install.md /opt/ascend_install.md
+LABEL name="${DEST_IMAGE}" \
+      description="${DEST_DESCRIPTION}" \
+      authors="${AUTHOR}"

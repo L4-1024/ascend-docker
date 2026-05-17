@@ -13,25 +13,16 @@ RUN ls -l /opt/mamba/pkgs/ | awk '{print $6, $7, $8, $9}' | sort > /tmp/before_p
 RUN conda create -n $MAMBA_MIND --clone $MAMBA_ENV
 SHELL ["mamba", "run", "-n", "ascend-mind", "/bin/bash", "-c"]
 
-COPY tmp/mindie_sd/${TARGETARCH}/mindiesd.whl /tmp/mindiesd.whl
-
-RUN cd /usr/local/Ascend && \
-    git clone -b ${MINDSPEED_VERSION} https://gitcode.com/Ascend/MindSpeed-MM.git && \
-    cd ./MindSpeed-MM && \
-    sed -i 's/pandas==2.0.3/pandas==2.3.2/g' pyproject.toml && \
-    git clone --depth 1 --branch core_v0.12.1 https://gitcode.com/GitHub_Trending/me/Megatron-LM.git && \
-    cp -r ./Megatron-LM/megatron ./ && rm -rf Megatron-LM && \
-    git clone -b 26.0.0_core_r0.12.1 https://gitcode.com/Ascend/MindSpeed.git
-
-RUN cd /usr/local/Ascend/MindSpeed-MM/MindSpeed && uv pip install --exclude ${REQUIREMENTS_DIR}/exclude.txt --no-cache-dir -e .
-
-RUN cd /usr/local/Ascend/MindSpeed-MM && uv pip install --exclude ${REQUIREMENTS_DIR}/exclude.txt --no-cache-dir -e .[evaluate]
+COPY tmp/mindie_sd/${TARGETARCH}/mindiesd-*.whl /tmp/
+COPY tmp/mindspeed/${TARGETARCH}/mindspeed-*.whl /tmp/
+COPY tmp/mindspeed_mm/${TARGETARCH}/mindspeed_mm-*.whl /tmp/
 
 RUN export LD_LIBRARY_PATH=/usr/local/Ascend/driver/:$LD_LIBRARY_PATH && \
     export LD_LIBRARY_PATH=/usr/local/Ascend/driver/lib64/driver/:$LD_LIBRARY_PATH && \
     source /usr/local/Ascend/ascend-toolkit/set_env.sh && \
-    uv pip install /tmp/mindiesd.whl --no-cache-dir && \
-    rm -f /tmp/mindiesd.whl
+    mindspeed_mm_wheel=$(find /tmp -maxdepth 1 -name 'mindspeed_mm-*.whl' | head -n 1) && \
+    uv pip install /tmp/mindspeed-*.whl "${mindspeed_mm_wheel}[evaluate]" /tmp/mindiesd-*.whl --no-cache-dir && \
+    rm -f /tmp/mindspeed-*.whl /tmp/mindspeed_mm-*.whl /tmp/mindiesd-*.whl
 RUN chmod 640 /opt/mamba/envs/ascend-mind/lib/python${PYTHON_VERSION}/site-packages/mindiesd/plugin/libPTAExtensionOPS.so
 
 
@@ -56,17 +47,14 @@ ARG DEST_IMAGE=place_holder \
     MAMBA_MIND=ascend-mind \
     PYTHON_VERSION=place_holder
 
-COPY tmp/ascend_install.md /opt/ascend_install.md
-LABEL name="${DEST_IMAGE}" \
-      description="${DEST_DESCRIPTION}" \
-      authors="${AUTHOR}"
-
-## 拷贝软件安装包
-COPY --from=builder /usr/local/Ascend/MindSpeed-MM /usr/local/Ascend/MindSpeed-MM
-
 ##拷贝mamba的ascend-mind环境
 COPY --from=builder ${MAMBA_INSTALL_PATH}/envs/${MAMBA_MIND} ${MAMBA_INSTALL_PATH}/envs/${MAMBA_MIND}
 COPY --from=builder /pkgs/ ${MAMBA_INSTALL_PATH}/pkgs/
 
 ### 把当前的pip软件导出存档
 RUN mkdir -p /opt/requirements && /opt/mamba/envs/${MAMBA_MIND}/bin/pip freeze > /opt/requirements/${MAMBA_MIND}.txt
+
+COPY tmp/ascend_install.md /opt/ascend_install.md
+LABEL name="${DEST_IMAGE}" \
+      description="${DEST_DESCRIPTION}" \
+      authors="${AUTHOR}"

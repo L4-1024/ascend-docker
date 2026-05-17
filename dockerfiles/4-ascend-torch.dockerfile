@@ -110,11 +110,6 @@ ARG DEST_IMAGE=place_holder \
     CANN_VERSION=place_holder \
     PYTHON_VERSION=place_holder
 
-COPY tmp/ascend_install.md /opt/ascend_install.md
-LABEL name="${DEST_IMAGE}" \
-      description="${DEST_DESCRIPTION}" \
-      authors="${AUTHOR}"
-
 # 设置环境变量和配置
 RUN mkdir -p /usr/local/Ascend /etc/Ascend && \
     echo "Install_Path=/usr/local/Ascend" > /etc/Ascend/ascend_cann_install.info && \
@@ -180,3 +175,8 @@ COPY --from=builder ${MAMBA_INSTALL_PATH}/envs/${MAMBA_ENV} ${MAMBA_INSTALL_PATH
 ENV REQUIREMENTS_DIR=/tmp/requirements
 RUN mkdir -p ${REQUIREMENTS_DIR}
 COPY requirements/* ${REQUIREMENTS_DIR}/
+
+COPY tmp/ascend_install.md /opt/ascend_install.md
+LABEL name="${DEST_IMAGE}" \
+      description="${DEST_DESCRIPTION}" \
+      authors="${AUTHOR}"

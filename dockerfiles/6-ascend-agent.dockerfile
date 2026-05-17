@@ -3,11 +3,7 @@
 ARG BASE_IMAGE=place_holder
 FROM ${BASE_IMAGE} AS builder
 
-COPY tmp/ascend_install.md /opt/ascend_install.md
 COPY tmp/image.info /etc/Ascend/image.info
-LABEL name="${DEST_IMAGE}" \
-      description="${DEST_DESCRIPTION}" \
-      authors="${AUTHOR}"
 
 ARG MAMBA_ENV=place_holder
 ARG TARGETARCH
@@ -42,3 +38,8 @@ RUN npm i -g opencode-ai
 
 ## sii客户端
 COPY tmp/sii/sii /usr/local/bin/
+
+COPY tmp/ascend_install.md /opt/ascend_install.md
+LABEL name="${DEST_IMAGE}" \
+      description="${DEST_DESCRIPTION}" \
+      authors="${AUTHOR}"
