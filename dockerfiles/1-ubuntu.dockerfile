@@ -14,11 +14,6 @@ ARG DEST_IMAGE=place_holder \
     DEST_DESCRIPTION=place_holder \
     AUTHOR=place_holder
 
-COPY tmp/ascend_install.md /opt/ascend_install.md
-LABEL name="${DEST_IMAGE}" \
-      description="${DEST_DESCRIPTION}" \
-      authors="${AUTHOR}"
-
 # 设置环境变量，避免交互提示
 ENV DEBIAN_FRONTEND=noninteractive
 
@@ -118,12 +113,10 @@ RUN stdbuf -oL -eL bash -c 'apt-get update && DEBIAN_FRONTEND=noninteractive apt
     && rm -rf /tmp/*' 
 
 ## Python 3.13 下部分依赖无 wheel 时需要源码构建，Ubuntu 24.04 apt 的 cargo 版本不足以支持 edition2024。
-ENV RUSTUP_DIST_SERVER=https://rsproxy.cn \
-    RUSTUP_UPDATE_ROOT=https://rsproxy.cn/rustup \
-    PATH=/root/.cargo/bin:${PATH}
-RUN curl --proto '=https' --tlsv1.2 -sSf https://rsproxy.cn/rustup-init.sh | \
-    sh -s -- -y --profile minimal --default-toolchain stable && \
-    rustc --version && cargo --version
+ENV CARGO_HOME=/opt/rust/cargo \
+    PATH=/opt/rust/bin:${PATH}
+COPY tmp/rustup/${TARGETARCH}/rust/ /opt/rust/
+RUN rustc --version && cargo --version
 
 # 复制构建脚本按 TARGETARCH 预处理好的 uv 工具文件
 COPY tmp/uv/${TARGETARCH}/ /usr/local/bin/
@@ -178,6 +171,11 @@ if [ ! -z ${default_group} ] && [ ${default_group} != "ma-group" ]; then \
 fi
 RUN groupadd -g 100 ma-group && useradd -d /home/ma-user -m -u 1000 -g 100 -s /bin/bash ma-user && chmod -R 750 /home/ma-user && chown -R 1000:100 /home/ma-user && usermod -aG root ma-user
 RUN echo "source /usr/local/Ascend/ascend-toolkit/set_env.sh" >> /home/ma-user/.bashrc && echo "source /usr/local/Ascend/ascend-toolkit/latest/share/info/ascendnpu-ir/bin/set_env.sh" >> /home/ma-user/.bashrc && echo "source /usr/local/Ascend/nnal/atb/set_env.sh" >> /home/ma-user/.bashrc
+
+COPY tmp/ascend_install.md /opt/ascend_install.md
+LABEL name="${DEST_IMAGE}" \
+      description="${DEST_DESCRIPTION}" \
+      authors="${AUTHOR}"
 
 ENTRYPOINT ["/usr/local/bin/start.sh"]
 CMD ["/bin/bash"]

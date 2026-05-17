@@ -53,6 +53,9 @@ from tools import (
     download_cann_common,
     download_cann_device_ops,
     download_mindstudio_jupyterlab,
+    download_cpu_arch_file,
+    download_rustup,
+    rust_toolchain_url_from_manifest,
     build_onnxruntime_cann,
     build_source_wheel_artifact,
     download_torch_npu,
@@ -212,10 +215,13 @@ class TestBuildScript(unittest.TestCase):
 
         step_calls = {(arch, steps[0]) for _, arch, steps, _, _, _ in calls}
         source_calls = [call for call in calls if call[-1]]
-        self.assertEqual(len(source_calls), 6)
+        self.assertEqual(len(source_calls), 8)
         self.assertIn(("x86_64", "onnxruntime_cann"), step_calls)
         self.assertIn(("aarch64", "onnxruntime_cann"), step_calls)
         self.assertIn(("x86_64", "torchcodec"), step_calls)
+        self.assertIn(("aarch64", "torchcodec"), step_calls)
+        self.assertIn(("x86_64", "yunchang"), step_calls)
+        self.assertIn(("aarch64", "yunchang"), step_calls)
         self.assertTrue(all(call[-1] for call in source_calls))
         self.assertEqual(calls[0][2], ("cann_common", "torch_npu"))
 
@@ -374,7 +380,7 @@ class TestBuildScript(unittest.TestCase):
         """测试本地依赖准备项由 config.json 声明"""
         context = BuildContext(PROJECT_ROOT)
 
-        self.assertEqual(context.prepare_steps("1"), ["uv", "nodejs"])
+        self.assertEqual(context.prepare_steps("1"), ["uv", "rustup", "nodejs"])
         self.assertEqual(context.prepare_steps("2"), ["miniforge"])
         self.assertEqual(
             context.prepare_steps("4"),
@@ -385,6 +391,7 @@ class TestBuildScript(unittest.TestCase):
                 "onnxruntime_cann",
                 "torchvision_npu",
                 "torchcodec",
+                "yunchang",
             ],
         )
         self.assertEqual(context.prepare_steps("5"), ["mindie_sd"])
@@ -521,6 +528,7 @@ class TestBuildScript(unittest.TestCase):
             content,
         )
         self.assertIn("COPY tmp/torchcodec/${TARGETARCH}/torchcodec.whl /tmp/torchcodec.whl", content)
+        self.assertIn("COPY tmp/yunchang/${TARGETARCH}/yunchang.whl /tmp/yunchang.whl", content)
         self.assertNotIn("COPY requirements/${TARGETARCH}.txt ${REQUIREMENTS_DIR}/arch.txt", content)
         self.assertNotIn("uv pip install -r ${REQUIREMENTS_DIR}/arch.txt", content)
         self.assertNotIn('if [ "$TARGETARCH" = "amd64" ]', content)
@@ -650,6 +658,67 @@ class TestBuildScript(unittest.TestCase):
         self.assertIn("tmp/sgl_kernel_npu/amd64", command)
         self.assertIn("--build-arg SOURCE_ARTIFACT=sgl_kernel_npu", command)
 
+    def test_rust_toolchain_download_does_not_use_docker_build(self):
+        """测试 Rust 工具链准备阶段直接下载，不拉起 Docker 构建器"""
+        commands = []
+        built = {"done": False}
+
+        def fake_run_command(command, check=True):
+            del check
+            commands.append(command)
+            if "install.sh" in command:
+                built["done"] = True
+
+        def fake_exists(path):
+            if path.endswith(("bin/rustc", "bin/cargo")):
+                return built["done"]
+            return False
+
+        with patch("tools.os.path.exists", side_effect=fake_exists), \
+                patch("tools.os.makedirs"), \
+                patch("tools.download_cpu_arch_file"), \
+                patch("tools.valid_tar_archive", return_value=True), \
+                patch("tools.rust_toolchain_url_from_manifest", return_value="https://static.rust-lang.org/dist/rust-stable-x86_64-unknown-linux-gnu.tar.xz"), \
+                patch("tools.run_command", side_effect=fake_run_command):
+            download_rustup("x86_64")
+
+        command = " ".join(commands)
+        self.assertIn("install.sh --prefix=", command)
+        self.assertNotIn("docker buildx build", command)
+        self.assertNotIn("build-rust-toolchain.dockerfile", command)
+        self.assertNotIn("ubuntu:24.04", command)
+
+    def test_downloads_stream_progress_to_terminal(self):
+        """测试大文件下载不捕获输出，wget 进度可直接显示在终端"""
+        with patch("tools.os.path.exists", return_value=False), \
+                patch("tools.os.makedirs"), \
+                patch("tools.run_command") as run_command, \
+                patch("tools.run_streaming_command") as run_streaming_command:
+            download_cpu_arch_file("https://example.com/pkg.whl", "/tmp/pkg.whl")
+
+        run_streaming_command.assert_called_once()
+        run_command.assert_not_called()
+        self.assertIn("--progress=dot:giga", run_streaming_command.call_args.args[0])
+
+    def test_rust_toolchain_manifest_url_parser(self):
+        """测试 Rust stable manifest 中按 target triple 解析完整 toolchain 包 URL"""
+        manifest_path = os.path.join(PROJECT_ROOT, "tmp", "test-channel-rust-stable.toml")
+        os.makedirs(os.path.dirname(manifest_path), exist_ok=True)
+        with open(manifest_path, "w", encoding="utf-8") as f:
+            f.write(
+                '[pkg.rust.target.x86_64-unknown-linux-gnu]\n'
+                'available = true\n'
+                'url = "https://static.rust-lang.org/dist/rust-1.92.0-x86_64-unknown-linux-gnu.tar.xz"\n'
+            )
+
+        try:
+            self.assertEqual(
+                rust_toolchain_url_from_manifest(manifest_path, "x86_64-unknown-linux-gnu"),
+                "https://static.rust-lang.org/dist/rust-1.92.0-x86_64-unknown-linux-gnu.tar.xz",
+            )
+        finally:
+            os.remove(manifest_path)
+
     def test_memfabric_uses_zbal_package(self):
         """测试 memfabric 依赖切换到 memfabric-zbal"""
         with open(os.path.join(PROJECT_ROOT, "requirements", "ascend-infer.txt"), encoding="utf-8") as f:
@@ -669,6 +738,29 @@ class TestBuildScript(unittest.TestCase):
         self.assertIn("COPY tmp/uv/${TARGETARCH}/ /usr/local/bin/", content)
         self.assertNotIn("UV_ARCH=", content)
         self.assertNotIn("uv-${UV_ARCH}", content)
+
+
+    def test_rust_toolchain_prefers_huaweicloud_before_rsproxy(self):
+        """Rust 离线下载默认优先华为云镜像，rsproxy 仅作为后置 fallback。"""
+        with open(os.path.join(PROJECT_ROOT, "scripts", "tools.py"), encoding="utf-8") as f:
+            content = f.read()
+
+        huaweicloud_index = content.index("https://repo.huaweicloud.com/rustup/dist")
+        rsproxy_index = content.index("https://rsproxy.cn/dist")
+        self.assertLess(huaweicloud_index, rsproxy_index)
+
+    def test_rustup_runtime_is_prepared_in_ubuntu_layer(self):
+        """测试 Rust 工具链前移到准备阶段，避免 Docker build 再执行 rustup 联网安装"""
+        with open(os.path.join(PROJECT_ROOT, "config", "config.common.json"), encoding="utf-8") as f:
+            common_config = f.read()
+        with open(os.path.join(PROJECT_ROOT, "dockerfiles", "1-ubuntu.dockerfile"), encoding="utf-8") as f:
+            content = f.read()
+
+        self.assertIn('"rustup"', common_config)
+        self.assertIn("COPY tmp/rustup/${TARGETARCH}/rust/ /opt/rust/", content)
+        self.assertIn("PATH=/opt/rust/bin:${PATH}", content)
+        self.assertIn("rustc --version && cargo --version", content)
+        self.assertNotIn("rustup-init.sh", content)
 
     def test_node_runtime_is_prepared_in_ubuntu_layer(self):
         """测试 Node.js 运行时前移到 ubuntu 基础层"""
@@ -740,6 +832,38 @@ class TestBuildScript(unittest.TestCase):
 
         self.assertNotIn("pip3 config set global.extra-index-url https://pypi.org/simple", content)
 
+    def test_package_installs_use_uv_pip(self):
+        """测试执行路径不再使用裸 pip install 安装包"""
+        search_roots = ("dockerfiles", "scripts")
+        bare_pip_install = re.compile(
+            r"(?:\bpip3?\s+install\b|\bpython[0-9.]*\s+-m\s+pip\s+install\b)"
+        )
+
+        for root in search_roots:
+            root_path = os.path.join(PROJECT_ROOT, root)
+            for dirpath, _, filenames in os.walk(root_path):
+                for filename in filenames:
+                    if filename.endswith((".pyc", ".pyo")):
+                        continue
+                    path = os.path.join(dirpath, filename)
+                    if "__pycache__" in path.split(os.sep):
+                        continue
+                    with open(path, encoding="utf-8") as f:
+                        content = f.read()
+                    normalized = content.replace("uv pip install", "")
+                    self.assertIsNone(bare_pip_install.search(normalized), path)
+
+    def test_dynamic_image_metadata_stays_after_expensive_ubuntu_layers(self):
+        """测试动态镜像元信息不破坏第 1 层大缓存"""
+        with open(os.path.join(PROJECT_ROOT, "dockerfiles", "1-ubuntu.dockerfile"), encoding="utf-8") as f:
+            content = f.read()
+
+        metadata_index = content.index("COPY tmp/ascend_install.md /opt/ascend_install.md")
+        self.assertLess(content.index("apt-get install --no-install-recommends"), metadata_index)
+        self.assertLess(content.index("COPY tmp/rustup/${TARGETARCH}/rust/"), metadata_index)
+        self.assertLess(content.index("COPY tmp/nodejs/node-linux-${TARGETARCH}"), metadata_index)
+        self.assertLess(content.index("RUN echo \"source /usr/local/Ascend/ascend-toolkit/set_env.sh\""), metadata_index)
+
     def test_late_npu_layers_do_not_install_apt_packages(self):
         """测试后续 NPU 层不再安装通用 apt 包"""
         for dockerfile in ("4-ascend-torch.dockerfile", "5-ascend-mind.dockerfile", "9-ascend-infer.dockerfile"):
@@ -774,12 +898,15 @@ class TestBuildScript(unittest.TestCase):
         self.assertIn("COPY tmp/onnxruntime_cann/${TARGETARCH}/onnxruntime_cann.whl", torch_dockerfile)
         self.assertIn("uv pip install /tmp/onnxruntime_cann.whl", torch_dockerfile)
         self.assertNotIn("git clone --depth 1 -b v1.24.4 https://github.com/microsoft/onnxruntime.git", torch_dockerfile)
+        self.assertNotIn("git clone --depth 1 https://gitcode.com/leland17/yunchang.git", torch_dockerfile)
         self.assertIn("ARG SOURCE_ARTIFACT", source_build_dockerfile)
         self.assertIn('"${SOURCE_ARTIFACT}" = "onnxruntime_cann"', source_build_dockerfile)
         self.assertIn('"${SOURCE_ARTIFACT}" = "torchvision_npu"', source_build_dockerfile)
         self.assertIn('"${SOURCE_ARTIFACT}" = "torchcodec"', source_build_dockerfile)
+        self.assertIn('"${SOURCE_ARTIFACT}" = "yunchang"', source_build_dockerfile)
         self.assertIn('"${SOURCE_ARTIFACT}" = "mindie_sd"', source_build_dockerfile)
         self.assertIn('"${SOURCE_ARTIFACT}" = "sgl_kernel_npu"', source_build_dockerfile)
+        self.assertNotIn("onnxruntime clone retry", source_build_dockerfile)
         self.assertIn("--use_cann", source_build_dockerfile)
         self.assertIn("--build_wheel", source_build_dockerfile)
 

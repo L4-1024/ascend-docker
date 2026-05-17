@@ -16,7 +16,8 @@
             "torch_npu",
             "onnxruntime_cann",
             "torchvision_npu",
-            "torchcodec"
+            "torchcodec",
+            "yunchang"
         ],
         "tag": "${DOCKER_TAG:-}",
         "arg": {

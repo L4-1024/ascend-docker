@@ -9,6 +9,7 @@
         ],
         "prepare": [
             "uv",
+            "rustup",
             "nodejs"
         ],
         "release_image": false,

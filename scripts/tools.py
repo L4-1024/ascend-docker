@@ -12,6 +12,7 @@ import sys
 import logging
 import shutil
 import stat
+import tarfile
 import glob
 import json
 from dataclasses import dataclass
@@ -43,6 +44,10 @@ ARCH_MAPPINGS = {
 CPU_TO_CONTAINER_ARCH = {item["cpu"]: item["container"] for item in ARCH_MAPPINGS.values()}
 CONTAINER_TO_CPU_ARCH = {item["container"]: item["cpu"] for item in ARCH_MAPPINGS.values()}
 CPU_TO_NODE_ARCH = {item["cpu"]: item["node"] for item in ARCH_MAPPINGS.values()}
+CPU_TO_RUST_TARGET = {
+    "x86_64": "x86_64-unknown-linux-gnu",
+    "aarch64": "aarch64-unknown-linux-gnu",
+}
 
 
 def load_devices(project_root=PROJECT_ROOT):
@@ -125,6 +130,14 @@ def run_command(cmd, check=True):
         logger.error(f"Error: {e.stderr}")
         raise
 
+def run_streaming_command(cmd, check=True):
+    """Execute shell command without capturing output so download progress is visible."""
+    logger.info(f"执行命令: {cmd}")
+    result = subprocess.run(cmd, shell=True, check=False)
+    if check and result.returncode != 0:
+        raise subprocess.CalledProcessError(result.returncode, cmd)
+    return result
+
 def valid_tar_archive(path):
     """检查 tar 包是否可读取，避免复用中断下载留下的半截文件。"""
     if not os.path.exists(path):
@@ -140,7 +153,7 @@ def download_file(download_url, cpu_arch_file_path):
         return
     # 添加超时和重试机制
     wget_cmd = ["wget", "--no-check-certificate", "--progress=dot:giga", "--timeout=30", "--tries=3", "-O", container_arch_file_path, download_url]
-    run_command(" ".join(wget_cmd))
+    run_streaming_command(" ".join(wget_cmd))
 
 def download_cpu_arch_file(download_url, cpu_arch_file_path):
     os.makedirs(os.path.dirname(cpu_arch_file_path), exist_ok=True)
@@ -149,7 +162,7 @@ def download_cpu_arch_file(download_url, cpu_arch_file_path):
         return
     # 添加超时和重试机制
     wget_cmd = ["wget", "--no-check-certificate", "--progress=dot:giga", "--timeout=30", "--tries=3", "-O", cpu_arch_file_path, download_url]
-    run_command(" ".join(wget_cmd))
+    run_streaming_command(" ".join(wget_cmd))
 
 def valid_wheel(path):
     """检查 wheel 是否完整可读，避免复用中断下载留下的空文件。"""
@@ -190,7 +203,12 @@ def remove_tree(path):
         shutil.rmtree(path, onerror=make_writable_and_retry)
 
 def download_uv(cpu_arch):
-    uv_url = f"https://github.com/astral-sh/uv/releases/latest/download/uv-{cpu_arch}-unknown-linux-gnu.tar.gz"
+    uv_version = os.environ.get("UV_VERSION", "0.9.13")
+    uv_base_url = os.environ.get(
+        "UV_DOWNLOAD_BASE_URL",
+        "https://gitcode.com/gh_mirrors/uv/uv/releases/download",
+    ).rstrip("/")
+    uv_url = f"{uv_base_url}/{uv_version}/uv-{cpu_arch}-unknown-linux-gnu.tar.gz"
     uv_file = f"{SOFTWARE_PATH}/uv/uv-{cpu_arch}-unknown-linux-gnu.tar.gz"
     logger.info(f"当前下载的uv包名为: uv-{cpu_arch}-unknown-linux-gnu.tar.gz 下载全路径地址为: {uv_url}")
     download_file(uv_url, uv_file)
@@ -218,6 +236,93 @@ def download_uv(cpu_arch):
     )
     remove_tree(normalized_dir)
     shutil.copytree(container_dir, normalized_dir)
+
+
+def download_rustup(cpu_arch):
+    """Download and cache a complete Rust toolchain for the target container architecture."""
+    rust_target = CPU_TO_RUST_TARGET.get(cpu_arch)
+    if not rust_target:
+        raise ValueError(f"不支持的 Rust CPU 架构: {cpu_arch}")
+
+    container_arch = container_arch_path(cpu_arch)
+    cache_dir = os.path.join(SOFTWARE_PATH, "rustup", container_arch)
+    rustc_bin = os.path.join(cache_dir, "rust", "bin", "rustc")
+    cargo_bin = os.path.join(cache_dir, "rust", "bin", "cargo")
+    if os.path.exists(rustc_bin) and os.path.exists(cargo_bin):
+        logger.info(f"Rust toolchain 已存在，跳过下载: {cache_dir}")
+        return
+
+    dist_base_urls = os.environ.get(
+        "RUST_DIST_BASE_URLS",
+        "https://repo.huaweicloud.com/rustup/dist,"
+        "https://mirrors.tuna.tsinghua.edu.cn/rustup/dist,"
+        "https://mirrors.sjtug.sjtu.edu.cn/rust-static/dist,"
+        "https://mirrors.aliyun.com/rustup/dist,"
+        "https://rsproxy.cn/dist,"
+        "https://static.rust-lang.org/dist",
+    ).split(",")
+    dist_base_urls = [url.rstrip("/") for url in dist_base_urls if url.strip()]
+    archive_path = os.path.join(cache_dir, f"rust-stable-{rust_target}.tar.xz")
+
+    run_command(f"mkdir -p {cache_dir} && rm -rf {os.path.join(cache_dir, 'rust')}")
+    downloaded = False
+    last_error = None
+    for dist_base_url in dist_base_urls:
+        manifest_url = f"{dist_base_url}/channel-rust-stable.toml"
+        manifest_path = os.path.join(cache_dir, f"channel-rust-stable-{rust_target}.toml")
+        try:
+            download_cpu_arch_file(manifest_url, manifest_path)
+            rust_url = rust_toolchain_url_from_manifest(manifest_path, rust_target)
+            if rust_url.startswith("https://static.rust-lang.org/dist/"):
+                rust_url = rust_url.replace("https://static.rust-lang.org/dist", dist_base_url, 1)
+            download_cpu_arch_file(rust_url, archive_path)
+            downloaded = True
+            break
+        except Exception as exc:
+            last_error = exc
+            logger.warning(f"Rust toolchain 下载失败，尝试下一个源 {dist_base_url}: {exc}")
+            for path in (manifest_path, archive_path):
+                if os.path.exists(path):
+                    os.remove(path)
+
+    if not downloaded:
+        raise RuntimeError(f"Rust toolchain 下载失败: {last_error}")
+
+    if not valid_tar_archive(archive_path):
+        os.remove(archive_path)
+        raise RuntimeError(f"Rust toolchain 压缩包无效: {archive_path}")
+
+    with tarfile.open(archive_path) as tar:
+        top_dirs = {member.name.split("/", 1)[0] for member in tar.getmembers() if member.name}
+    source_dirs = [name for name in top_dirs if name.startswith("rust-") and name.endswith(rust_target)]
+    if len(source_dirs) != 1:
+        raise RuntimeError(f"Rust toolchain 压缩包顶层目录异常: {sorted(top_dirs)}")
+    source_dir = os.path.join(cache_dir, source_dirs[0])
+    remove_tree(source_dir)
+
+    run_command(
+        f"tar --no-same-owner --no-overwrite-dir -xf {archive_path} -C {cache_dir} && "
+        f"cd {source_dir} && ./install.sh --prefix={cache_dir}/rust --disable-ldconfig && "
+        f"rm -rf {source_dir}"
+    )
+    if not os.path.exists(rustc_bin) or not os.path.exists(cargo_bin):
+        raise RuntimeError(f"Rust toolchain 产物无效或不存在: {cache_dir}")
+
+
+def rust_toolchain_url_from_manifest(manifest_path, rust_target):
+    """Read the stable channel manifest and return the rust package URL for a target triple."""
+    section = f"[pkg.rust.target.{rust_target}]"
+    in_section = False
+    with open(manifest_path, encoding="utf-8") as f:
+        for raw_line in f:
+            line = raw_line.strip()
+            if line.startswith("["):
+                in_section = line == section
+                continue
+            if in_section and line.startswith("url = "):
+                return line.split("=", 1)[1].strip().strip('"')
+    raise RuntimeError(f"Rust manifest 中找不到目标架构: {rust_target}")
+
 
 def download_latest_miniforge(cpu_arch):
     miniforge_url = f"https://mirrors.tuna.tsinghua.edu.cn/github-release/conda-forge/miniforge/LatestRelease/Miniforge3-Linux-{cpu_arch}.sh"
@@ -319,6 +424,12 @@ SOURCE_WHEEL_ARTIFACTS = {
         "normalized_wheels": ["torchcodec.whl"],
         "install_cann": "0",
     },
+    "yunchang": {
+        "version": "latest",
+        "wheel_glob": "yunchang-*.whl",
+        "normalized_wheels": ["yunchang.whl"],
+        "install_cann": "0",
+    },
     "mindie_sd": {
         "version": "v3.0.0",
         "wheel_glob": "mindiesd-*.whl",
@@ -412,6 +523,11 @@ def build_torchvision_npu(cpu_arch):
 def build_torchcodec(cpu_arch):
     """Build and cache torchcodec through the generic source artifact builder."""
     build_source_wheel_artifact("torchcodec", cpu_arch)
+
+
+def build_yunchang(cpu_arch):
+    """Build and cache yunchang through the generic source artifact builder."""
+    build_source_wheel_artifact("yunchang", cpu_arch)
 
 
 def build_mindie_sd(cpu_arch):
@@ -540,6 +656,7 @@ class PrepareStep:
 
 PREPARE_STEPS = {
     "uv": PrepareStep(download_uv),
+    "rustup": PrepareStep(download_rustup),
     "nodejs": PrepareStep(download_nodejs),
     "miniforge": PrepareStep(download_latest_miniforge),
     "cann_common": PrepareStep(download_cann_common, needs_cann=True),
@@ -551,6 +668,7 @@ PREPARE_STEPS = {
     "onnxruntime_cann": PrepareStep(build_onnxruntime_cann),
     "torchvision_npu": PrepareStep(build_torchvision_npu),
     "torchcodec": PrepareStep(build_torchcodec),
+    "yunchang": PrepareStep(build_yunchang),
     "mindie_sd": PrepareStep(build_mindie_sd),
     "sgl_kernel_npu": PrepareStep(build_sgl_kernel_npu),
 }
@@ -559,6 +677,7 @@ SOURCE_ARTIFACT_PREPARE_STEPS = {
     "onnxruntime_cann",
     "torchvision_npu",
     "torchcodec",
+    "yunchang",
     "mindie_sd",
     "sgl_kernel_npu",
 }

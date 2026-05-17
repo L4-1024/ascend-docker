@@ -50,51 +50,36 @@ RUN set -eux; \
     install_run "Ascend-cann-nnal_${CANN_VERSION}_linux-${TARGETARCH}.run"; \
     rm -rf /tmp/cann
 
+## # TODO ops没有安装的时候,还涉及当前的内容搬动吗?
 RUN mv /usr/local/Ascend/cann-${CANN_VERSION}/opp /tmp/ && \
     mv /usr/local/Ascend/cann-${CANN_VERSION}/tools /tmp/
 
 # 安装Python依赖
 ENV REQUIREMENTS_DIR=/tmp/requirements
 RUN mkdir -p ${REQUIREMENTS_DIR}
-
 COPY requirements/* ${REQUIREMENTS_DIR}/
 
 RUN uv pip install -r ${REQUIREMENTS_DIR}/npu.txt \
       --exclude ${REQUIREMENTS_DIR}/exclude.txt \
+      --prerelease=allow \
       --no-cache-dir && \
     uv cache clean
 
 # onnxruntime-cann is built by the host prepare step and cached under tmp for reuse.
-COPY tmp/onnxruntime_cann/${TARGETARCH}/onnxruntime_cann.whl /tmp/onnxruntime_cann.whl
-
-RUN uv pip install /tmp/onnxruntime_cann.whl --no-cache-dir && \
-    uv cache clean && \
-    rm -rf /tmp/onnxruntime_cann.whl
-
 # 安装脚本已按 TARGETARCH 预处理成固定文件名，Dockerfile 不再维护架构分支。
-COPY tmp/torch_npu/${TARGETARCH}/torch_npu.whl /tmp/torch_npu.whl
-COPY tmp/mindstudio_jupyter/${TARGETARCH}/mindstudio_jupyter.whl /tmp/mindstudio_jupyter.whl
-COPY tmp/torchvision_npu/${TARGETARCH}/torchvision_npu.whl /tmp/torchvision_npu.whl
-COPY tmp/torchcodec/${TARGETARCH}/torchcodec.whl /tmp/torchcodec.whl
+COPY tmp/onnxruntime_cann/${TARGETARCH}/onnxruntime_cann-*.whl /tmp/
+COPY tmp/torch_npu/${TARGETARCH}/torch_npu-*.whl /tmp/
+COPY tmp/mindstudio_jupyter/${TARGETARCH}/mindstudio_insight_jupyterlab-*.whl /tmp/
+COPY tmp/torchvision_npu/${TARGETARCH}/torchvision_npu*.whl /tmp/
+COPY tmp/torchcodec/${TARGETARCH}/torchcodec-*.whl /tmp/
+COPY tmp/yunchang/${TARGETARCH}/yunchang-*.whl /tmp/
 
-RUN uv pip install /tmp/torch_npu.whl /tmp/mindstudio_jupyter.whl /tmp/torchvision_npu.whl /tmp/torchcodec.whl --no-cache-dir && \
+RUN uv pip install /tmp/onnxruntime_cann-*.whl /tmp/torch_npu-*.whl /tmp/mindstudio_insight_jupyterlab-*.whl /tmp/torchvision_npu-*.whl /tmp/torchcodec-*.whl /tmp/yunchang-*.whl --no-cache-dir && \
     uv cache clean && \
-    rm -rf /tmp/torch_npu.whl /tmp/mindstudio_jupyter.whl /tmp/torchvision_npu.whl /tmp/torchcodec.whl
+    rm -rf /tmp/*.whl
 
-# 克隆并安装yunchang和diffusers
-ENV PATH=/opt/mamba/envs/ascend-torch/bin:${PATH}
-RUN mkdir -p $WORKSPACE && cd $WORKSPACE && \
-    git clone --depth 1 https://gitcode.com/leland17/yunchang.git && \
-    cd yunchang && \
-    uv pip install -e . --no-cache-dir && \
-    cd .. && \
-    git clone --depth 1 -b v0.37.1 https://gitcode.com/GitHub_Trending/di/diffusers.git && \
-    cd diffusers && \
-    uv pip install -e . --no-cache-dir && \
-    cd .. && \
-    # 清理git仓库
-    rm -rf yunchang/.git diffusers/.git && \
-    uv cache clean
+# 本层不再 clone 源码到 /workspace，但 runtime stage 仍会复制该目录；确保目录存在以避免 COPY --from=builder 失败。
+RUN mkdir -p ${WORKSPACE}
 
 ### 增量复制对应mamba pkgs的内容到新的layer
 RUN ls -l /opt/mamba/pkgs/ | awk '{print $6, $7, $8, $9}' | sort > /tmp/after_pkgs && \
