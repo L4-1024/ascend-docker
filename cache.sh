@@ -133,7 +133,7 @@ if list_only == "1":
             row["container_arch"],
             row["device"] if row["cache_reuse"] == "device_bound" else "-",
             row["version"],
-            "script" if row["cached"] is None else ("yes" if row["cached"] else "no"),
+            "unknown" if row["cached"] is None else ("yes" if row["cached"] else "no"),
             row["cache_dir"],
         ])
     widths = [

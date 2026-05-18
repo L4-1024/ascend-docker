@@ -11,6 +11,6 @@ PACKAGE="$package"
 export PACKAGE
 
 url="$(artifact_url "${DOWNLOAD_URL_TEMPLATE}")"
-target="${cache_dir}/ops.run"
+target="${cache_dir}/${package}"
 download_file "$url" "$target"
 chmod 755 "$target"

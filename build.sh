@@ -19,7 +19,7 @@ print_help() {
     echo "  5        叠加ascend mind系列软件镜像构建，并提供ascend-mind环境"
     echo "  6        叠加智能体工具基础环境"
     echo "  7        叠加验证与临时导出等共享runtime内容"
-    echo "  8        叠加设备专属CANN ops"
+    echo "  8        设备分叉和镜像元信息承接层"
     echo "  9        叠加ascend sglang/vllm等软件镜像构建"
     echo "  10       latest增量补丁和最终发布层"
     echo "  npu      构建npu相关镜像 [1,2,4,5,6,7,8,9,10]"

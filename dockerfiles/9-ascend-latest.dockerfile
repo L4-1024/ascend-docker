@@ -6,7 +6,7 @@ ARG DEST_IMAGE=place_holder \
     MAMBA_INFER=ascend-infer
 
 # Refresh only the small patch manifest from the current build context.
-# Layer 10 is intentionally a thin release patch layer over ascend-infer.
+# Layer 9 is intentionally a thin release patch layer over ascend-infer.
 COPY requirements/latest.txt ${REQUIREMENTS_DIR}/latest.txt
 
 SHELL ["mamba","run","-n","ascend-infer","/bin/bash", "-c"]

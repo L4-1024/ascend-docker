@@ -125,15 +125,15 @@ def check_layer_contracts():
         if config.get("device_variant", False)
     ]
 
-    if release_indices == ["10"]:
-        print("  ✓ 最终发布层唯一且为 index 10")
+    if release_indices == ["9"]:
+        print("  ✓ 最终发布层唯一且为 index 9")
     else:
-        print(f"  ✗ 最终发布层应唯一为 ['10']，当前为 {release_indices}")
+        print(f"  ✗ 最终发布层应唯一为 ['9']，当前为 {release_indices}")
         all_good = False
 
-    expected_device_variant_indices = ["8", "9", "10"]
+    expected_device_variant_indices = ["4", "5", "6", "7", "8", "9"]
     if device_variant_indices == expected_device_variant_indices:
-        print("  ✓ NPU 设备差异层为 index 8、9 和 10")
+        print("  ✓ NPU 设备差异层为 index 4、5、6、7、8 和 9")
     else:
         print(f"  ✗ 设备差异层应为 {expected_device_variant_indices}，当前为 {device_variant_indices}")
         all_good = False

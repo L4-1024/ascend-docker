@@ -5,6 +5,23 @@
             "version": "${CANN_VERSION:-9.0.0}",
             "cache_reuse": "arch_bound",
             "download_script": "4-ascend-torch/download/cann.sh",
+            "required_globs": [
+                "Ascend-cann-toolkit_{version}_linux-{container_arch}.run",
+                "Ascend-cann-nnal_{version}_linux-{container_arch}.run"
+            ],
+            "source": {
+                "base_url": "${CANN_DOWNLOAD_BASE_URL:-https://ascend-repo.obs.cn-east-2.myhuaweicloud.com/CANN/CANN%20{version}}",
+                "url_template": "{download_base_url}/{package}"
+            }
+        },
+        "cann_device_ops": {
+            "method": "url",
+            "version": "${CANN_VERSION:-9.0.0}",
+            "cache_reuse": "device_bound",
+            "download_script": "4-ascend-torch/download/cann_device_ops.sh",
+            "required_globs": [
+                "{device_cann_ops_package}_{version}_linux-{cpu_arch}.run"
+            ],
             "source": {
                 "base_url": "${CANN_DOWNLOAD_BASE_URL:-https://ascend-repo.obs.cn-east-2.myhuaweicloud.com/CANN/CANN%20{version}}",
                 "url_template": "{download_base_url}/{package}"
@@ -15,6 +32,9 @@
             "version": "${MINDSTUDIO_JUPYTER_VERSION:-8.2.1}",
             "cache_reuse": "arch_bound",
             "download_script": "4-ascend-torch/download/mindstudio_jupyter.sh",
+            "required_globs": [
+                "mindstudio_insight_jupyterlab-{version}-py3-none-linux_{cpu_arch}.whl"
+            ],
             "source": {
                 "url_template": "https://ascend-repo.obs.cn-east-2.myhuaweicloud.com/MindStudio/MindStudio%208.2.RC1/mindstudio_insight_jupyterlab-{version}-py3-none-linux_{cpu_arch}.whl?response-content-type=application/octet-stream"
             }
@@ -24,8 +44,10 @@
             "version": "${TORCH_VERSION:-2.10.0}",
             "cache_reuse": "arch_bound",
             "download_script": "4-ascend-torch/download/torch_npu.sh",
+            "required_globs": [
+                "torch_npu-*.whl"
+            ],
             "source": {
-                "release_tag": "v26.0.0-pytorch{version}",
                 "url_template": "https://gitcode.com/Ascend/pytorch/releases/download/{release_tag}/{wheel}"
             }
         },

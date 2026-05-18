@@ -22,10 +22,10 @@ def test_log_filename_generation():
 
     for arg in context.npu_targets():
         for device_bound in context.enabled_devices():
-            expected = f"{arg}-{device}.log" if arg in device_variant_indices else f"{arg}.log"
-            actual = log_filename(context, arg, device)
+            expected = f"{arg}-{device_bound}.log" if arg in device_variant_indices else f"{arg}.log"
+            actual = log_filename(context, arg, device_bound)
             status = "✓" if actual == expected else "✗"
-            print(f"{status} arg={arg}, device={device} -> {actual} (期望: {expected})")
+            print(f"{status} arg={arg}, device={device_bound} -> {actual} (期望: {expected})")
             assert actual == expected, f"日志文件名不匹配: {actual} != {expected}"
     
     print("\n✓ 日志文件名生成测试通过")
@@ -44,9 +44,10 @@ def test_log_separation_benefit():
     print("  logs/")
     print("    - 1.log (共用镜像，不区分设备）")
     print("    - 2.log (共用 Python 基础层）")
-    print("    - 4.log (共享 ascend-torch，不区分设备）")
-    print("    - 8-a2.log (a2 设备 CANN ops 层）")
-    print("    - 8-a3.log (a3 设备 CANN ops 层）")
+    print("    - 4-a2.log (a2 ascend-torch 设备层）")
+    print("    - 4-a3.log (a3 ascend-torch 设备层）")
+    print("    - 8-a2.log (a2 设备分叉层）")
+    print("    - 8-a3.log (a3 设备分叉层）")
     print("    - 9-a2.log (a2 推理基线层）")
     print("    - 9-a3.log (a3 推理基线层）")
     
@@ -75,11 +76,12 @@ if __name__ == "__main__":
         print("\n日志文件示例:")
         print("  - 1.log (ubuntu基础镜像）")
         print("  - 2.log (python环境）")
-        print("  - 4.log (共享 ascend-torch）")
-        print("  - 8-a2.log (a2设备的ascend-device）")
-        print("  - 8-a3.log (a3设备的ascend-device）")
-        print("  - 9-a2.log (a2设备的ascend-infer）")
-        print("  - 9-a3.log (a3设备的ascend-infer）")
+        print("  - 4-a2.log (a2设备的ascend-torch）")
+        print("  - 4-a3.log (a3设备的ascend-torch）")
+        print("  - 8-a2.log (a2设备的ascend-infer）")
+        print("  - 8-a3.log (a3设备的ascend-infer）")
+        print("  - 9-a2.log (a2设备的ascend-latest）")
+        print("  - 9-a3.log (a3设备的ascend-latest）")
         
     except AssertionError as e:
         print(f"\n✗ 测试失败: {e}")

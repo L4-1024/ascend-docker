@@ -38,7 +38,6 @@ def test_dependency_manager():
     assert deps["7"] == "6", "Index 7应该依赖index 6"
     assert deps["8"] == "7", "Index 8应该依赖index 7"
     assert deps["9"] == "8", "Index 9应该依赖index 8"
-    assert deps["10"] == "9", "Index 10应该依赖index 9"
     
     npu_targets = get_npu_targets()
     levels = topological_sort_with_levels(npu_targets)
@@ -46,15 +45,14 @@ def test_dependency_manager():
     for i, level in enumerate(levels):
         print(f"  第 {i+1} 层: {level}")
     
-    assert len(levels) == 9, "应该有9个构建层级"
+    assert len(levels) == 8, "应该有8个构建层级"
     
     context = BuildContext(PROJECT_ROOT)
     common, specific = classify_images_by_device(npu_targets, context.enabled_devices())
     print(f"共用镜像: {common}")
     print(f"设备专用镜像: {specific}")
     
-    assert "1" in common, "Index 1应该是共用镜像"
-    for index in ["2", "4", "5", "6", "7"]:
+    for index in ["1", "2"]:
         assert index in common, f"Index {index}应该是共用镜像"
     for index in get_device_variant_indices():
         assert index in specific["a2"], f"Index {index}应该是a2设备专用镜像"

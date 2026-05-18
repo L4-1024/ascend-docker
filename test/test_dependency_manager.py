@@ -41,9 +41,9 @@ class TestDependencyManager(unittest.TestCase):
         """测试架构目标组由配置推导"""
         self.assertEqual(get_public_targets(), ["gpu", "npu"])
         self.assertEqual(get_public_target_indices("gpu"), ["1", "2", "3"])
-        self.assertEqual(get_npu_targets(), ["1", "2", "4", "5", "6", "7", "8", "9", "10"])
-        self.assertEqual(get_device_variant_indices(), ["8", "9", "10"])
-        self.assertEqual(get_release_indices(), ["10"])
+        self.assertEqual(get_npu_targets(), ["1", "2", "4", "5", "6", "7", "8", "9"])
+        self.assertEqual(get_device_variant_indices(), ["4", "5", "6", "7", "8", "9"])
+        self.assertEqual(get_release_indices(), ["9"])
 
 if __name__ == "__main__":
     unittest.main()

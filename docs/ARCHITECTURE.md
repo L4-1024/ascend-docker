@@ -13,13 +13,12 @@ ascend-docker 项目采用模块化、分层的架构设计，围绕昇腾硬件
 | 1 | 基础层 | Ubuntu 操作系统 | dockerfiles/1-ubuntu.dockerfile |
 | 2 | 环境层 | Python 环境 | dockerfiles/2-python.dockerfile |
 | 3 | CUDA层 | CUDA PyTorch 环境 | dockerfiles/3-cuda-torch.dockerfile |
-| 4 | 核心层 | Ascend Torch 环境，共享 CANN toolkit/NNAL 与 NPU torch 栈 | dockerfiles/4-ascend-torch.dockerfile |
-| 5 | 框架层 | Ascend Mind 环境 | dockerfiles/5-ascend-mind.dockerfile |
-| 6 | Agent 工具层 | Ascend Agent 基础工具层 | dockerfiles/6-ascend-agent.dockerfile |
-| 7 | Runtime 共享层 | Ascend runtime 共享基础层 | dockerfiles/7-ascend-runtime-base.dockerfile |
-| 8 | 设备 CANN ops 层 | A2/A3/A5 设备 ops 薄层 | dockerfiles/8-ascend-device.dockerfile |
-| 9 | 推理基线层 | Ascend Infer 推理环境 | dockerfiles/9-ascend-infer.dockerfile |
-| 10 | Latest 补丁发布层 | latest 增量修补和最终发布镜像 | dockerfiles/10-ascend-latest.dockerfile |
+| 4 | 核心设备层 | Ascend Torch 环境，设备相关 NPU 构建起点 | dockerfiles/4-ascend-torch.dockerfile |
+| 5 | 框架设备层 | Ascend Mind 环境 | dockerfiles/5-ascend-mind.dockerfile |
+| 6 | Agent 工具设备层 | Ascend Agent 基础工具层 | dockerfiles/6-ascend-agent.dockerfile |
+| 7 | Runtime 设备层 | Ascend runtime 基础层 | dockerfiles/7-ascend-runtime-base.dockerfile |
+| 8 | 推理基线层 | Ascend Infer 推理环境 | dockerfiles/8-ascend-infer.dockerfile |
+| 9 | Latest 补丁发布层 | latest 增量修补和最终发布镜像 | dockerfiles/9-ascend-latest.dockerfile |
 
 ### 1.2 整体架构图
 
@@ -31,7 +30,7 @@ ascend-docker 项目采用模块化、分层的架构设计，围绕昇腾硬件
 
 工程同时维护两个正交维度：
 
-- **架构维度**：Docker `TARGETARCH` 使用 `amd64` 和 `arm64`；工具层通过 `config/manifests/architecture.json` 映射到 CPU 名称 `x86_64` / `aarch64`。Node 归档名、Rust target 等软件专属架构命名归属到对应 artifact 配置。
+- **架构维度**：Docker `TARGETARCH` 使用 `amd64` 和 `arm64`；工具层通过 `config/manifests/architecture.json` 映射到 CPU 名称 `x86_64` / `aarch64`。Node 归档名、Rust target 等软件专属架构命名归属到对应下载脚本。
 - **设备维度**：`config/manifests/devices.json` 定义 `a2`、`a3`、`a5` 的 CANN ops 包名、SOC 版本、发布后缀和启用状态。
 
 默认不指定 `--arch` 时，`scripts/image_planner.py` 生成：
@@ -44,9 +43,9 @@ docker buildx build --platform linux/amd64,linux/arm64 --push ...
 
 设备展开由 `device_variant` 控制。当前 NPU 链路中：
 
-- `1,2,4,5,6,7` 是跨 A2/A3/A5 共享层，最大化 OS、Python、CANN toolkit/NNAL、torch、训练框架、agent 工具和 runtime 基础缓存复用。
-- `8,9,10` 带有 `device_variant`，会按 `a2`、`a3`、`a5` 分别生成构建计划和日志。设备分叉从 `8-ascend-device` 开始，只安装设备 ops；后续推理和 latest 层继承对应设备基础镜像。
-- 只有 `10-ascend-latest` 设置 `release_image` / `release_latest`，负责发布 `ascend-{device}-ubuntu:{tag}` 和 `latest`。
+- `1,2` 是跨 A2/A3/A5 共享层，最大化 OS、Python 基础缓存复用。
+- `4,5,6,7,8,9` 带有 `device_variant`，会按 `a2`、`a3`、`a5` 分别生成构建计划和日志。设备分叉从 `4-ascend-torch` 开始；第 4 层准备并安装 device ops，不再保留单独的 ascend-device 层。
+- 只有 `9-ascend-latest` 设置 `release_image` / `release_latest`，负责发布 `ascend-{device}-ubuntu:{tag}` 和 `latest`。
 
 ### 1.4 Buildx 与 COPY 数据流
 
@@ -91,13 +90,12 @@ Artifact 到 Dockerfile 层的归属由 `config/artifacts/<layer>/download.json`
 | 1 | `1-ubuntu.dockerfile` | `uv`, `rustup`, `nodejs` |
 | 2 | `2-python.dockerfile` | `miniforge` |
 | 3 | `3-cuda-torch.dockerfile` | 无 |
-| 4 | `4-ascend-torch.dockerfile` | `cann_common`, `torch_cpu`, `torchvision_cpu`, `torchaudio_cpu`, `diffusers`, `mindstudio_jupyter`, `torch_npu`, `onnxruntime_cann`, `torchvision_npu`, `torchcodec`, `yunchang` |
+| 4 | `4-ascend-torch.dockerfile` | `cann_common`, `cann_device_ops`, `torch_cpu`, `torchvision_cpu`, `torchaudio_cpu`, `diffusers`, `mindstudio_jupyter`, `torch_npu`, `onnxruntime_cann`, `torchvision_npu`, `torchcodec`, `yunchang` |
 | 5 | `5-ascend-mind.dockerfile` | `mindie_sd`, `mindspeed`, `mindspeed_mm` |
 | 6 | `6-ascend-agent.dockerfile` | `sii` |
 | 7 | `7-ascend-runtime-base.dockerfile` | 无 |
-| 8 | `8-ascend-device.dockerfile` | `cann_device_ops` |
-| 9 | `9-ascend-infer.dockerfile` | `triton_ascend`, `sgl_kernel_npu`, `sglang`, `vllm`, `vllm_ascend`, `mindstudio_service_profiler` |
-| 10 | `10-ascend-latest.dockerfile` | 无 |
+| 8 | `8-ascend-infer.dockerfile` | `triton_ascend`, `sgl_kernel_npu`, `sglang`, `vllm`, `vllm_ascend`, `mindstudio_service_profiler` |
+| 9 | `9-ascend-latest.dockerfile` | 无 |
 
 ### 2.3 依赖管理
 

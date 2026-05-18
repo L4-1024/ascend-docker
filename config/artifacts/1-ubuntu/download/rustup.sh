@@ -3,11 +3,11 @@ set -euo pipefail
 
 source "${PROJECT_ROOT}/config/artifacts/download-common.sh"
 
-rust_target="${ARTIFACT_CONTEXT_TARGET:-}"
-if [ -z "$rust_target" ]; then
-  echo "missing rust target for CPU_ARCH=${CPU_ARCH}" >&2
-  exit 1
-fi
+case "${CPU_ARCH}" in
+  x86_64) rust_target="x86_64-unknown-linux-gnu" ;;
+  aarch64) rust_target="aarch64-unknown-linux-gnu" ;;
+  *) echo "unsupported CPU_ARCH: ${CPU_ARCH}" >&2; exit 1 ;;
+esac
 
 cache_dir="${ARTIFACT_CACHE_DIR}"
 rustc_bin="${cache_dir}/rust/bin/rustc"
@@ -20,10 +20,14 @@ fi
 work_dir="$(mktemp -d)"
 trap 'rm -rf "${work_dir}"' EXIT
 
-IFS=',' read -r -a dist_base_urls <<< "${DOWNLOAD_DIST_BASE_URLS:-}"
-if [ "${#dist_base_urls[@]}" -eq 0 ]; then
-  dist_base_urls=("https://static.rust-lang.org/dist")
-fi
+dist_base_urls=(
+  "https://repo.huaweicloud.com/rustup/dist"
+  "https://mirrors.tuna.tsinghua.edu.cn/rustup/dist"
+  "https://mirrors.sjtug.sjtu.edu.cn/rust-static/dist"
+  "https://mirrors.aliyun.com/rustup/dist"
+  "https://rsproxy.cn/dist"
+  "https://static.rust-lang.org/dist"
+)
 
 manifest_path="${work_dir}/channel-rust-stable-${rust_target}.toml"
 archive_path="${work_dir}/rust-stable-${rust_target}.tar.xz"

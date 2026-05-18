@@ -8,6 +8,7 @@ import json
 import re
 import sys
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
@@ -64,11 +65,14 @@ from artifacts import (
     source_artifact_cache_reuse,
     supported_prepare_steps,
     supported_cpu_arches,
+    list_prepare_artifacts,
 )
 from artifacts import (
     _build_source_wheel_artifact,
+    build_source_wheel_artifacts,
     _download_cpu_arch_file,
     _download_pip_wheel_artifact,
+    _artifact_required_patterns,
     _run_direct_download_artifact,
 )
 
@@ -132,12 +136,18 @@ class TestBuildScript(unittest.TestCase):
         context = BuildContext(_PROJECT_ROOT)
 
         python_plan = create_image_build_plan(context, "2", arch="amd64", device="a2")
-        infer_plan = create_image_build_plan(context, "9", arch="amd64", device="a2")
+        infer_plan = create_image_build_plan(context, "8", arch="amd64", device="a2")
 
         self.assertEqual(
             python_plan.dest_image,
             "swr.cn-north-4.myhuaweicloud.com/ascend-sact/python:v4.0",
         )
+        torch_plan = create_image_build_plan(context, "4", arch="amd64", device="a2")
+        self.assertEqual(
+            torch_plan.dest_image,
+            "swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-torch-a2:v4.0",
+        )
+        self.assertEqual(torch_plan.log_filename, "4-a2.log")
         self.assertEqual(
             infer_plan.dest_image,
             "swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-infer-a2:v4.0",
@@ -179,8 +189,24 @@ class TestBuildScript(unittest.TestCase):
         plan = dry_run_plan(["8"], "amd64", ["a2"])
         self.assertEqual(plan["targets"], ["8"])
         self.assertEqual(plan["device_variant_targets"], ["8"])
-        self.assertIn("cann_device_ops", plan["plans"][0]["prepare"])
+        self.assertEqual(
+            plan["plans"][0]["prepare"],
+            [
+                "triton_ascend",
+                "sgl_kernel_npu",
+                "sglang",
+                "vllm",
+                "vllm_ascend",
+                "mindstudio_service_profiler",
+            ],
+        )
         self.assertEqual(plan["plans"][0]["log_filename"], "8-a2.log")
+
+        torch_plan = dry_run_plan(["4"], "amd64", ["a2"])
+        self.assertEqual(torch_plan["common_targets"], [])
+        self.assertEqual(torch_plan["device_variant_targets"], ["4"])
+        self.assertIn("cann_device_ops", torch_plan["plans"][0]["prepare"])
+        self.assertEqual(torch_plan["plans"][0]["log_filename"], "4-a2.log")
 
     def test_force_flag_is_passed_to_parallel_build(self):
         """测试 --force 会传入并行构建执行层"""
@@ -193,7 +219,7 @@ class TestBuildScript(unittest.TestCase):
     def test_source_artifact_tasks_are_deduplicated_across_devices(self):
         """测试源码 wheel 预构建按架构和产物去重，不按 a2/a3/a5 重复"""
         context = BuildContext(_PROJECT_ROOT)
-        tasks = source_artifact_prepare_tasks(context, ["4", "5", "9"], None, ["a2", "a3", "a5"])
+        tasks = source_artifact_prepare_tasks(context, ["4", "5", "8"], None, ["a2", "a3", "a5"])
 
         arch_bound_keys = [
             (task["cpu_arch"], task["steps"][0])
@@ -248,6 +274,7 @@ class TestBuildScript(unittest.TestCase):
             "download_script",
             "package",
             "wheel_glob",
+            "required_globs",
         }
         source_wheel_top_level = {
             "version",
@@ -283,6 +310,11 @@ class TestBuildScript(unittest.TestCase):
                 self.assertIn(artifact.get("method"), DOWNLOAD_ARTIFACT_METHODS, name)
                 self.assertIn(artifact.get("cache_reuse"), CACHE_REUSE_MODES, name)
                 self.assertNotIn("output", artifact, name)
+                source = artifact.get("source", {})
+                self.assertFalse(
+                    set(source) - {"url", "url_template", "base_url"},
+                    f"{filename}:{name} has script-specific source keys {set(source) - {'url', 'url_template', 'base_url'}}",
+                )
                 if artifact.get("method") == "url":
                     self.assertIn("download_script", artifact, name)
                     download_script = artifact["download_script"]
@@ -293,7 +325,7 @@ class TestBuildScript(unittest.TestCase):
                         os.path.exists(os.path.join(_PROJECT_ROOT, "config", "artifacts", download_script)),
                         f"{filename}:{name} download_script file is missing: {download_script}",
                     )
-                self.assertNotIn("type", artifact.get("source", {}), name)
+                self.assertNotIn("type", source, name)
             for name, artifact in data.get("source_wheel_artifacts", {}).items():
                 unexpected = set(artifact) - source_wheel_top_level
                 self.assertFalse(unexpected, f"{filename}:{name} has invalid source wheel keys {unexpected}")
@@ -321,12 +353,13 @@ class TestBuildScript(unittest.TestCase):
                 self.assertNotIn("output", artifact, name)
                 self.assertNotIn("build", artifact, name)
 
-    def test_each_layer_has_artifact_script_directory(self):
-        """测试每个 Dockerfile 层都有独立的 artifact 脚本目录。"""
+    def test_artifact_layers_have_script_directories(self):
+        """测试声明了 artifact 的 Dockerfile 层都有独立脚本目录。"""
         context = BuildContext(_PROJECT_ROOT)
         for layer in context.config_data:
             layer_dir = f"{layer['index']}-{layer['name']}"
             artifact_dir = os.path.join(_PROJECT_ROOT, "config", "artifacts", layer_dir)
+
             self.assertTrue(os.path.isdir(artifact_dir), layer_dir)
             self.assertTrue(os.path.isdir(os.path.join(artifact_dir, "download")), layer_dir)
             self.assertTrue(os.path.isdir(os.path.join(artifact_dir, "build")), layer_dir)
@@ -463,6 +496,29 @@ class TestBuildScript(unittest.TestCase):
             ],
         )
 
+    def test_multi_arch_artifact_prepare_tasks_are_ordered_by_artifact(self):
+        """测试未指定架构时按软件顺序交错准备 amd64/arm64，而不是先完整 amd64 再 arm64"""
+        from build import artifact_prepare_tasks
+
+        context = BuildContext(_PROJECT_ROOT)
+        tasks = artifact_prepare_tasks(context, ["4"], None, ["a2"])
+        first_six = [
+            (task["steps"][0], task["cpu_arch"], task["device"])
+            for task in tasks[:6]
+        ]
+
+        self.assertEqual(
+            first_six,
+            [
+                ("cann_common", "x86_64", "common"),
+                ("cann_common", "aarch64", "common"),
+                ("cann_device_ops", "x86_64", "a2"),
+                ("cann_device_ops", "aarch64", "a2"),
+                ("mindstudio_jupyter", "x86_64", "common"),
+                ("mindstudio_jupyter", "aarch64", "common"),
+            ],
+        )
+
     def test_prepare_artifacts_deduplicates_direct_downloads_across_devices(self):
         """测试普通下载类缓存也按作用域去重后预热"""
         context = BuildContext(_PROJECT_ROOT)
@@ -477,35 +533,64 @@ class TestBuildScript(unittest.TestCase):
 
         self.assertIn(("x86_64", "common", "cann_common"), keys)
         self.assertIn(("x86_64", "common", "triton_ascend"), keys)
+        self.assertIn(("x86_64", "a2", "cann_device_ops"), keys)
+        self.assertIn(("x86_64", "a3", "cann_device_ops"), keys)
+        self.assertIn(("x86_64", "a5", "cann_device_ops"), keys)
         self.assertIn(("x86_64", "a2", "vllm_ascend"), keys)
         self.assertIn(("x86_64", "a3", "vllm_ascend"), keys)
         self.assertIn(("x86_64", "a5", "vllm_ascend"), keys)
 
-    def test_prepare_source_artifacts_runs_source_layers_once_per_arch(self):
-        """测试统一预构建按目标层和架构准备，具体步骤由入口内部读取"""
+    def test_prepare_source_artifacts_batches_layer_source_artifacts_per_arch(self):
+        """测试未指定架构时，同层源码产物按架构批量进入一个构建容器"""
         calls = []
 
-        def fake_prepare(index, arch, device="a2", steps=None):
-            calls.append((index, arch, device))
+        def fake_build_source_wheels(steps, arch, device="a2"):
+            calls.append((tuple(steps), arch, device))
 
-        with patch("build.prepare_build_dependencies", side_effect=fake_prepare):
+        with patch("build.build_source_wheel_artifacts", side_effect=fake_build_source_wheels):
             prepare_source_artifacts(BuildContext(_PROJECT_ROOT), ["4"], None, ["a2", "a3", "a5"])
 
-        self.assertEqual(calls, [(4, "x86_64", "a2"), (4, "aarch64", "a2")])
+        self.assertEqual(
+            calls[:2],
+            [
+                (("onnxruntime_cann", "torchvision_npu", "torchcodec", "yunchang"), "x86_64", "a2"),
+                (("onnxruntime_cann", "torchvision_npu", "torchcodec", "yunchang"), "aarch64", "a2"),
+            ],
+        )
+
+    def test_prepare_source_artifacts_runs_multi_arch_builds_concurrently(self):
+        """测试同层源码产物的多架构构建并发提交给 buildx"""
+        started = {}
+
+        def fake_build_source_wheels(steps, arch, device="a2"):
+            del steps, device
+            started[arch] = time.monotonic()
+            time.sleep(0.05)
+
+        with patch("build.build_source_wheel_artifacts", side_effect=fake_build_source_wheels), \
+                patch.dict(os.environ, {"SOURCE_ARTIFACT_ARCH_WORKERS": "2"}, clear=False):
+            begin = time.monotonic()
+            prepare_source_artifacts(BuildContext(_PROJECT_ROOT), ["4"], None, ["a2"])
+            elapsed = time.monotonic() - begin
+
+        self.assertIn("x86_64", started)
+        self.assertIn("aarch64", started)
+        self.assertLess(abs(started["x86_64"] - started["aarch64"]), 0.04)
+        self.assertLess(elapsed, 0.09)
 
     def test_prepare_source_artifacts_uses_same_layer_prepare_entrypoint(self):
         """测试源码预构建不再传额外步骤或开关"""
         calls = []
 
-        def fake_prepare(index, arch, device="a2", steps=None):
-            calls.append((index, arch, device))
+        def fake_build_source_wheels(steps, arch, device="a2"):
+            calls.append((tuple(steps), arch, device))
 
         context = BuildContext(_PROJECT_ROOT)
         with patch.object(context, "prepare_steps", return_value=["torchcodec"]):
-            with patch("build.prepare_build_dependencies", side_effect=fake_prepare):
+            with patch("build.build_source_wheel_artifacts", side_effect=fake_build_source_wheels):
                 prepare_source_artifacts(context, ["4"], "amd64", ["a2"])
 
-        self.assertEqual(calls, [(4, "x86_64", "a2")])
+        self.assertEqual(calls, [(("torchcodec",), "x86_64", "a2")])
 
     def test_prepare_artifacts_runs_deduplicated_task_list(self):
         """测试统一缓存预热只执行传入的去重任务和对应 artifact step"""
@@ -516,7 +601,7 @@ class TestBuildScript(unittest.TestCase):
 
         tasks = [
             {"target": "4", "device": "common", "cache_reuse": "arch_bound", "cpu_arch": "x86_64", "steps": ["cann_common"]},
-            {"target": "8", "device": "a3", "cache_reuse": "device_bound", "cpu_arch": "x86_64", "steps": ["cann_device_ops"]},
+            {"target": "4", "device": "common", "cache_reuse": "arch_bound", "cpu_arch": "aarch64", "steps": ["torch_npu"]},
         ]
         with patch("build.prepare_build_dependencies", side_effect=fake_prepare):
             prepare_artifacts(BuildContext(_PROJECT_ROOT), tasks, "amd64")
@@ -525,7 +610,7 @@ class TestBuildScript(unittest.TestCase):
             calls,
             [
                 (4, "x86_64", "a2", ("cann_common",)),
-                (8, "x86_64", "a3", ("cann_device_ops",)),
+                (4, "aarch64", "a2", ("torch_npu",)),
             ],
         )
 
@@ -535,6 +620,59 @@ class TestBuildScript(unittest.TestCase):
             prepare_build_dependencies("4", "amd64", "a2", steps=["torch_npu"])
 
         run_prepare_step.assert_called_once_with("torch_npu", "x86_64", "a2")
+
+    def test_prepare_step_skips_script_when_required_cache_exists(self):
+        """测试缓存完整时统一入口直接跳过，不再进入下载脚本内部判断"""
+        cached_file = os.path.join(
+            _PROJECT_ROOT,
+            "tmp",
+            "cann_common",
+            "9.0.0",
+            "amd64",
+            "Ascend-cann-toolkit_9.0.0_linux-amd64.run",
+        )
+
+        def fake_glob(pattern):
+            if pattern.endswith("Ascend-cann-toolkit_9.0.0_linux-amd64.run"):
+                return [cached_file]
+            if pattern.endswith("Ascend-cann-nnal_9.0.0_linux-amd64.run"):
+                return [cached_file.replace("toolkit", "nnal")]
+            return []
+
+        with patch("artifacts.glob.glob", side_effect=fake_glob), \
+                patch("artifacts._valid_cached_file", return_value=True), \
+                patch("artifacts._run_direct_download_artifact") as run_download:
+            prepare_build_dependencies("4", "amd64", "a2", steps=["cann_common"])
+
+        run_download.assert_not_called()
+
+    def test_prepare_build_dependencies_orders_multi_arch_by_artifact(self):
+        """测试直接缓存入口未指定架构时，同一软件先完成 amd64/arm64 再进入下一个软件"""
+        with patch("artifacts._run_prepare_step") as run_prepare_step:
+            prepare_build_dependencies("4", None, "a2", steps=["cann_common", "torch_npu"])
+
+        self.assertEqual(
+            [call.args for call in run_prepare_step.call_args_list],
+            [
+                ("cann_common", "x86_64", "a2"),
+                ("cann_common", "aarch64", "a2"),
+                ("torch_npu", "x86_64", "a2"),
+                ("torch_npu", "aarch64", "a2"),
+            ],
+        )
+
+    def test_prepare_build_dependencies_logs_arch_for_multi_arch_cache_hits(self):
+        """测试多架构缓存命中日志能区分 amd64/arm64"""
+        with patch("artifacts._artifact_cache_exists", return_value=True), \
+                patch("artifacts._run_direct_download_artifact") as run_download, \
+                self.assertLogs("artifacts", level="INFO") as logs:
+            prepare_build_dependencies("1", None, "a2", steps=["uv"])
+
+        output = "\n".join(logs.output)
+        self.assertIn("prepare step uv, current index is 1, cpu archs are x86_64,aarch64, device is a2", output)
+        self.assertIn("uv cache exists, skip prepare step: arch=amd64 device=-", output)
+        self.assertIn("uv cache exists, skip prepare step: arch=arm64 device=-", output)
+        run_download.assert_not_called()
 
     def test_source_artifact_base_image_is_fixed_build_environment(self):
         """测试源码 wheel 构建统一使用固定基础环境，避免跟随当前构建链路波动"""
@@ -574,7 +712,7 @@ class TestBuildScript(unittest.TestCase):
         command = " ".join(plan.docker_cmd)
         self.assertIn("--cache-from type=registry,ref=", command)
         self.assertIn("--cache-to type=registry,ref=", command)
-        self.assertIn(f"build-cache:{context.global_tag}-index4-common-multi", command)
+        self.assertIn(f"build-cache:{context.global_tag}-index4-a2-multi", command)
 
     def test_build_command_disables_registry_cache_with_env(self):
         """测试可通过环境变量关闭 registry cache"""
@@ -671,10 +809,10 @@ class TestBuildScript(unittest.TestCase):
         self.assertNotIn('"node"', architecture)
         self.assertNotIn('"rust_target"', architecture)
         self.assertEqual(
-            direct_download["download_artifacts"]["nodejs"]["source"]["arch_aliases"]["node_arch"],
-            {"x86_64": "x64", "aarch64": "arm64"},
+            direct_download["download_artifacts"]["nodejs"]["source"],
+            {"url_template": "https://nodejs.org/dist/{version}/node-{version}-linux-{node_arch}.tar.xz"},
         )
-        self.assertIn("targets", direct_download["download_artifacts"]["rustup"]["source"])
+        self.assertNotIn("targets", direct_download["download_artifacts"]["rustup"].get("source", {}))
         self.assertNotIn("nodejs", content)
         self.assertNotIn("torch_npu", content)
         self.assertNotIn("triton_ascend", content)
@@ -689,9 +827,9 @@ class TestBuildScript(unittest.TestCase):
 
         self.assertEqual(context.public_targets(), ["gpu", "npu"])
         self.assertEqual(context.target_final_layers("gpu"), ["3"])
-        self.assertEqual(context.target_final_layers("npu"), ["10"])
+        self.assertEqual(context.target_final_layers("npu"), ["9"])
         self.assertEqual(context.public_target_indices("gpu"), ["1", "2", "3"])
-        self.assertEqual(context.public_target_indices("npu"), ["1", "2", "4", "5", "6", "7", "8", "9", "10"])
+        self.assertEqual(context.public_target_indices("npu"), ["1", "2", "4", "5", "6", "7", "8", "9"])
 
     def test_default_cann_version_is_resolved_from_artifacts(self):
         """测试默认 CANN 版本来自 artifact 元数据"""
@@ -703,9 +841,9 @@ class TestBuildScript(unittest.TestCase):
     def test_device_layer_cann_version_is_injected_from_artifacts(self):
         """测试设备层 CANN 版本由 artifact 元数据注入，而不是 npu.json 重复定义"""
         context = BuildContext(_PROJECT_ROOT)
-        raw_layer_args = context.get_config("8").get("arg", {})
-        build_params = context.get_device_build_params("8", "a2")
-        plan = create_image_build_plan(context, "8", arch="amd64", device="a2")
+        raw_layer_args = context.get_config("4").get("arg", {})
+        build_params = context.get_device_build_params("4", "a2")
+        plan = create_image_build_plan(context, "4", arch="amd64", device="a2")
         build_arg_values = [
             plan.docker_cmd[i + 1]
             for i, item in enumerate(plan.docker_cmd[:-1])
@@ -735,6 +873,7 @@ class TestBuildScript(unittest.TestCase):
             context.prepare_steps("4"),
             [
                 "cann_common",
+                "cann_device_ops",
                 "mindstudio_jupyter",
                 "torch_npu",
                 "torch_cpu",
@@ -752,12 +891,6 @@ class TestBuildScript(unittest.TestCase):
         self.assertEqual(
             context.prepare_steps("8"),
             [
-                "cann_device_ops",
-            ],
-        )
-        self.assertEqual(
-            context.prepare_steps("9"),
-            [
                 "triton_ascend",
                 "sgl_kernel_npu",
                 "sglang",
@@ -766,7 +899,7 @@ class TestBuildScript(unittest.TestCase):
                 "mindstudio_service_profiler",
             ],
         )
-        self.assertEqual(context.prepare_steps("10"), [])
+        self.assertEqual(context.prepare_steps("9"), [])
 
     def test_prepare_steps_are_derived_from_artifact_metadata(self):
         """测试 prepare step 支持范围由 artifact 元数据推导，而不是手写分发表"""
@@ -804,6 +937,7 @@ class TestBuildScript(unittest.TestCase):
             [call.args[0] for call in run_prepare_step.call_args_list],
             [
                 "cann_common",
+                "cann_device_ops",
                 "mindstudio_jupyter",
                 "torch_npu",
                 "torch_cpu",
@@ -862,36 +996,78 @@ class TestBuildScript(unittest.TestCase):
         self.assertEqual(env["ARTIFACT_CACHE_VERSION"], "8.5.1")
         self.assertTrue(env["ARTIFACT_CACHE_DIR"].endswith(os.path.join("tmp", "cann_common", "8.5.1", "amd64")))
 
+    def test_list_prepare_artifacts_reports_download_cache_status_from_required_globs(self):
+        """测试脚本下载产物列表通过 required_globs 判断缓存状态，不再显示脚本占位状态"""
+        rows = list_prepare_artifacts(4, "amd64", "a2")
+        cann_ops = next(row for row in rows if row["artifact"] == "cann_device_ops")
+        cann_common = next(row for row in rows if row["artifact"] == "cann_common")
+
+        self.assertIsInstance(cann_ops["cached"], bool)
+        self.assertIsInstance(cann_common["cached"], bool)
+        self.assertIn(
+            "Ascend-cann-910b-ops_9.0.0_linux-x86_64.run",
+            "".join(_artifact_required_patterns("cann_device_ops", DOWNLOAD_ARTIFACTS["cann_device_ops"], "x86_64", "a2")),
+        )
+
+    def test_cann_device_ops_url_uses_resolved_version_base_path(self):
+        """测试 CANN ops 下载 URL 的 base path 正确替换版本号"""
+        calls = []
+
+        def fake_streaming_command(cmd, check=True, env=None):
+            del check
+            calls.append((cmd, env))
+
+        with patch("artifacts._run_streaming_command", side_effect=fake_streaming_command), \
+             patch.dict(os.environ, {"CANN_VERSION": "9.0.0"}, clear=False):
+            _run_direct_download_artifact("cann_device_ops", "x86_64", "a2")
+
+        self.assertEqual(len(calls), 1)
+        command, env = calls[0]
+        self.assertIn("4-ascend-torch/download/cann_device_ops.sh", command)
+        self.assertEqual(
+            env["DOWNLOAD_BASE_URL"],
+            "https://ascend-repo.obs.cn-east-2.myhuaweicloud.com/CANN/CANN%209.0.0",
+        )
+        self.assertEqual(env["DOWNLOAD_URL_TEMPLATE"], "{download_base_url}/{package}")
+        self.assertEqual(env["ARTIFACT_CONTEXT_DEVICE_CANN_OPS_PACKAGE"], "Ascend-cann-910b-ops")
+        self.assertTrue(
+            env["ARTIFACT_CACHE_DIR"].endswith(os.path.join("tmp", "cann_device_ops", "9.0.0", "amd64", "a2"))
+        )
+        self.assertNotIn("{version", env["DOWNLOAD_BASE_URL"])
+
+        with open(os.path.join(_PROJECT_ROOT, "config", "artifacts", "4-ascend-torch", "download", "cann_device_ops.sh"), encoding="utf-8") as f:
+            script = f.read()
+        self.assertIn('target="${cache_dir}/${package}"', script)
+        self.assertNotIn('target="${cache_dir}/ops.run"', script)
+
     def test_ascend_torch_installs_cann_from_local_runfiles(self):
         """测试 CANN 安装不再通过 apt 下载或安装"""
         with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "4-ascend-torch.dockerfile"), encoding="utf-8") as f:
             content = f.read()
 
         self.assertIn("COPY tmp/cann_common/${CANN_VERSION}/${TARGETARCH}/${CANN_PREFIX}*${PACKAGE_SUFFIX} /tmp/cann/", content)
-        self.assertIn('install_run "Ascend-cann-toolkit_${CANN_VERSION}_linux-${TARGETARCH}.run"', content)
+        self.assertIn("COPY tmp/cann_device_ops/${CANN_VERSION}/${TARGETARCH}/${DEVICE}/${CANN_OPS_PACKAGE}${PACKAGE_SUFFIX} /tmp/cann/", content)
+        self.assertIn('install_run "Ascend-cann-toolkit_${CANN_VERSION}_linux-${TARGETARCH}.run" --chip="${CANN_CHIP}"', content)
+        self.assertIn('install_run "${CANN_OPS_PACKAGE}_${CANN_VERSION}_linux-${TARGETARCH}.run"', content)
         self.assertIn('install_run "Ascend-cann-nnal_${CANN_VERSION}_linux-${TARGETARCH}.run"', content)
         self.assertNotIn("ops_pkg=", content)
         self.assertNotIn("ops_run=", content)
+        self.assertNotIn("ops.run", content)
         self.assertNotIn('if [ "${DEVICE}"', content)
         self.assertNotIn("apt-get download", content)
         self.assertNotIn("apt-get install -y --no-install-recommends ascend-cann", content)
 
-    def test_thin_device_layer_owns_cann_ops(self):
-        """测试 CANN ops 保留在独立薄设备层，torch 层不再安装 ops"""
+    def test_ascend_torch_layer_owns_cann_ops(self):
+        """测试 CANN ops 归属第 4 层，工程不再依赖 ascend-device 层"""
         with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "4-ascend-torch.dockerfile"), encoding="utf-8") as f:
             torch_layer = f.read()
-        with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "8-ascend-device.dockerfile"), encoding="utf-8") as f:
-            device_layer = f.read()
 
-        self.assertTrue(os.path.exists(os.path.join(_PROJECT_ROOT, "dockerfiles", "8-ascend-device.dockerfile")))
-        self.assertTrue(os.path.exists(os.path.join(_PROJECT_ROOT, "config", "artifacts", "8-ascend-device")))
+        self.assertFalse(os.path.exists(os.path.join(_PROJECT_ROOT, "dockerfiles", "8-ascend-device.dockerfile")))
+        self.assertFalse(os.path.exists(os.path.join(_PROJECT_ROOT, "config", "artifacts", "8-ascend-device")))
+        self.assertIn("tmp/cann_device_ops/${CANN_VERSION}/${TARGETARCH}/${DEVICE}/${CANN_OPS_PACKAGE}${PACKAGE_SUFFIX}", torch_layer)
+        self.assertIn('install_run "${CANN_OPS_PACKAGE}_${CANN_VERSION}_linux-${TARGETARCH}.run"', torch_layer)
         self.assertNotIn("Ascend-cann-*-ops_", torch_layer)
         self.assertNotIn('install_run "${ops_run}"', torch_layer)
-        self.assertNotIn("910b-ops", torch_layer)
-        self.assertNotIn("A3-ops", torch_layer)
-        self.assertNotIn("950-ops", torch_layer)
-        self.assertIn("COPY tmp/cann_device_ops/${CANN_VERSION}/${TARGETARCH}/${DEVICE}/ops.run", device_layer)
-        self.assertIn("bash /tmp/cann/ops.run --install --force --nox11 --quiet --install-for-all", device_layer)
 
     def test_device_layer_receives_cann_ops_package_from_device_manifest(self):
         """测试 CANN ops 包名前缀从 devices manifest 注入 Docker build args"""
@@ -1086,11 +1262,11 @@ class TestBuildScript(unittest.TestCase):
 
         with open(os.path.join(_PROJECT_ROOT, "requirements", "ascend-infer.txt"), encoding="utf-8") as f:
             infer_requirements = f.read()
-        with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "9-ascend-infer.dockerfile"), encoding="utf-8") as f:
+        with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "8-ascend-infer.dockerfile"), encoding="utf-8") as f:
             infer_dockerfile = f.read()
 
         self.assertEqual(calls[0][1]["CONTAINER_ARCH"], "amd64")
-        self.assertIn("9-ascend-infer/download/triton_ascend.sh", calls[0][0])
+        self.assertIn("8-ascend-infer/download/triton_ascend.sh", calls[0][0])
         self.assertNotIn("triton-ascend==3.2.0", infer_requirements)
         self.assertIn("COPY tmp/triton_ascend/${TRITON_ASCEND_VERSION}/${TARGETARCH}/triton_ascend-*.whl", infer_dockerfile)
         self.assertIn("uv pip install /tmp/triton_ascend-*.whl", infer_dockerfile)
@@ -1111,8 +1287,10 @@ class TestBuildScript(unittest.TestCase):
         """测试 onnxruntime-cann 通过 Docker 构建并导出本地缓存产物"""
         commands = []
 
-        def fake_run_command(command, check=True):
+        def fake_run_command(command, check=True, stream=False, prefix=None):
             del check
+            self.assertTrue(stream)
+            self.assertIn("source:amd64:a2:onnxruntime_cann", prefix)
             commands.append(command)
 
         built_wheel = os.path.join(_PROJECT_ROOT, "tmp", "onnxruntime_cann", "1.24.4", "amd64", "onnxruntime_cann-1.24.4-cp313.whl")
@@ -1135,17 +1313,69 @@ class TestBuildScript(unittest.TestCase):
         self.assertIn("tmp/onnxruntime_cann/1.24.4/amd64", command)
         self.assertIn("--build-arg SOURCE_ARTIFACT=onnxruntime_cann", command)
         self.assertIn("--build-arg SOURCE_ARTIFACT_SCRIPT=4-ascend-torch/build/onnxruntime_cann.sh", command)
+        self.assertIn("--build-arg PYTHON_VERSION=3.13", command)
+        self.assertIn("--build-arg MAMBA_ENV=ascend-torch", command)
+        self.assertIn("--build-arg DEVICE=a2", command)
         self.assertIn("--build-arg SOURCE_REPO=https://gitcode.com/gh_mirrors/on/onnxruntime.git", command)
         self.assertIn("--build-arg SOURCE_REF=v1.24.4", command)
+        self.assertNotIn("PYTHON_VERSION=place_holder", command)
         self.assertNotIn("INSTALL_CANN", command)
         self.assertIn("build-source-artifact.dockerfile", command)
+
+    def test_source_artifact_batch_skips_cached_members(self):
+        """测试批量源码构建只把未缓存的 artifact 放入 buildx manifest"""
+        commands = []
+        cached_wheel = os.path.join(
+            _PROJECT_ROOT,
+            "tmp",
+            "onnxruntime_cann",
+            "1.24.4",
+            "amd64",
+            "onnxruntime_cann-1.24.4-cp313.whl",
+        )
+        built_wheel = os.path.join(
+            _PROJECT_ROOT,
+            "tmp",
+            "torchcodec",
+            "0.10.0",
+            "amd64",
+            "torchcodec-0.10.0-cp313.whl",
+        )
+
+        def fake_glob(pattern):
+            if pattern.endswith("onnxruntime_cann-*.whl"):
+                return [cached_wheel]
+            if pattern.endswith("torchcodec-*.whl") and commands:
+                return [built_wheel]
+            return []
+
+        def fake_run_command(command, check=True, stream=False, prefix=None):
+            del check
+            self.assertTrue(stream)
+            self.assertIn("source:amd64:a2:torchcodec", prefix)
+            self.assertNotIn("onnxruntime_cann", prefix)
+            commands.append(command)
+
+        with patch("artifacts._valid_wheel", side_effect=lambda path: path in {cached_wheel, built_wheel}), \
+                patch("artifacts.glob.glob", side_effect=fake_glob), \
+                patch("artifacts.os.makedirs"), \
+                patch("artifacts._run_command", side_effect=fake_run_command):
+            build_source_wheel_artifacts(["onnxruntime_cann", "torchcodec"], "x86_64", "a2")
+
+        self.assertEqual(len(commands), 1)
+        command = commands[0]
+        self.assertIn("--build-arg SOURCE_ARTIFACT=torchcodec", command)
+        self.assertIn('"name":"torchcodec"', command)
+        self.assertNotIn('"name":"onnxruntime_cann"', command)
 
     def test_multi_wheel_source_artifact_requires_each_wheel_family(self):
         """测试多 wheel 源码产物需要每类原始 wheel 都存在"""
         commands = []
 
-        def fake_run_command(command, check=True):
+        def fake_run_command(command, check=True, stream=False, prefix=None):
             del check
+            self.assertTrue(stream)
+            self.assertIn("source:amd64:a2:sgl_kernel_npu", prefix)
             commands.append(command)
 
         deep_ep_wheel = os.path.join(_PROJECT_ROOT, "tmp", "sgl_kernel_npu", "latest", "amd64", "deep_ep-0.1.0.whl")
@@ -1169,7 +1399,7 @@ class TestBuildScript(unittest.TestCase):
         command = commands[0]
         self.assertIn("tmp/sgl_kernel_npu/latest/amd64", command)
         self.assertIn("--build-arg SOURCE_ARTIFACT=sgl_kernel_npu", command)
-        self.assertIn("--build-arg SOURCE_ARTIFACT_SCRIPT=9-ascend-infer/build/sgl_kernel_npu.sh", command)
+        self.assertIn("--build-arg SOURCE_ARTIFACT_SCRIPT=8-ascend-infer/build/sgl_kernel_npu.sh", command)
 
     def test_artifacts_public_api_exposes_prepare_and_metadata(self):
         """测试 artifacts 对外暴露准备入口和只读元数据查询"""
@@ -1198,7 +1428,7 @@ class TestBuildScript(unittest.TestCase):
         self.assertIn("1-ubuntu/download/rustup.sh", command)
         self.assertEqual(env["ARTIFACT_CACHE_VERSION"], "stable")
         self.assertTrue(env["ARTIFACT_CACHE_DIR"].endswith(os.path.join("tmp", "rustup", "stable", "amd64")))
-        self.assertEqual(env["ARTIFACT_CONTEXT_TARGET"], "x86_64-unknown-linux-gnu")
+        self.assertNotIn("ARTIFACT_CONTEXT_TARGET", env)
         self.assertNotIn("docker buildx build", command)
 
     def test_downloads_stream_progress_to_terminal(self):
@@ -1217,12 +1447,12 @@ class TestBuildScript(unittest.TestCase):
         """测试 memfabric 依赖切换到 memfabric-zbal"""
         with open(os.path.join(_PROJECT_ROOT, "requirements", "ascend-infer.txt"), encoding="utf-8") as f:
             infer_requirements = f.read()
-        with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "9-ascend-infer.dockerfile"), encoding="utf-8") as f:
+        with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "8-ascend-infer.dockerfile"), encoding="utf-8") as f:
             infer_dockerfile = f.read()
 
         self.assertIn("memfabric-zbal==1.1.0", infer_requirements)
         self.assertNotIn("memfabric-hybrid", infer_requirements)
-        with open(os.path.join(_PROJECT_ROOT, "config", "artifacts", "9-ascend-infer", "build", "vllm_ascend.sh"), encoding="utf-8") as f:
+        with open(os.path.join(_PROJECT_ROOT, "config", "artifacts", "8-ascend-infer", "build", "vllm_ascend.sh"), encoding="utf-8") as f:
             vllm_ascend_script = f.read()
         self.assertIn("s/^memfabric_hybrid$/memfabric-zbal==1.1.0/", vllm_ascend_script)
 
@@ -1238,7 +1468,7 @@ class TestBuildScript(unittest.TestCase):
 
     def test_rust_toolchain_prefers_huaweicloud_before_rsproxy(self):
         """Rust 离线下载默认优先华为云镜像，rsproxy 仅作为后置 fallback。"""
-        with open(os.path.join(_PROJECT_ROOT, "config", "artifacts", "1-ubuntu", "download.json"), encoding="utf-8") as f:
+        with open(os.path.join(_PROJECT_ROOT, "config", "artifacts", "1-ubuntu", "download", "rustup.sh"), encoding="utf-8") as f:
             content = f.read()
 
         huaweicloud_index = content.index("https://repo.huaweicloud.com/rustup/dist")
@@ -1335,7 +1565,7 @@ class TestBuildScript(unittest.TestCase):
         self.assertNotIn("https://pypi.org/simple", content)
         self.assertIn("download.pytorch.org/whl/cpu", content)
 
-        with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "9-ascend-infer.dockerfile"), encoding="utf-8") as f:
+        with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "8-ascend-infer.dockerfile"), encoding="utf-8") as f:
             infer_content = f.read()
         self.assertNotIn("UV_HTTP_TIMEOUT=120", infer_content)
 
@@ -1383,9 +1613,8 @@ class TestBuildScript(unittest.TestCase):
             "5-ascend-mind.dockerfile",
             "6-ascend-agent.dockerfile",
             "7-ascend-runtime-base.dockerfile",
-            "8-ascend-device.dockerfile",
-            "9-ascend-infer.dockerfile",
-            "10-ascend-latest.dockerfile",
+            "8-ascend-infer.dockerfile",
+            "9-ascend-latest.dockerfile",
         ):
             with open(os.path.join(_PROJECT_ROOT, "dockerfiles", filename), encoding="utf-8") as f:
                 content = f.read().rstrip()
@@ -1397,7 +1626,7 @@ class TestBuildScript(unittest.TestCase):
 
     def test_late_npu_layers_do_not_install_apt_packages(self):
         """测试后续 NPU 层不再安装通用 apt 包"""
-        for dockerfile in ("4-ascend-torch.dockerfile", "5-ascend-mind.dockerfile", "8-ascend-device.dockerfile", "9-ascend-infer.dockerfile"):
+        for dockerfile in ("4-ascend-torch.dockerfile", "5-ascend-mind.dockerfile", "8-ascend-infer.dockerfile"):
             with open(os.path.join(_PROJECT_ROOT, "dockerfiles", dockerfile), encoding="utf-8") as f:
                 content = f.read()
 
@@ -1408,7 +1637,7 @@ class TestBuildScript(unittest.TestCase):
         with open(os.path.join(_PROJECT_ROOT, "requirements", "npu.txt"), encoding="utf-8") as f:
             common_manifest = f.read()
         common_requirements = read_requirement_closure("npu.txt")
-        with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "9-ascend-infer.dockerfile"), encoding="utf-8") as f:
+        with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "8-ascend-infer.dockerfile"), encoding="utf-8") as f:
             infer_dockerfile = f.read()
 
         self.assertIn("-r npu-dev-tools.txt", common_manifest)
@@ -1435,8 +1664,9 @@ class TestBuildScript(unittest.TestCase):
         self.assertIn("ARG SOURCE_ARTIFACT", source_build_dockerfile)
         self.assertIn("ARG SOURCE_ARTIFACT_SCRIPT", source_build_dockerfile)
         self.assertIn("ARG SOURCE_REPO", source_build_dockerfile)
-        self.assertIn("git clone", source_build_dockerfile)
-        self.assertIn("/usr/local/bin/build-source-artifact.sh", source_build_dockerfile)
+        self.assertIn("SOURCE_ARTIFACT_MANIFEST", source_build_dockerfile)
+        self.assertIn('"git", "clone"', source_build_dockerfile)
+        self.assertIn("/usr/local/share/source-artifacts", source_build_dockerfile)
         self.assertNotIn("INSTALL_CANN", source_build_dockerfile)
         self.assertNotIn("Ascend-cann-toolkit_", source_build_dockerfile)
         self.assertNotIn("Ascend-cann-nnal_", source_build_dockerfile)
@@ -1454,7 +1684,7 @@ class TestBuildScript(unittest.TestCase):
         """测试源码编译 wheel 统一从 tmp 缓存消费"""
         with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "5-ascend-mind.dockerfile"), encoding="utf-8") as f:
             mind_dockerfile = f.read()
-        with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "9-ascend-infer.dockerfile"), encoding="utf-8") as f:
+        with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "8-ascend-infer.dockerfile"), encoding="utf-8") as f:
             infer_dockerfile = f.read()
 
         self.assertIn("COPY tmp/mindie_sd/${MINDIE_VERSION}/${TARGETARCH}/mindiesd-*.whl", mind_dockerfile)
@@ -1509,7 +1739,7 @@ class TestBuildScript(unittest.TestCase):
         common_requirements = read_requirement_closure("npu.txt")
         with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "5-ascend-mind.dockerfile"), encoding="utf-8") as f:
             mind_dockerfile = f.read()
-        with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "9-ascend-infer.dockerfile"), encoding="utf-8") as f:
+        with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "8-ascend-infer.dockerfile"), encoding="utf-8") as f:
             infer_dockerfile = f.read()
 
         self.assertFalse(os.path.exists(os.path.join(_PROJECT_ROOT, "requirements", "npu-runtime.txt")))
@@ -1575,18 +1805,18 @@ class TestBuildScript(unittest.TestCase):
     def test_final_release_image_name_stays_unchanged(self):
         """测试最终发布层保持 release 镜像命名"""
         context = BuildContext(_PROJECT_ROOT)
-        infer_plan = create_image_build_plan(context, "9", arch="amd64", device="a2")
-        release_plan = create_image_build_plan(context, "10", arch="amd64", device="a2")
+        infer_plan = create_image_build_plan(context, "8", arch="amd64", device="a2")
+        release_plan = create_image_build_plan(context, "9", arch="amd64", device="a2")
 
         self.assertNotIn("/ascend-a2-ubuntu:", infer_plan.dest_image)
         self.assertIn("/ascend-a2-ubuntu:", release_plan.dest_image)
         self.assertNotIn("latest-patch", release_plan.dest_image)
-        self.assertTrue(release_plan.dockerfile.endswith("dockerfiles/10-ascend-latest.dockerfile"))
+        self.assertTrue(release_plan.dockerfile.endswith("dockerfiles/9-ascend-latest.dockerfile"))
         self.assertIn("swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:latest", release_plan.docker_cmd)
 
     def test_latest_layer_is_thin_patch_layer(self):
-        """测试第 10 层只做轻量 latest 增量修补"""
-        with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "10-ascend-latest.dockerfile"), encoding="utf-8") as f:
+        """测试第 9 层只做轻量 latest 增量修补"""
+        with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "9-ascend-latest.dockerfile"), encoding="utf-8") as f:
             latest_dockerfile = f.read()
 
         self.assertIn("COPY requirements/latest.txt ${REQUIREMENTS_DIR}/latest.txt", latest_dockerfile)

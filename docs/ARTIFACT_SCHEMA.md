@@ -65,32 +65,11 @@ Download artifacts prepare existing files under `tmp/` before Docker build.
         "url": "https://example.invalid/file.bin",
 
         // Template URL. Available variables include version, cpu_arch,
-        // container_arch, wheel, package, device, device_<field>, and values
-        // from arch_aliases.
+        // container_arch, wheel, package, device, and device_<field>.
         "url_template": "https://example.invalid/{version}/{wheel}",
 
         // Base URL used by url_template through {download_base_url}.
-        "base_url": "https://example.invalid/releases",
-
-        // Ordered dist mirrors for artifact-specific download scripts.
-        "dist_base_urls": ["https://repo.huaweicloud.com/rustup/dist"],
-
-        // Artifact-bound architecture aliases exposed to templates.
-        "arch_aliases": {
-          "node_arch": {
-            "x86_64": "x64",
-            "aarch64": "arm64"
-          }
-        },
-
-        // Rust target triples keyed by CPU architecture.
-        "targets": {
-          "x86_64": "x86_64-unknown-linux-gnu",
-          "aarch64": "aarch64-unknown-linux-gnu"
-        },
-
-        // Release tag or other URL-template variable.
-        "release_tag": "v1.0.0"
+        "base_url": "https://example.invalid/releases"
       },
 
       // Required for "pip_wheel". Python package requirement and cache

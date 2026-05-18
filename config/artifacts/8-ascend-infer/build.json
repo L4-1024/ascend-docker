@@ -6,7 +6,7 @@
             "repo": {
                 "url": "https://gitcode.com/leland17/sgl-kernel-npu.git"
             },
-            "build_script": "9-ascend-infer/build/sgl_kernel_npu.sh",
+            "build_script": "8-ascend-infer/build/sgl_kernel_npu.sh",
             "wheel": {
                 "glob": "*.whl",
                 "required_globs": [
@@ -22,7 +22,7 @@
                 "url": "https://gitcode.com/GitHub_Trending/sg/sglang.git",
                 "ref": "{version}"
             },
-            "build_script": "9-ascend-infer/build/sglang.sh",
+            "build_script": "8-ascend-infer/build/sglang.sh",
             "wheel": {
                 "glob": "sglang-*.whl"
             }
@@ -34,7 +34,7 @@
                 "url": "https://gitcode.com/GitHub_Trending/vl/vllm.git",
                 "ref": "{version}"
             },
-            "build_script": "9-ascend-infer/build/vllm.sh",
+            "build_script": "8-ascend-infer/build/vllm.sh",
             "wheel": {
                 "glob": "vllm-*.whl"
             }
@@ -46,7 +46,7 @@
                 "url": "https://gitcode.com/gh_mirrors/vl/vllm-ascend.git",
                 "ref": "{version}"
             },
-            "build_script": "9-ascend-infer/build/vllm_ascend.sh",
+            "build_script": "8-ascend-infer/build/vllm_ascend.sh",
             "wheel": {
                 "glob": "vllm_ascend-*.whl"
             }
@@ -57,7 +57,7 @@
             "repo": {
                 "url": "https://gitcode.com/tt0cool/MindStudio-Service-Profiler_xql.git"
             },
-            "build_script": "9-ascend-infer/build/mindstudio_service_profiler.sh",
+            "build_script": "8-ascend-infer/build/mindstudio_service_profiler.sh",
             "wheel": {
                 "glob": "*.whl"
             }

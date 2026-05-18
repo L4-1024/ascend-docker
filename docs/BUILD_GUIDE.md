@@ -83,12 +83,12 @@ cd ascend-docker
 ### 3.1 构建脚本使用方法
 
 ```bash
-usage: build.py [-a {amd64,arm64}] [-d {a2,a3,a5,all}] [-p] [--no-parallel] [-w WORKERS] [--dry-run] [--force] [-h] [{1,2,3,4,5,6,7,8,9,10,npu} ...]
+usage: build.py [-a {amd64,arm64}] [-d {a2,a3,a5,all}] [-p] [--no-parallel] [-w WORKERS] [--dry-run] [--force] [-h] [{1,2,3,4,5,6,7,8,9,npu} ...]
 
 Docker 镜像批量构建脚本
 
 positional arguments:
-  {1,2,3,4,5,6,7,8,9,10,npu}  指定要构建的版本，可一次指定多个，留空则默认构建从配置入口推导的 npu 序列：1,2,4,5,6,7,8,9,10
+  {1,2,3,4,5,6,7,8,9,npu}  指定要构建的版本，可一次指定多个，留空则默认构建从配置入口推导的 npu 序列：1,2,4,5,6,7,8,9
 
 options:
   -a, --arch {amd64,arm64}  指定构建的目标架构，若不指定则使用默认多架构配置,并且推送SWR仓库; 开发环境选择amd64或者arm64
@@ -228,12 +228,11 @@ Dockerfile 的 `COPY` 只读取构建上下文中的文件。这个仓库把项�
 | a3 | Ascend A3 | `Ascend-cann-A3-ops` | `ascend910_9391` | `a3` |
 | a5 | Ascend A5 / 950 | `Ascend-cann-950-ops` | `ascend950` | `a5` |
 
-NPU 链路是 `1,2,4,5,6,7,8,9,10`。其中 `1,2,4,5,6,7` 是跨 A2/A3/A5 共享层；从 `8-ascend-device` 开始按设备分叉，后续 NPU 层继承对应设备基础镜像。
+NPU 链路是 `1,2,4,5,6,7,8,9`。其中 `1,2` 是跨 A2/A3/A5 共享层；从 `4-ascend-torch` 开始按设备分叉，后续 NPU 层继承对应设备基础镜像。
 
-- `4-ascend-torch` 从离线缓存 `tmp/cann_common/${CANN_VERSION}/${TARGETARCH}/` 安装共享 CANN toolkit/NNAL，同时安装 CPU PyTorch 和 NPU torch 依赖。
-- `8-ascend-device` 从离线缓存 `tmp/cann_device_ops/${CANN_VERSION}/${TARGETARCH}/${DEVICE}/ops.run` 安装设备 CANN ops。
-- `9-ascend-infer` 安装推理引擎基线和 SOC 相关修复。
-- `10-ascend-latest` 只安装 latest 补丁依赖并发布最终镜像。
+- `4-ascend-torch` 从离线缓存 `tmp/cann_common/${CANN_VERSION}/${TARGETARCH}/` 安装共享 CANN toolkit/NNAL，同时从 `tmp/cann_device_ops/${CANN_VERSION}/${TARGETARCH}/${DEVICE}/Ascend-cann-*-ops_${CANN_VERSION}_linux-${TARGETARCH}.run` 安装设备 CANN ops，并安装 CPU PyTorch 和 NPU torch 依赖。
+- `8-ascend-infer` 安装推理引擎基线和 SOC 相关修复。
+- `9-ascend-latest` 只安装 latest 补丁依赖并发布最终镜像。
 
 最终发布镜像格式：
 

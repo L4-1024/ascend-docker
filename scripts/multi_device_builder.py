@@ -31,7 +31,7 @@ def build_multi_device_parallel(
     
     logger.info(f"共用镜像: {common_indices}")
     for device_bound in devices:
-        logger.info(f"{device}设备专用镜像: {device_specific_indices[device]}")
+        logger.info(f"{device_bound}设备专用镜像: {device_specific_indices[device_bound]}")
     
     all_results: Dict[str, bool] = {}
     
@@ -65,32 +65,32 @@ def build_multi_device_parallel(
     device_futures: Dict = {}
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         for device_bound in devices:
-            if device_specific_indices[device]:
-                logger.info(f"\n开始构建 {device} 设备专用镜像: {device_specific_indices[device]}")
+            if device_specific_indices[device_bound]:
+                logger.info(f"\n开始构建 {device_bound} 设备专用镜像: {device_specific_indices[device_bound]}")
                 future = executor.submit(
                     build_parallel_with_dependencies,
-                    device_specific_indices[device],
+                    device_specific_indices[device_bound],
                     arch,
-                    device,
+                    device_bound,
                     per_device_workers,
                     build_single_image_func,
                     context,
                     force,
                     None,
                 )
-                device_futures[future] = device
+                device_futures[future] = device_bound
         
         for future in as_completed(device_futures):
             device_bound = device_futures[future]
             try:
                 results = future.result()
-                device_results = {f"{index}-{device}": result for index, result in results.items()}
+                device_results = {f"{index}-{device_bound}": result for index, result in results.items()}
                 all_results.update(device_results)
                 if all(results.values()):
-                    logger.info(f"{device} 设备镜像构建成功")
+                    logger.info(f"{device_bound} 设备镜像构建成功")
                 else:
-                    logger.error(f"{device} 设备镜像构建失败")
+                    logger.error(f"{device_bound} 设备镜像构建失败")
             except Exception as exc:
-                logger.error(f"{device} 设备构建时发生异常: {exc}")
+                logger.error(f"{device_bound} 设备构建时发生异常: {exc}")
     
     return all_results

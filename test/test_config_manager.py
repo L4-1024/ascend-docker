@@ -40,9 +40,9 @@ class TestConfigManager(unittest.TestCase):
         self.assertEqual(self.config_manager.valid_index_types, set(self.config_manager.get_all_indices()))
         self.assertEqual(self.config_manager.get_public_targets(), ["gpu", "npu"])
         self.assertEqual(self.config_manager.get_public_target_indices("gpu"), ["1", "2", "3"])
-        self.assertEqual(self.config_manager.get_npu_targets(), ["1", "2", "4", "5", "6", "7", "8", "9", "10"])
-        self.assertEqual(self.config_manager.get_device_variant_indices(), ["8", "9", "10"])
-        self.assertEqual(self.config_manager.get_release_indices(), ["10"])
+        self.assertEqual(self.config_manager.get_npu_targets(), ["1", "2", "4", "5", "6", "7", "8", "9"])
+        self.assertEqual(self.config_manager.get_device_variant_indices(), ["4", "5", "6", "7", "8", "9"])
+        self.assertEqual(self.config_manager.get_release_indices(), ["9"])
     
     def test_get_software_info(self):
         """测试获取软件信息"""

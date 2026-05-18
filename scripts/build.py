@@ -10,6 +10,7 @@ import json
 import logging
 import os
 import sys
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import contextmanager
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -26,6 +27,7 @@ from image_planner import create_image_build_plan
 from multi_device_builder import build_multi_device_parallel
 from parallel_builder import build_parallel_with_dependencies
 from artifacts import prepare_build_dependencies
+from artifacts import build_source_wheel_artifacts
 from artifacts import DEFAULT_SOURCE_ARTIFACT_BASE_IMAGE
 from artifacts import container_to_cpu_arch
 from artifacts import is_source_artifact_prepare_step
@@ -40,6 +42,11 @@ logger = logging.getLogger(__name__)
 
 set_project_root(PROJECT_ROOT)
 BUILD_CONTEXT = BuildContext(PROJECT_ROOT)
+
+
+def source_artifact_arch_workers(arch_count):
+    """Return bounded parallelism for source builds across architectures."""
+    return max(1, min(arch_count, int(os.environ.get("SOURCE_ARTIFACT_ARCH_WORKERS", arch_count))))
 
 
 def build_single_image(arg, arch=None, device="a2", force=False):
@@ -184,6 +191,11 @@ def prepare_artifact_cache_reuse(step):
     return DOWNLOAD_ARTIFACTS.get(step, {}).get("cache_reuse", "arch_bound")
 
 
+def artifact_prepare_devices(cache_reuse, devices):
+    """Return devices needed for one artifact cache-reuse mode."""
+    return devices if cache_reuse == "device_bound" else ["common"]
+
+
 def artifact_prepare_tasks(context, targets, arch, devices):
     """Collect deduplicated host-cache prepare tasks for the requested targets."""
     tasks = []
@@ -194,22 +206,34 @@ def artifact_prepare_tasks(context, targets, arch, devices):
             continue
         for step in prepare_steps:
             cache_reuse = prepare_artifact_cache_reuse(step)
-            for cpu_arch in artifact_arches_for_cache_reuse(cache_reuse, arch):
-                task_devices = devices if cache_reuse == "device_bound" else ["common"]
-                for task_device in task_devices:
-                    key = (cpu_arch, step, task_device)
-                    if key in seen:
-                        continue
-                    seen.add(key)
-                    tasks.append(
-                        {
-                            "target": str(target),
-                            "device": task_device,
-                            "cache_reuse": cache_reuse,
-                            "cpu_arch": cpu_arch,
-                            "steps": [step],
-                        }
-                    )
+            arches = artifact_arches_for_cache_reuse(cache_reuse, arch)
+            task_devices = artifact_prepare_devices(cache_reuse, devices)
+            if arch is None:
+                task_iter = (
+                    (cpu_arch, task_device)
+                    for task_device in task_devices
+                    for cpu_arch in arches
+                )
+            else:
+                task_iter = (
+                    (cpu_arch, task_device)
+                    for cpu_arch in arches
+                    for task_device in task_devices
+                )
+            for cpu_arch, task_device in task_iter:
+                key = (cpu_arch, step, task_device)
+                if key in seen:
+                    continue
+                seen.add(key)
+                tasks.append(
+                    {
+                        "target": str(target),
+                        "device": task_device,
+                        "cache_reuse": cache_reuse,
+                        "cpu_arch": cpu_arch,
+                        "steps": [step],
+                    }
+                )
     return tasks
 
 
@@ -266,40 +290,86 @@ def prepare_artifacts(context, tasks, arch):
         logger.info("没有需要预构建的本地缓存产物")
         return
 
-    del arch
     grouped_tasks = {}
     for task in tasks:
         prepare_device = task["device"] if task["device"] != "common" else "a2"
-        key = (task["target"], task["cpu_arch"], prepare_device)
+        source_task = all(is_source_artifact_prepare_step(step) for step in task["steps"])
+        if source_task:
+            key = (task["target"], "source_wheel", prepare_device)
+        else:
+            key = (task["target"], task["steps"][0], prepare_device if arch is None else task["cpu_arch"])
         grouped = grouped_tasks.setdefault(
             key,
             {
                 "target": task["target"],
-                "cpu_arch": task["cpu_arch"],
                 "device": prepare_device,
+                "arch_steps": [],
                 "steps": [],
             },
         )
         for step in task["steps"]:
             if step not in grouped["steps"]:
                 grouped["steps"].append(step)
+        grouped["arch_steps"].append((task["cpu_arch"], tuple(task["steps"])))
 
-    logger.info("开始统一预构建本地缓存产物，共 %s 个任务", len(grouped_tasks))
+    logger.info("开始统一预构建本地缓存产物，共 %s 个任务", sum(len(task["arch_steps"]) for task in grouped_tasks.values()))
     for task in grouped_tasks.values():
-        logger.info(
-            "预构建缓存产物: target=%s arch=%s device=%s steps=%s",
-            task["target"],
-            task["cpu_arch"],
-            task["device"],
-            ",".join(task["steps"]),
-        )
         with source_artifact_env(context, task["target"], task["device"]):
-            prepare_build_dependencies(
-                int(task["target"]),
-                task["cpu_arch"],
-                task["device"],
-                steps=task["steps"],
-            )
+            if all(all(is_source_artifact_prepare_step(step) for step in steps) for _, steps in task["arch_steps"]):
+                by_arch = {}
+                for cpu_arch, steps in task["arch_steps"]:
+                    by_arch.setdefault(cpu_arch, []).extend(steps)
+
+                def run_source_build(cpu_arch, steps):
+                    logger.info(
+                        "预构建源码缓存产物: target=%s arch=%s device=%s steps=%s",
+                        task["target"],
+                        cpu_arch,
+                        task["device"],
+                        ",".join(steps),
+                    )
+                    build_source_wheel_artifacts(steps, cpu_arch, task["device"])
+
+                if len(by_arch) == 1:
+                    for cpu_arch, steps in by_arch.items():
+                        run_source_build(cpu_arch, steps)
+                    continue
+
+                workers = source_artifact_arch_workers(len(by_arch))
+                batch_plan = "; ".join(
+                    f"{cpu_arch}=[{','.join(steps)}]"
+                    for cpu_arch, steps in by_arch.items()
+                )
+                logger.info(
+                    "并发预构建源码缓存产物: target=%s device=%s workers=%s plan=%s",
+                    task["target"],
+                    task["device"],
+                    workers,
+                    batch_plan,
+                )
+                with ThreadPoolExecutor(max_workers=workers) as executor:
+                    futures = [
+                        executor.submit(run_source_build, cpu_arch, steps)
+                        for cpu_arch, steps in by_arch.items()
+                    ]
+                    for future in as_completed(futures):
+                        future.result()
+                continue
+
+            for cpu_arch, steps in task["arch_steps"]:
+                logger.info(
+                    "预构建缓存产物: target=%s arch=%s device=%s steps=%s",
+                    task["target"],
+                    cpu_arch,
+                    task["device"],
+                    ",".join(steps),
+                )
+                prepare_build_dependencies(
+                    int(task["target"]),
+                    cpu_arch,
+                    task["device"],
+                    steps=list(steps),
+                )
 
 
 def prepare_source_artifacts(context, targets, arch, devices):

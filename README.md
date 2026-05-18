@@ -102,7 +102,6 @@ flowchart TD
         RUNTIME["ascend-runtime-base"]
     end
     subgraph L7["设备差异层"]
-        DEVICE["ascend-torch 设备 ops"]
         INFER["ascend-infer"]
     end
 
@@ -110,7 +109,6 @@ flowchart TD
     TORCH --> MIND
     MIND --> AGENT
     AGENT --> RUNTIME
-    TORCH --> DEVICE
     RUNTIME --> INFER
 ```
 
@@ -151,7 +149,7 @@ docker buildx inspect multi-arch-builder --bootstrap
 
 ### 最新版本 v3.3
 
-- 支持 ascend-agent、runtime-base、device ops、ascend-infer 分层复用
+- 支持 ascend-agent、runtime-base、ascend-infer 分层构建；NPU 链路从 ascend-torch 开始按设备分叉
 - CANN: 9.0.0
 - 支持 ModelArts 平台运行
 - 新增共享 ascend-agent/runtime-base 层，并将设备差异收敛到 8/9 层
@@ -227,12 +225,12 @@ cd ascend-docker
 | `4` | CANN 环境 + ascend-torch |
 | `5` | ascend-mind 环境 |
 | `6` | ascend-agent 基础工具层 |
-| `7` | ascend runtime 共享基础层 |
+| `7` | ascend runtime 基础层 |
 | `8` | ascend-infer 推理基线层 |
 | `9` | latest 增量补丁和最终发布层 |
 | `npu` | 全部 npu 镜像 (1,2,4,5,6,7,8,9) |
 
-构建图按场景从 `config/layers/common.json`、`gpu.json`、`npu.json` 组合生成，`gpu` / `npu` 公共目标最终层由对应场景的发布层或最高层推导；完整依赖链由各层的 `base.index` 推导。设备和架构元数据集中在 `config/manifests/`。下载元数据和源码产物缓存元数据按 Dockerfile 层拆分在 `config/artifacts/<layer>/download.json` 与 `build.json`，每层需要提前缓存的软件列表也从这两份元数据自动推导；全局配置在 `config/artifacts/global-config.json`。架构映射由 `config/manifests/architecture.json` 提供。第 9 层基于第 8 层做轻量 latest patch，用于快速落入日常遗漏的软件依赖。
+构建图按场景从 `config/layers/common.json`、`gpu.json`、`npu.json` 组合生成，`gpu` / `npu` 公共目标最终层由对应场景的发布层或最高层推导；完整依赖链由各层的 `base.index` 推导。设备和架构元数据集中在 `config/manifests/`。NPU 链路从第 4 层开始按设备分叉。下载元数据和源码产物缓存元数据按 Dockerfile 层拆分在 `config/artifacts/<layer>/download.json` 与 `build.json`，每层需要提前缓存的软件列表也从这两份元数据自动推导；全局配置在 `config/artifacts/global-config.json`。架构映射由 `config/manifests/architecture.json` 提供。第 9 层基于第 8 层做轻量 latest patch，用于快速落入日常遗漏的软件依赖。
 
 当前 artifact 到 1-9 层的映射如下，来源是 `config/artifacts/<layer>/download.json` 和 `build.json`：
 
@@ -241,7 +239,7 @@ cd ascend-docker
 | 1 | `1-ubuntu.dockerfile` | `uv`, `rustup`, `nodejs` |
 | 2 | `2-python.dockerfile` | `miniforge` |
 | 3 | `3-cuda-torch.dockerfile` | 无 |
-| 4 | `4-ascend-torch.dockerfile` | `cann_common`, `torch_cpu`, `torchvision_cpu`, `torchaudio_cpu`, `diffusers`, `mindstudio_jupyter`, `torch_npu`, `onnxruntime_cann`, `torchvision_npu`, `torchcodec`, `yunchang` |
+| 4 | `4-ascend-torch.dockerfile` | `cann_common`, `cann_device_ops`, `torch_cpu`, `torchvision_cpu`, `torchaudio_cpu`, `diffusers`, `mindstudio_jupyter`, `torch_npu`, `onnxruntime_cann`, `torchvision_npu`, `torchcodec`, `yunchang` |
 | 5 | `5-ascend-mind.dockerfile` | `mindie_sd`, `mindspeed`, `mindspeed_mm` |
 | 6 | `6-ascend-agent.dockerfile` | `sii` |
 | 7 | `7-ascend-runtime-base.dockerfile` | 无 |

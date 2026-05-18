@@ -69,13 +69,12 @@ def test_parallel_benefit():
         "1": 10,  # ubuntu
         "2": 15,  # python
         "3": 20,  # cuda-torch
-        "4": 30,  # ascend-torch，共享 CANN toolkit/NNAL 和 NPU torch
+        "4": 30,  # ascend-torch，设备相关构建起点
         "5": 25,  # ascend-mind
         "6": 15,  # ascend-agent
         "7": 20,  # ascend-runtime-base
-        "8": 5,  # ascend-device，轻量 CANN ops 设备层
-        "9": 20,  # ascend-infer
-        "10": 3,  # ascend-latest，轻量补丁发布层
+        "8": 20,  # ascend-infer
+        "9": 3,  # ascend-latest，轻量补丁发布层
     }
     
     npu_targets = get_npu_targets()
@@ -121,13 +120,12 @@ def test_buildkit_cache_benefit():
     cache_hit_rates = {
         "1": 0.9,  # 基础镜像，缓存命中率很高
         "2": 0.8,  # python环境，缓存命中率高
-        "4": 0.7,  # ascend-torch，共享 CANN toolkit/NNAL 和 NPU torch
+        "4": 0.7,  # ascend-torch，设备相关构建起点
         "5": 0.6,  # ascend-mind，缓存命中率中等
         "6": 0.7,  # ascend-agent
         "7": 0.7,  # ascend-runtime-base
-        "8": 0.7,  # ascend-device，轻量 CANN ops 设备层
-        "9": 0.5,  # ascend-infer，设备差异层
-        "10": 0.9,  # ascend-latest，轻量补丁发布层
+        "8": 0.5,  # ascend-infer，设备差异层
+        "9": 0.9,  # ascend-latest，轻量补丁发布层
     }
     
     # 原始构建时间
@@ -138,9 +136,8 @@ def test_buildkit_cache_benefit():
         "5": 25,
         "6": 20,
         "7": 15,
-        "8": 5,
-        "9": 20,
-        "10": 3,
+        "8": 20,
+        "9": 3,
     }
     
     # 计算缓存后的构建时间
@@ -195,7 +192,7 @@ def test_multi_device_force_and_worker_allocation():
     assert len(device_calls) == 3, "应该为每个设备提交一组专用层构建"
     for targets, arch, device, max_workers, force in device_calls:
         assert targets == ["4", "8"], f"{device} 设备目标错误"
-        assert arch_bound == "amd64", f"{device} 架构透传错误"
+        assert arch == "amd64", f"{device} 架构透传错误"
         assert max_workers == 2, f"{device} 每设备 worker 分配错误"
         assert force is True, f"{device} force 未透传"
     assert results["1"] is True and results["8-a5"] is True, "多设备结果汇总错误"
@@ -223,7 +220,7 @@ if __name__ == "__main__":
         print("3. ✓ 实现了a2/a3之间的内容复用优化")
         print("\n并发构建策略:")
         print("  - 共用镜像（1,2）只构建一次")
-        print("  - 设备专用镜像（8,9,10）并发构建")
+        print("  - 设备专用镜像（4,5,6,7,8,9）并发构建")
         print("  - BuildKit缓存自动处理层级复用")
         print("\n使用示例:")
         print("  # 默认并发构建（推荐）")

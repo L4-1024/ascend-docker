@@ -14,6 +14,9 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 ENV WORKSPACE=/workspace
 
 ARG CANN_VERSION=place_holder
+ARG DEVICE=place_holder
+ARG CANN_OPS_PACKAGE=place_holder
+ARG CANN_CHIP=place_holder
 ARG TORCH_VERSION=place_holder
 ARG TORCHVISION_VERSION=0.25.0
 ARG DIFFUSERS_VERSION=0.38.0
@@ -31,6 +34,7 @@ ENV CANN_VERSION=${CANN_VERSION}
 ENV TORCH_VERSION=${TORCH_VERSION}
     
 COPY tmp/cann_common/${CANN_VERSION}/${TARGETARCH}/${CANN_PREFIX}*${PACKAGE_SUFFIX} /tmp/cann/
+COPY tmp/cann_device_ops/${CANN_VERSION}/${TARGETARCH}/${DEVICE}/${CANN_OPS_PACKAGE}${PACKAGE_SUFFIX} /tmp/cann/
 
 ## 获取当前pkgs目录下的所有文件信息，后续使用作为增量对比
 RUN ls -l /opt/mamba/pkgs/ | awk '{print $6, $7, $8, $9}' | sort > /tmp/before_pkgs
@@ -50,10 +54,11 @@ RUN set -eux; \
       test -f "$run_path"; \
       bash "$run_path" --install --force --nox11 --quiet --install-for-all "$@"; \
     }; \
-    install_run "Ascend-cann-toolkit_${CANN_VERSION}_linux-${TARGETARCH}.run"; \
+    install_run "Ascend-cann-toolkit_${CANN_VERSION}_linux-${TARGETARCH}.run" --chip="${CANN_CHIP}"; \
     export ASCEND_TOOLKIT_HOME=/usr/local/Ascend/ascend-toolkit/latest; \
     export ASCEND_NNAE_HOME=/usr/local/Ascend/ascend-toolkit/latest; \
     source /usr/local/Ascend/ascend-toolkit/set_env.sh; \
+    install_run "${CANN_OPS_PACKAGE}_${CANN_VERSION}_linux-${TARGETARCH}.run"; \
     install_run "Ascend-cann-nnal_${CANN_VERSION}_linux-${TARGETARCH}.run"; \
     rm -rf /tmp/cann
 
