@@ -1,0 +1,52 @@
+{
+    "source_wheel_artifacts": {
+        "onnxruntime_cann": {
+            "version": "${ONNXRUNTIME_CANN_VERSION:-1.24.4}",
+            "cache_reuse": "arch_bound",
+            "repo": {
+                "url": "https://gitcode.com/gh_mirrors/on/onnxruntime.git",
+                "ref": "v{version}",
+                "depth": 1
+            },
+            "build_script": "4-ascend-torch/build/onnxruntime_cann.sh",
+            "wheel": {
+                "glob": "onnxruntime_cann-*.whl"
+            }
+        },
+        "torchvision_npu": {
+            "version": "${TORCHVISION_VERSION:-0.25.0}",
+            "cache_reuse": "arch_bound",
+            "repo": {
+                "url": "https://gitcode.com/Ascend/vision.git"
+            },
+            "build_script": "4-ascend-torch/build/torchvision_npu.sh",
+            "wheel": {
+                "glob": "torchvision_npu-*.whl"
+            }
+        },
+        "torchcodec": {
+            "version": "${TORCHCODEC_VERSION:-0.10.0}",
+            "cache_reuse": "arch_bound",
+            "repo": {
+                "url": "https://gitcode.com/gh_mirrors/to/torchcodec.git",
+                "ref": "v{version}"
+            },
+            "build_script": "4-ascend-torch/build/torchcodec.sh",
+            "wheel": {
+                "glob": "torchcodec-*.whl"
+            }
+        },
+        "yunchang": {
+            "version": "${YUNCHANG_VERSION:-latest}",
+            "cache_reuse": "arch_bound",
+            "repo": {
+                "url": "https://gitcode.com/leland17/yunchang.git",
+                "depth": 1
+            },
+            "build_script": "4-ascend-torch/build/yunchang.sh",
+            "wheel": {
+                "glob": "yunchang-*.whl"
+            }
+        }
+    }
+}

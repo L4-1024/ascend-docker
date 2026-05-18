@@ -1,8 +1,0 @@
-{
-    "_comment": "构建层配置入口。按顺序合并 common、gpu、npu 配置；实际层定义放在对应文件中，避免 GPU/NPU 互相干扰。",
-    "include": [
-        "config.common.json",
-        "config.gpu.json",
-        "config.npu.json"
-    ]
-}

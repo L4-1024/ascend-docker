@@ -1,0 +1,12 @@
+{
+    "architecture_mappings": {
+        "amd64": {
+            "container": "amd64",
+            "cpu": "x86_64"
+        },
+        "arm64": {
+            "container": "arm64",
+            "cpu": "aarch64"
+        }
+    }
+}

@@ -4,6 +4,7 @@
         "cann_ops_package": "Ascend-cann-910b-ops",
         "soc_version": "ascend910b1",
         "release_suffix": "a2",
+        "chip": "Ascend910B",
         "enabled": true
     },
     "a3": {
@@ -11,6 +12,7 @@
         "cann_ops_package": "Ascend-cann-A3-ops",
         "soc_version": "ascend910_9391",
         "release_suffix": "a3",
+        "chip": "Ascend910_9391",
         "enabled": true
     },
     "a5": {
@@ -18,6 +20,7 @@
         "cann_ops_package": "Ascend-cann-950-ops",
         "soc_version": "ascend950",
         "release_suffix": "a5",
+        "chip": "Ascend950",
         "enabled": true
     }
 }

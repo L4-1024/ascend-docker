@@ -1,0 +1,21 @@
+[
+    {
+        "_comment": "index+name字段用于拼接找到对应的构建dockerfile文件;name+tag字段用于拼接当前的镜像名称;tag字段如果不存在或者为空,则有默认值,在构建脚本中定义; index不为1时,base镜像基于index索引的镜像, base中的tag字段可以指定对应的版本;",
+        "index": 1,
+        "name": "ubuntu",
+        "type": "common",
+        "release_image": false,
+        "tag": "${DOCKER_TAG:-}"
+    },
+    {
+        "index": 2,
+        "name": "python",
+        "type": "common",
+        "release_image": false,
+        "tag": "${DOCKER_TAG:-}",
+        "base": {
+            "index": 1,
+            "tag": "${DOCKER_TAG:-}"
+        }
+    }
+]

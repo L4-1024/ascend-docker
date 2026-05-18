@@ -1,0 +1,13 @@
+{
+    "download_artifacts": {
+        "miniforge": {
+            "method": "url",
+            "version": "${MINIFORGE_VERSION:-latest}",
+            "cache_reuse": "arch_bound",
+            "download_script": "2-python/download/miniforge.sh",
+            "source": {
+                "url_template": "https://mirrors.tuna.tsinghua.edu.cn/github-release/conda-forge/miniforge/LatestRelease/Miniforge3-Linux-{cpu_arch}.sh"
+            }
+        }
+    }
+}

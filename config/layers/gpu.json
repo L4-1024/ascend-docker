@@ -3,12 +3,6 @@
         "index": 3,
         "name": "cuda-torch",
         "type": "gpu",
-        "softwares": [
-            "torch",
-            "cuda",
-            "python",
-            "ubuntu"
-        ],
         "release_image": false,
         "tag": "${DOCKER_TAG:-}",
         "base": {
@@ -16,7 +10,7 @@
             "tag": "${DOCKER_TAG:-}"
         },
         "arg": {
-            "PYTHON_VERSION": "${PYTHON_VERSION}"
+            "PYTHON_VERSION": "${PYTHON_VERSION:-3.13}"
         }
     }
 ]

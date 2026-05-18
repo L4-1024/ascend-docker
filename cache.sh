@@ -1,0 +1,162 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PROJECT_ROOT="$SCRIPT_DIR"
+
+cache_dir="${ASCEND_ARTIFACT_CACHE_DIR:-$PROJECT_ROOT/tmp}"
+arch=""
+device="a2"
+list_only=0
+targets=()
+
+usage() {
+    cat <<'EOF'
+Prepare all build-time software artifacts into the local cache.
+
+Usage:
+  ./cache.sh [options] [target ...]
+
+Options:
+  --cache-dir DIR       Artifact cache directory. Defaults to ./tmp.
+  --arch amd64|arm64    Prepare only one Docker architecture. Defaults to all.
+  --device DEVICE       Device for device-bound artifacts. Defaults to a2.
+  --list                List required cache artifacts without downloading/building.
+  -h, --help            Show this help.
+
+Environment:
+  ASCEND_ARTIFACT_CACHE_DIR can also set the cache directory.
+EOF
+}
+
+while [ "$#" -gt 0 ]; do
+    case "$1" in
+        --cache-dir)
+            cache_dir="$2"
+            shift 2
+            ;;
+        --cache-dir=*)
+            cache_dir="${1#*=}"
+            shift
+            ;;
+        --arch|-a)
+            arch="$2"
+            shift 2
+            ;;
+        --arch=*)
+            arch="${1#*=}"
+            shift
+            ;;
+        --device|-d)
+            device="$2"
+            shift 2
+            ;;
+        --device=*)
+            device="${1#*=}"
+            shift
+            ;;
+        --list)
+            list_only=1
+            shift
+            ;;
+        -h|--help)
+            usage
+            exit 0
+            ;;
+        *)
+            targets+=("$1")
+            shift
+            ;;
+    esac
+done
+
+case "$arch" in
+    ""|amd64|arm64) ;;
+    *)
+        echo "Unsupported --arch: $arch" >&2
+        exit 2
+        ;;
+esac
+
+mkdir -p "$cache_dir"
+export ASCEND_ARTIFACT_CACHE_DIR="$(cd "$cache_dir" && pwd)"
+
+python3 - "$PROJECT_ROOT" "$arch" "$device" "$list_only" "${targets[@]}" <<'PY'
+import os
+import sys
+
+project_root, arch, device, list_only, *targets = sys.argv[1:]
+scripts_dir = os.path.join(project_root, "scripts")
+if scripts_dir not in sys.path:
+    sys.path.insert(0, scripts_dir)
+
+from build_context import BuildContext
+from artifacts import list_prepare_artifacts
+from artifacts import prepare_build_dependencies
+
+context = BuildContext(project_root)
+if not targets:
+    targets = [
+        str(layer["index"])
+        for layer in context.config_data
+        if context.prepare_steps(layer["index"])
+    ]
+else:
+    expanded_targets = []
+    for target in targets:
+        if target in context.public_targets():
+            expanded_targets.extend(context.public_target_indices(target))
+        else:
+            expanded_targets.append(target)
+    targets = list(dict.fromkeys(expanded_targets))
+
+if list_only == "1":
+    rows = []
+    for target in targets:
+        if not context.prepare_steps(target):
+            continue
+        prepare_device = device if context.has_device_variant(target) else "a2"
+        rows.extend(list_prepare_artifacts(int(target), arch or None, prepare_device))
+
+    if not rows:
+        print("no cache artifacts")
+        raise SystemExit(0)
+
+    headers = ["layer", "artifact", "kind", "cache_reuse", "arch", "device", "version", "cached", "cache_dir"]
+    table = []
+    for row in rows:
+        table.append([
+            f"{row['layer']}-{row['layer_name']}",
+            row["artifact"],
+            row["kind"],
+            row["cache_reuse"],
+            row["container_arch"],
+            row["device"] if row["cache_reuse"] == "device_bound" else "-",
+            row["version"],
+            "script" if row["cached"] is None else ("yes" if row["cached"] else "no"),
+            row["cache_dir"],
+        ])
+    widths = [
+        max(len(str(item)) for item in [header] + [row[index] for row in table])
+        for index, header in enumerate(headers)
+    ]
+    print("  ".join(header.ljust(widths[index]) for index, header in enumerate(headers)))
+    print("  ".join("-" * width for width in widths))
+    for row in table:
+        print("  ".join(str(item).ljust(widths[index]) for index, item in enumerate(row)))
+    raise SystemExit(0)
+
+for target in targets:
+    config = context.get_config(target)
+    if not context.prepare_steps(target):
+        print(f"skip layer {target}: no prepare artifacts")
+        continue
+    prepare_device = device if context.has_device_variant(target) else "a2"
+    print(
+        f"prepare layer {target} ({config['name']}), "
+        f"arch={arch or 'all'}, device={prepare_device}, "
+        f"cache={os.environ['ASCEND_ARTIFACT_CACHE_DIR']}",
+        flush=True,
+    )
+    prepare_build_dependencies(int(target), arch or None, prepare_device)
+PY
