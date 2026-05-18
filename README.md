@@ -138,6 +138,7 @@ docker buildx create \
   --name multi-arch-builder \
   --driver docker-container \
   --driver-opt "env.BUILDKIT_PROGRESS=plain" \
+  --driver-opt "network=host" \
   --platform linux/amd64 \
   --use
 
@@ -146,13 +147,6 @@ docker buildx inspect multi-arch-builder --bootstrap
 ```
 
 ## 镜像版本
-
-### 最新版本 v3.3
-
-- 支持 ascend-agent、runtime-base、ascend-infer 分层构建；NPU 链路从 ascend-torch 开始按设备分叉
-- CANN: 9.0.0
-- 支持 ModelArts 平台运行
-- 新增共享 ascend-agent/runtime-base 层，并将设备差异收敛到 8/9 层
 
 ### 版本历史
 
