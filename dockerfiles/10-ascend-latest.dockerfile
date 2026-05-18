@@ -2,7 +2,6 @@ ARG BASE_IMAGE=place_holder
 FROM ${BASE_IMAGE}
 
 ARG DEST_IMAGE=place_holder \
-    DEST_DESCRIPTION=place_holder \
     AUTHOR=place_holder \
     MAMBA_INFER=ascend-infer
 
@@ -22,5 +21,4 @@ RUN if [ -s "${REQUIREMENTS_DIR}/latest.txt" ] && grep -Ev '^\s*(#|$)' "${REQUIR
 
 COPY tmp/ascend_install.md /opt/ascend_install.md
 LABEL name="${DEST_IMAGE}" \
-      description="${DEST_DESCRIPTION}" \
       authors="${AUTHOR}"

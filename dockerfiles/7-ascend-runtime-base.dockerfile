@@ -14,35 +14,57 @@ ENV PATH=/opt/mamba/envs/ascend-torch/bin:${PATH}
 COPY requirements/* ${REQUIREMENTS_DIR}/
 
 ## 配套模型验证运行环境
-RUN cd $WORKSPACE/ && git clone https://gitcode.com/Ascend-SACT/ascend-test.git && cd ascend-test && \
+## TODO(cache-phase): move these reusable repository checkouts into config/artifacts/7-ascend-runtime-base
+## download/source artifacts so the cache phase owns network access and Docker consumes local tmp/ payloads.
+RUN cd $WORKSPACE/Ascend-SACT && git clone https://gitcode.com/Ascend-SACT/ascend-test.git && cd ascend-test && \
     uv pip install -e . && \
-    cd $WORKSPACE/ && git clone https://gitcode.com/Ascend-SACT/efficient-ai-infrastructure.git && cd efficient-ai-infrastructure && uv pip install -e . && \
-    cd $WORKSPACE/ && git clone https://gitcode.com/Ascend-SACT/ascend-registry.git && \
-    cd $WORKSPACE/ && git clone https://gitcode.com/Ascend-SACT/ascend-inference.git && \
-    cd $WORKSPACE/ && git clone https://gitcode.com/Ascend-SACT/npu-adapter.git && cd npu-adapter && \
+    cd $WORKSPACE/Ascend-SACT/ && git clone https://gitcode.com/Ascend-SACT/efficient-ai-infrastructure.git && cd efficient-ai-infrastructure && uv pip install -e . && \
+    cd $WORKSPACE/Ascend-SACT/ && git clone https://gitcode.com/Ascend-SACT/ascend-registry.git && \
+    cd $WORKSPACE/Ascend-SACT/ && git clone https://gitcode.com/Ascend-SACT/ascend-inference.git && \
+    cd $WORKSPACE/Ascend-SACT/ && git clone https://gitcode.com/Ascend-SACT/npu-adapter.git && cd npu-adapter && \
     uv pip install -e . --no-deps
 
-### 多版本的transformers安装
-# PYTHONPATH=/workspace/transformers-4.57.6的使用
-RUN uv pip install -r ${REQUIREMENTS_DIR}/multi-version.txt --target=$WORKSPACE/transformers-4.57.6
-
-### 多版本的numpy安装
-# PYTHONPATH=/workspace/numpy-1.26.4的使用
-RUN uv pip install -r ${REQUIREMENTS_DIR}/multi-version.txt --target=$WORKSPACE/numpy-1.26.4
-
-## 三方/usr/local/Ascend/thirdparty软件安装
+## 三方$WORKSPACE/thirdparty软件安装
+## TODO(cache-phase): move reusable third-party model/tool repositories into config/artifacts/7-ascend-runtime-base
+## and COPY prepared tmp/ payloads here to avoid repeated Docker-time git clones.
 ## 安装Qwen-Image/MOVA/Wan2.2
 ## ascend-inference推理代码, 不依赖推理引擎的推理场景集合
-## msprof-analyze性能分析工具
-RUN mkdir -p /usr/local/Ascend/thirdparty && cd /usr/local/Ascend/thirdparty && \
+RUN mkdir -p $WORKSPACE/thirdparty && cd $WORKSPACE/thirdparty && \
     git clone https://modelers.cn/MindIE/Wan2.2.git && \
-    sed -i 's/fused=True/fused=False/g' /usr/local/Ascend/thirdparty/Wan2.2/wan/distributed/sequence_parallel.py && \
-    sed -i 's/fused=True/fused=False/g' /usr/local/Ascend/thirdparty/Wan2.2/wan/modules/model.py && \
+    sed -i 's/fused=True/fused=False/g' $WORKSPACE/thirdparty/Wan2.2/wan/distributed/sequence_parallel.py && \
+    sed -i 's/fused=True/fused=False/g' $WORKSPACE/thirdparty/Wan2.2/wan/modules/model.py && \
     git clone https://modelers.cn/MindIE/Qwen-Image.git && \
     git clone https://gitcode.com/leland17/MOVA.git -b feat/npu && \
-    git clone https://gitcode.com/Ascend/msprof-analyze.git && \
     git clone -b main https://gitcode.com/Ascend-SACT/Run_Benchmark.git && \
     git clone https://gitcode.com/Ascend/msmodelslim.git && cd msmodelslim && bash install.sh
+
+
+### 多版本的transformers安装
+# PYTHONPATH=/workspace/pipy-multi-version/transformers-4.57.6的使用
+### 多版本的numpy安装
+# PYTHONPATH=/workspace/pipy-multi-version/numpy-1.26.4的使用
+RUN set -eux; \
+    mkdir -p "$WORKSPACE/pipy-multi-version"; \
+    while IFS= read -r requirement; do \
+        requirement="${requirement%%#*}"; \
+        requirement="$(echo "$requirement" | xargs)"; \
+        [ -z "$requirement" ] && continue; \
+        case "$requirement" in \
+            *==*) \
+                package="${requirement%%==*}"; \
+                version="${requirement#*==}"; \
+                ;; \
+            *) \
+                echo "multi-version requirement must be pinned with ==: ${requirement}" >&2; \
+                exit 1; \
+                ;; \
+        esac; \
+        uv pip install "$requirement" \
+            --target="$WORKSPACE/pipy-multi-version/${package}-${version}" \
+            --no-cache-dir; \
+    done < "${REQUIREMENTS_DIR}/multi-version.txt"
+
+
 
 ### 把当前的pip软件导出存档
 RUN mkdir -p /opt/requirements && \
@@ -52,5 +74,4 @@ RUN mkdir -p /opt/requirements && \
 
 COPY tmp/ascend_install.md /opt/ascend_install.md
 LABEL name="${DEST_IMAGE}" \
-      description="${DEST_DESCRIPTION}" \
       authors="${AUTHOR}"

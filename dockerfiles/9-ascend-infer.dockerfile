@@ -11,6 +11,9 @@ ARG DEVICE=place_holder
 ARG VLLM_VERSION=place_holder
 ARG VLLM_ASCEND_VERSION=place_holder
 ARG SGLANG_VERSION=place_holder
+ARG TRITON_ASCEND_VERSION=3.2.1
+ARG SGL_KERNEL_NPU_VERSION=latest
+ARG MINDSTUDIO_SERVICE_PROFILER_VERSION=latest
 
 
 ARG thirdparty_dir=/usr/local/Ascend/thirdparty
@@ -25,13 +28,13 @@ SHELL ["mamba","run","-n","ascend-infer","/bin/bash", "-c"]
 
 # Refresh requirements from current build context; base image may contain stale /tmp/requirements.
 COPY requirements/* ${REQUIREMENTS_DIR}/
-COPY tmp/triton_ascend/${TARGETARCH}/triton_ascend-*.whl /tmp/
-COPY tmp/sgl_kernel_npu/${TARGETARCH}/deep_ep*.whl /tmp/
-COPY tmp/sgl_kernel_npu/${TARGETARCH}/sgl_kernel_npu*.whl /tmp/
-COPY tmp/sglang/${TARGETARCH}/sglang-*.whl /tmp/
-COPY tmp/vllm/${TARGETARCH}/vllm-*.whl /tmp/
-COPY tmp/vllm_ascend/${TARGETARCH}/${DEVICE}/vllm_ascend-*.whl /tmp/
-COPY tmp/mindstudio_service_profiler/${TARGETARCH}/*.whl /tmp/mindstudio_service_profiler/
+COPY tmp/triton_ascend/${TRITON_ASCEND_VERSION}/${TARGETARCH}/triton_ascend-*.whl /tmp/
+COPY tmp/sgl_kernel_npu/${SGL_KERNEL_NPU_VERSION}/${TARGETARCH}/deep_ep*.whl /tmp/
+COPY tmp/sgl_kernel_npu/${SGL_KERNEL_NPU_VERSION}/${TARGETARCH}/sgl_kernel_npu*.whl /tmp/
+COPY tmp/sglang/${SGLANG_VERSION}/${TARGETARCH}/sglang-*.whl /tmp/
+COPY tmp/vllm/${VLLM_VERSION}/${TARGETARCH}/vllm-*.whl /tmp/
+COPY tmp/vllm_ascend/${VLLM_ASCEND_VERSION}/${TARGETARCH}/${DEVICE}/vllm_ascend-*.whl /tmp/
+COPY tmp/mindstudio_service_profiler/${MINDSTUDIO_SERVICE_PROFILER_VERSION}/${TARGETARCH}/*.whl /tmp/mindstudio_service_profiler/
 
 RUN uv pip install /tmp/triton_ascend-*.whl --no-cache-dir && \
     uv pip install -r ${REQUIREMENTS_DIR}/${MAMBA_INFER}.txt && \
@@ -66,7 +69,6 @@ ARG BASE_IMAGE=place_holder
 FROM ${BASE_IMAGE}
 
 ARG DEST_IMAGE=place_holder \
-    DEST_DESCRIPTION=place_holder \
     AUTHOR=place_holder \
     MAMBA_INFER=ascend-infer \
     PYTHON_VERSION=place_holder
@@ -82,5 +84,4 @@ RUN mkdir -p /opt/requirements && \
 
 COPY tmp/ascend_install.md /opt/ascend_install.md
 LABEL name="${DEST_IMAGE}" \
-      description="${DEST_DESCRIPTION}" \
       authors="${AUTHOR}"

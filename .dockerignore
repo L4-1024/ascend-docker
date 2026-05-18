@@ -38,3 +38,5 @@ Thumbs.db
 *.md
 !requirements/*.txt
 nohup.out
+tmp/
+tmp/**

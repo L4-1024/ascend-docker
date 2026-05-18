@@ -10,8 +10,10 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 ARG TARGETARCH  # Docker Buildx自动注入的架构变量,值为amd64/arm64等
 
-ARG DEST_IMAGE=place_holder \
-    DEST_DESCRIPTION=place_holder \
+ARG UV_VERSION=0.9.13 \
+    RUSTUP_VERSION=stable \
+    NODEJS_VERSION=v22.22.0 \
+    DEST_IMAGE=place_holder \
     AUTHOR=place_holder
 
 # 设置环境变量，避免交互提示
@@ -113,18 +115,15 @@ RUN stdbuf -oL -eL bash -c 'apt-get update && DEBIAN_FRONTEND=noninteractive apt
     && rm -rf /tmp/*' 
 
 ## Python 3.13 下部分依赖无 wheel 时需要源码构建，Ubuntu 24.04 apt 的 cargo 版本不足以支持 edition2024。
-ENV CARGO_HOME=/opt/rust/cargo \
-    PATH=/opt/rust/bin:${PATH}
-COPY tmp/rustup/${TARGETARCH}/rust/ /opt/rust/
-RUN rustc --version && cargo --version
-
+# 复制构建脚本按 TARGETARCH 预处理好的 Rust 工具文件
+COPY tmp/rustup/${RUSTUP_VERSION}/${TARGETARCH}/rust/ /usr/share/rust/
 # 复制构建脚本按 TARGETARCH 预处理好的 uv 工具文件
-COPY tmp/uv/${TARGETARCH}/ /usr/local/bin/
-
-## npm install的时候依赖python的环境，prebuild-install避免wstunnel的源码安装
-COPY tmp/nodejs/node-linux-${TARGETARCH} /usr/share/node-linux-${TARGETARCH}
-ENV PATH=$PATH:/usr/share/node-linux-${TARGETARCH}/bin
-RUN echo "export PATH=$PATH:/usr/share/node-linux-\${TARGETARCH}/bin" >> /etc/profile.d/myenv.sh
+COPY tmp/uv/${UV_VERSION}/${TARGETARCH}/ /usr/local/bin/
+# 复制构建脚本按 TARGETARCH 预处理好的 Node.js 工具文件
+COPY tmp/nodejs/${NODEJS_VERSION}/${TARGETARCH}/ /usr/share/node-linux-${TARGETARCH}
+ENV CARGO_HOME=/usr/share/rust/cargo \
+    PATH=$PATH:/usr/share/node-linux-${TARGETARCH}/bin:/usr/share/rust/bin
+RUN echo "export PATH=\$PATH:/usr/share/node-linux-\${TARGETARCH}/bin:/usr/share/rust/bin" >> /etc/profile.d/myenv.sh
 
 RUN echo '[storage]' > /etc/containers/storage.conf && \
     echo 'driver = "vfs"' >> /etc/containers/storage.conf && \
@@ -156,12 +155,10 @@ RUN echo '[storage]' > /etc/containers/storage.conf && \
 # 创建 .ssh 目录并设置安全权限
 RUN mkdir -p /root/.ssh && chmod 700 /root/.ssh
 
-# 拷贝公钥并设置只读权限
+# 拷贝公钥并设置只读权限, 追加公钥到 authorized_keys 并限制权限
 COPY config/secrets/id_ed25519_ascend.pub /root/.ssh/
-RUN chmod 400 /root/.ssh/id_ed25519_ascend.pub
-
-# 追加公钥到 authorized_keys 并限制权限
-RUN cat /root/.ssh/id_ed25519_ascend.pub >> /root/.ssh/authorized_keys \
+RUN chmod 400 /root/.ssh/id_ed25519_ascend.pub && \
+    cat /root/.ssh/id_ed25519_ascend.pub >> /root/.ssh/authorized_keys \
     && chmod 600 /root/.ssh/authorized_keys
 
 ### ma处理
@@ -177,5 +174,4 @@ CMD ["/bin/bash"]
 
 COPY tmp/ascend_install.md /opt/ascend_install.md
 LABEL name="${DEST_IMAGE}" \
-      description="${DEST_DESCRIPTION}" \
       authors="${AUTHOR}"

@@ -5,7 +5,6 @@ ARG BASE_IMAGE=place_holder
 FROM ${BASE_IMAGE}
 
 ARG DEST_IMAGE=place_holder
-ARG DEST_DESCRIPTION=place_holder
 ARG AUTHOR=place_holder
 ARG PYTHON_VERSION=place_holder
 # 创建mamba环境并设置shell
@@ -32,5 +31,4 @@ RUN uv pip install torch==2.10.0 torchvision==0.25.0 torchaudio==2.10.0 --index-
 
 COPY tmp/ascend_install.md /opt/ascend_install.md
 LABEL name="${DEST_IMAGE}" \
-      description="${DEST_DESCRIPTION}" \
       authors="${AUTHOR}"

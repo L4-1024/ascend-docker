@@ -26,3 +26,11 @@ openai==2.29.0
 
 # Streaming model artifact helper used by RunAI-compatible deployments.
 runai-model-streamer
+
+# LLVM binding required by numba for JIT-compiled numerical kernels.
+llvmlite==0.47.0
+# JIT compiler used by numerical and signal-processing dependencies.
+numba==0.65.1
+
+# Primary NumPy runtime for the NPU base environment.
+numpy==2.4.4

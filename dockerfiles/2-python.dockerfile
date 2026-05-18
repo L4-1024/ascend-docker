@@ -5,13 +5,14 @@ ARG BASE_IMAGE=place_holder
 FROM ${BASE_IMAGE} AS builder
 
 ARG TARGETARCH  # Docker Buildx自动注入的架构变量,值为amd64/arm64等
+ARG MINIFORGE_VERSION=latest
 
 ENV MAMBA_INSTALL_PATH=/opt/mamba
 ENV PATH=$MAMBA_INSTALL_PATH/bin:${PATH} \
     MAMBA_PKG_NAME=Miniforge3-Linux-${TARGETARCH}.sh \
     TMP_PATH=/tmp/
 
-COPY tmp/miniforge3/${MAMBA_PKG_NAME} ${TMP_PATH}
+COPY tmp/miniforge/${MINIFORGE_VERSION}/${TARGETARCH}/${MAMBA_PKG_NAME} ${TMP_PATH}
 
 RUN pkg_file=${TMP_PATH}${MAMBA_PKG_NAME} && \
     bash ${pkg_file} -b -p ${MAMBA_INSTALL_PATH} && \
@@ -24,7 +25,6 @@ FROM ${BASE_IMAGE}
 ARG TARGETARCH  # Docker Buildx自动注入的架构变量,值为amd64/arm64等
 
 ARG DEST_IMAGE=place_holder \
-    DEST_DESCRIPTION=place_holder \
     AUTHOR=place_holder
 
 SHELL ["/bin/bash", "-c"]
@@ -70,5 +70,4 @@ EOF
 
 COPY tmp/ascend_install.md /opt/ascend_install.md
 LABEL name="${DEST_IMAGE}" \
-      description="${DEST_DESCRIPTION}" \
       authors="${AUTHOR}"

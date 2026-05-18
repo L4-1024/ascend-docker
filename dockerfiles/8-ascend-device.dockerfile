@@ -13,7 +13,7 @@ ARG DEST_IMAGE=place_holder \
     DEST_DESCRIPTION=place_holder \
     AUTHOR=place_holder
 
-COPY tmp/cann_device/${TARGETARCH}/${DEVICE}/ops.run /tmp/cann/ops.run
+COPY tmp/cann_device_ops/${CANN_VERSION}/${TARGETARCH}/${DEVICE}/ops.run /tmp/cann/ops.run
 
 RUN set -eux; \
     test -f /tmp/cann/ops.run; \

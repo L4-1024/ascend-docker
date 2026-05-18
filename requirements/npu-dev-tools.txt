@@ -65,7 +65,7 @@ tensorboard
 tb-graph-ascend==8.3.0
 
 # Ascend msprof analysis package for profiling result parsing.
-msprof-analyze==8.2.0
+msprof-analyze==26.0.0
 
 # PEP 517 build frontend used by source package build steps.
 build

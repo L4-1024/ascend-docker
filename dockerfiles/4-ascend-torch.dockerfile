@@ -15,6 +15,12 @@ ENV WORKSPACE=/workspace
 
 ARG CANN_VERSION=place_holder
 ARG TORCH_VERSION=place_holder
+ARG TORCHVISION_VERSION=0.25.0
+ARG DIFFUSERS_VERSION=0.38.0
+ARG MINDSTUDIO_JUPYTER_VERSION=8.2.1
+ARG ONNXRUNTIME_CANN_VERSION=1.24.4
+ARG TORCHCODEC_VERSION=0.10.0
+ARG YUNCHANG_VERSION=latest
 ARG PYTHON_VERSION=place_holder
 ARG MAMBA_ENV=place_holder
 ARG PACKAGE_SUFFIX=_linux-${TARGETARCH}.run \
@@ -24,7 +30,7 @@ ARG PACKAGE_SUFFIX=_linux-${TARGETARCH}.run \
 ENV CANN_VERSION=${CANN_VERSION}
 ENV TORCH_VERSION=${TORCH_VERSION}
     
-COPY tmp/cann${CANN_VERSION}/${CANN_PREFIX}*${PACKAGE_SUFFIX} /tmp/cann/
+COPY tmp/cann_common/${CANN_VERSION}/${TARGETARCH}/${CANN_PREFIX}*${PACKAGE_SUFFIX} /tmp/cann/
 
 ## 获取当前pkgs目录下的所有文件信息，后续使用作为增量对比
 RUN ls -l /opt/mamba/pkgs/ | awk '{print $6, $7, $8, $9}' | sort > /tmp/before_pkgs
@@ -40,8 +46,9 @@ RUN set -eux; \
     cd /tmp/cann; \
     install_run() { \
       local run_path="$1"; \
+      shift; \
       test -f "$run_path"; \
-      bash "$run_path" --install --force --nox11 --quiet --install-for-all; \
+      bash "$run_path" --install --force --nox11 --quiet --install-for-all "$@"; \
     }; \
     install_run "Ascend-cann-toolkit_${CANN_VERSION}_linux-${TARGETARCH}.run"; \
     export ASCEND_TOOLKIT_HOME=/usr/local/Ascend/ascend-toolkit/latest; \
@@ -58,8 +65,21 @@ RUN mv /usr/local/Ascend/cann-${CANN_VERSION}/opp /tmp/ && \
 ENV REQUIREMENTS_DIR=/tmp/requirements
 RUN mkdir -p ${REQUIREMENTS_DIR}
 COPY requirements/* ${REQUIREMENTS_DIR}/
+COPY tmp/torch_cpu/${TORCH_VERSION}/${TARGETARCH}/*.whl /tmp/pip/
+COPY tmp/torchvision_cpu/${TORCHVISION_VERSION}/${TARGETARCH}/*.whl /tmp/pip/
+COPY tmp/torchaudio_cpu/${TORCH_VERSION}/${TARGETARCH}/*.whl /tmp/pip/
+COPY tmp/diffusers/${DIFFUSERS_VERSION}/${TARGETARCH}/*.whl /tmp/pip/
 
-RUN uv pip install -r ${REQUIREMENTS_DIR}/npu.txt \
+RUN uv pip install -r ${REQUIREMENTS_DIR}/npu-core.txt \
+      --no-index \
+      --find-links /tmp/pip \
+      --prerelease=allow \
+      --no-cache-dir && \
+    uv pip install \
+      -r ${REQUIREMENTS_DIR}/npu-media.txt \
+      -r ${REQUIREMENTS_DIR}/npu-modeling.txt \
+      -r ${REQUIREMENTS_DIR}/npu-data-tools.txt \
+      -r ${REQUIREMENTS_DIR}/npu-dev-tools.txt \
       --exclude ${REQUIREMENTS_DIR}/exclude.txt \
       --prerelease=allow \
       --no-cache-dir && \
@@ -67,12 +87,12 @@ RUN uv pip install -r ${REQUIREMENTS_DIR}/npu.txt \
 
 # onnxruntime-cann is built by the host prepare step and cached under tmp for reuse.
 # 安装脚本已按 TARGETARCH 预处理成固定文件名，Dockerfile 不再维护架构分支。
-COPY tmp/onnxruntime_cann/${TARGETARCH}/onnxruntime_cann-*.whl /tmp/
-COPY tmp/torch_npu/${TARGETARCH}/torch_npu-*.whl /tmp/
-COPY tmp/mindstudio_jupyter/${TARGETARCH}/mindstudio_insight_jupyterlab-*.whl /tmp/
-COPY tmp/torchvision_npu/${TARGETARCH}/torchvision_npu*.whl /tmp/
-COPY tmp/torchcodec/${TARGETARCH}/torchcodec-*.whl /tmp/
-COPY tmp/yunchang/${TARGETARCH}/yunchang-*.whl /tmp/
+COPY tmp/onnxruntime_cann/${ONNXRUNTIME_CANN_VERSION}/${TARGETARCH}/onnxruntime_cann-*.whl /tmp/
+COPY tmp/torch_npu/${TORCH_VERSION}/${TARGETARCH}/torch_npu-*.whl /tmp/
+COPY tmp/mindstudio_jupyter/${MINDSTUDIO_JUPYTER_VERSION}/${TARGETARCH}/mindstudio_insight_jupyterlab-*.whl /tmp/
+COPY tmp/torchvision_npu/${TORCHVISION_VERSION}/${TARGETARCH}/torchvision_npu*.whl /tmp/
+COPY tmp/torchcodec/${TORCHCODEC_VERSION}/${TARGETARCH}/torchcodec-*.whl /tmp/
+COPY tmp/yunchang/${YUNCHANG_VERSION}/${TARGETARCH}/yunchang-*.whl /tmp/
 
 RUN uv pip install /tmp/onnxruntime_cann-*.whl /tmp/torch_npu-*.whl /tmp/mindstudio_insight_jupyterlab-*.whl /tmp/torchvision_npu-*.whl /tmp/torchcodec-*.whl /tmp/yunchang-*.whl --no-cache-dir && \
     uv cache clean && \
@@ -104,7 +124,6 @@ ARG TARGETARCH  # Docker Buildx自动注入的架构变量,值为amd64/arm64等
 ENV WORKSPACE=/workspace
 
 ARG DEST_IMAGE=place_holder \
-    DEST_DESCRIPTION=place_holder \
     AUTHOR=place_holder \
     MAMBA_ENV=place_holder \
     CANN_VERSION=place_holder \
@@ -171,6 +190,9 @@ COPY --from=builder /root/.conda/environments.txt /root/.conda/environments.txt
 COPY --from=builder /pkgs/ ${MAMBA_INSTALL_PATH}/pkgs/
 COPY --from=builder ${MAMBA_INSTALL_PATH}/envs/${MAMBA_ENV} ${MAMBA_INSTALL_PATH}/envs/${MAMBA_ENV}
 
+### 把当前的pip软件导出存档
+RUN mkdir -p /opt/requirements && /opt/mamba/envs/${MAMBA_ENV}/bin/pip freeze > /opt/requirements/${MAMBA_ENV}.txt
+
 # 设置 REQUIREMENTS_DIR 环境变量并复制 requirements 目录
 ENV REQUIREMENTS_DIR=/tmp/requirements
 RUN mkdir -p ${REQUIREMENTS_DIR}
@@ -178,5 +200,4 @@ COPY requirements/* ${REQUIREMENTS_DIR}/
 
 COPY tmp/ascend_install.md /opt/ascend_install.md
 LABEL name="${DEST_IMAGE}" \
-      description="${DEST_DESCRIPTION}" \
       authors="${AUTHOR}"

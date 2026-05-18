@@ -7,6 +7,7 @@ COPY tmp/image.info /etc/Ascend/image.info
 
 ARG MAMBA_ENV=place_holder
 ARG TARGETARCH
+ARG SII_VERSION=latest
 
 ## hermes-agent
 RUN PATH=/opt/mamba/envs/ascend-torch/bin:${PATH} && source /opt/mamba/bin/activate ascend-torch && curl -fsSL https://raw.gitcode.com/leland17/public/blobs/8d05da690275026fbaa508e5f76ca852da6550f3/hermes_install.sh | bash -s -- --no-venv
@@ -37,9 +38,8 @@ RUN npm install -g @anthropic-ai/claude-code && npm install -g @musistudio/claud
 RUN npm i -g opencode-ai
 
 ## sii客户端
-COPY tmp/sii/sii /usr/local/bin/
+COPY tmp/sii/${SII_VERSION}/sii /usr/local/bin/
 
 COPY tmp/ascend_install.md /opt/ascend_install.md
 LABEL name="${DEST_IMAGE}" \
-      description="${DEST_DESCRIPTION}" \
       authors="${AUTHOR}"

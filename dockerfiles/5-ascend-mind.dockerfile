@@ -7,15 +7,16 @@ ARG PYTHON_VERSION=place_holder
 ARG MAMBA_ENV=place_holder
 ARG MAMBA_MIND=ascend-mind
 ARG MINDSPEED_VERSION=place_holder
+ARG MINDSPEED_CORE_VERSION=26.0.0_core_r0.12.1
 ARG MINDIE_VERSION=place_holder
 
 RUN ls -l /opt/mamba/pkgs/ | awk '{print $6, $7, $8, $9}' | sort > /tmp/before_pkgs
 RUN conda create -n $MAMBA_MIND --clone $MAMBA_ENV
 SHELL ["mamba", "run", "-n", "ascend-mind", "/bin/bash", "-c"]
 
-COPY tmp/mindie_sd/${TARGETARCH}/mindiesd-*.whl /tmp/
-COPY tmp/mindspeed/${TARGETARCH}/mindspeed-*.whl /tmp/
-COPY tmp/mindspeed_mm/${TARGETARCH}/mindspeed_mm-*.whl /tmp/
+COPY tmp/mindie_sd/${MINDIE_VERSION}/${TARGETARCH}/mindiesd-*.whl /tmp/
+COPY tmp/mindspeed/${MINDSPEED_CORE_VERSION}/${TARGETARCH}/mindspeed-*.whl /tmp/
+COPY tmp/mindspeed_mm/${MINDSPEED_VERSION}/${TARGETARCH}/mindspeed_mm-*.whl /tmp/
 
 RUN export LD_LIBRARY_PATH=/usr/local/Ascend/driver/:$LD_LIBRARY_PATH && \
     export LD_LIBRARY_PATH=/usr/local/Ascend/driver/lib64/driver/:$LD_LIBRARY_PATH && \
@@ -42,7 +43,6 @@ ARG BASE_IMAGE=place_holder
 FROM ${BASE_IMAGE}
 
 ARG DEST_IMAGE=place_holder \
-    DEST_DESCRIPTION=place_holder \
     AUTHOR=place_holder \
     MAMBA_MIND=ascend-mind \
     PYTHON_VERSION=place_holder
@@ -56,5 +56,4 @@ RUN mkdir -p /opt/requirements && /opt/mamba/envs/${MAMBA_MIND}/bin/pip freeze >
 
 COPY tmp/ascend_install.md /opt/ascend_install.md
 LABEL name="${DEST_IMAGE}" \
-      description="${DEST_DESCRIPTION}" \
       authors="${AUTHOR}"
