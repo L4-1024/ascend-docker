@@ -67,7 +67,7 @@ cd ascend-docker
 
 1. **环境变量**：设置环境变量来覆盖默认配置
 2. **命令行参数**：通过构建脚本的命令行参数指定
-3. **配置文件**：修改 `config/config.common.json`、`config/config.gpu.json`、`config/config.npu.json`、`config/devices.json` 和 `config/software.json`
+3. **配置文件**：修改 `config/layers/*.json`、`config/manifests/*.json` 和 `config/artifacts/<layer>/{download,build}/*.json`
 
 ### 2.3 下载依赖
 
@@ -146,10 +146,10 @@ python scripts/build.py --dry-run --device a2 --arch amd64 npu
 ### 4.1 构建步骤
 
 1. **解析命令行参数**：解析用户指定的构建参数
-2. **加载配置**：加载 `config/config.json` 入口清单、拆分后的层配置、`devices.json` 和 `software.json`
+2. **加载配置**：按 `gpu` / `npu` 构建场景加载 `config/layers` 层配置、`config/manifests` 清单配置和 `config/artifacts` 产物配置分片
 3. **验证配置**：验证配置文件的正确性
 4. **准备构建目标**：根据用户指定的参数准备构建目标
-5. **下载依赖**：按拆分层配置中的 `prepare` 字段准备本地依赖包
+5. **下载依赖**：按每层 `config/artifacts/<layer>/download.json` 和 `build.json` 准备本地依赖包
 6. **构建镜像**：根据依赖顺序构建镜像
 7. **推送镜像**：推送构建完成的镜像到仓库
 8. **生成文档**：生成镜像信息文档
@@ -168,7 +168,82 @@ python scripts/build.py --dry-run --device a2 --arch amd64 npu
 
 多设备构建同时构建不同设备类型的镜像，适用于需要同时支持多种设备的场景。
 
-### 4.3 构建缓存
+### 4.3 分布式多架构构建机制
+
+当前工程通过 Docker Buildx / BuildKit 支持 x86_64 和 arm64 双架构构建。工程侧使用 Docker 的架构名 `amd64` / `arm64`，并在工具层集中映射到外部产物命名需要的 `x86_64` / `aarch64`。
+
+默认命令：
+
+```bash
+python scripts/build.py npu
+```
+
+会生成多架构构建：
+
+```bash
+docker buildx build --platform linux/amd64,linux/arm64 --push ...
+```
+
+如果传入单架构：
+
+```bash
+python scripts/build.py --arch amd64 npu
+python scripts/build.py --arch arm64 npu
+```
+
+则生成单平台 `--load` 构建，适合本地调试。
+
+在多节点 builder 中，BuildKit 会把 `linux/amd64` 子构建调度到 amd64 能力节点，把 `linux/arm64` 子构建调度到 arm64 能力节点。Dockerfile 里的 `RUN` 在对应节点本地执行；镜像层、缓存元数据和多架构 manifest 通过 registry 汇合。
+
+### 4.4 COPY 与 build context 数据流
+
+Dockerfile 的 `COPY` 只读取构建上下文中的文件。这个仓库把项目根目录作为 build context，因此 `tmp/` 下的本地准备产物必须先在发起构建的机器上存在。
+
+典型流程：
+
+1. `prepare` 步骤把依赖准备到 `tmp/`，例如 `tmp/cann_common/9.0.0/amd64/`、`tmp/torch_npu/2.10.0/amd64/`、`tmp/torch_npu/2.10.0/arm64/`。
+2. 发起端执行 `docker buildx build`，BuildKit 接收 Dockerfile 和 build context 内容。
+3. amd64 子构建执行 `COPY tmp/torch_npu/${TORCH_VERSION}/${TARGETARCH}/...` 时，`TARGETARCH=amd64`，消费 `tmp/torch_npu/2.10.0/amd64/`。
+4. arm64 子构建执行同一条 `COPY` 时，`TARGETARCH=arm64`，消费 `tmp/torch_npu/2.10.0/arm64/`。
+5. 源码 wheel 和下载产物按 artifact 元数据决定是否增加设备目录，例如 `tmp/vllm_ascend/${VLLM_ASCEND_VERSION}/${TARGETARCH}/${DEVICE}/...`。
+
+这意味着远端 ARM 构建节点本地磁盘上有某个文件并不足够；除非它也进入发起端 build context 或由 BuildKit 缓存/输出机制准备，否则 Dockerfile 的 `COPY` 看不到它。
+
+离线缓存命名遵循以下规则：
+
+- 普通缓存目录统一为 `tmp/<software_name>/<version>/<arch>/`。
+- 设备相关缓存目录统一为 `tmp/<software_name>/<version>/<arch>/<device>/`。
+- 架构目录使用 Docker `TARGETARCH`：`amd64`、`arm64`。
+- wheel、`.run`、二进制和解压型工具都放在该目录下，保留原始文件名或 Dockerfile 消费的稳定子目录。
+
+当前 artifact 到缓存路径的完整表见 `docs/ARTIFACT_SCHEMA.md`。
+
+### 4.5 A2/A3/A5 设备展开
+
+设备元数据来自 `config/manifests/devices.json`：
+
+| 设备 | 描述 | CANN ops 包 | SOC 版本 | 发布后缀 |
+|------|------|-------------|----------|----------|
+| a2 | Ascend A2 / 910B | `Ascend-cann-910b-ops` | `ascend910b1` | `a2` |
+| a3 | Ascend A3 | `Ascend-cann-A3-ops` | `ascend910_9391` | `a3` |
+| a5 | Ascend A5 / 950 | `Ascend-cann-950-ops` | `ascend950` | `a5` |
+
+NPU 链路是 `1,2,4,5,6,7,8,9,10`。其中 `1,2,4,5,6,7` 是跨 A2/A3/A5 共享层；从 `8-ascend-device` 开始按设备分叉，后续 NPU 层继承对应设备基础镜像。
+
+- `4-ascend-torch` 从离线缓存 `tmp/cann_common/${CANN_VERSION}/${TARGETARCH}/` 安装共享 CANN toolkit/NNAL，同时安装 CPU PyTorch 和 NPU torch 依赖。
+- `8-ascend-device` 从离线缓存 `tmp/cann_device_ops/${CANN_VERSION}/${TARGETARCH}/${DEVICE}/ops.run` 安装设备 CANN ops。
+- `9-ascend-infer` 安装推理引擎基线和 SOC 相关修复。
+- `10-ascend-latest` 只安装 latest 补丁依赖并发布最终镜像。
+
+最终发布镜像格式：
+
+```text
+swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:{tag}
+swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:{tag}
+swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a5-ubuntu:{tag}
+```
+
+### 4.6 构建缓存
 
 构建过程中默认会使用 registry-backed Docker Buildx 缓存来提高 release 全量构建速度，并在构建前跳过已经完整发布的目标镜像：
 

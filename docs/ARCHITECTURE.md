@@ -13,85 +13,55 @@ ascend-docker 项目采用模块化、分层的架构设计，围绕昇腾硬件
 | 1 | 基础层 | Ubuntu 操作系统 | dockerfiles/1-ubuntu.dockerfile |
 | 2 | 环境层 | Python 环境 | dockerfiles/2-python.dockerfile |
 | 3 | CUDA层 | CUDA PyTorch 环境 | dockerfiles/3-cuda-torch.dockerfile |
-| 4 | 核心层 | Ascend Torch 环境 | dockerfiles/4-ascend-torch.dockerfile |
+| 4 | 核心层 | Ascend Torch 环境，共享 CANN toolkit/NNAL 与 NPU torch 栈 | dockerfiles/4-ascend-torch.dockerfile |
 | 5 | 框架层 | Ascend Mind 环境 | dockerfiles/5-ascend-mind.dockerfile |
 | 6 | Agent 工具层 | Ascend Agent 基础工具层 | dockerfiles/6-ascend-agent.dockerfile |
 | 7 | Runtime 共享层 | Ascend runtime 共享基础层 | dockerfiles/7-ascend-runtime-base.dockerfile |
-| 8 | 设备 ops 层 | 设备专属 CANN ops | dockerfiles/8-ascend-device.dockerfile |
+| 8 | 设备 CANN ops 层 | A2/A3/A5 设备 ops 薄层 | dockerfiles/8-ascend-device.dockerfile |
 | 9 | 推理基线层 | Ascend Infer 推理环境 | dockerfiles/9-ascend-infer.dockerfile |
 | 10 | Latest 补丁发布层 | latest 增量修补和最终发布镜像 | dockerfiles/10-ascend-latest.dockerfile |
 
-### 1.2 架构图
+### 1.2 整体架构图
 
-```mermaid
-flowchart TD
-    %% 最底层：昇腾硬件
-    subgraph "Layer 1: 昇腾硬件"
-        AscendHardware["昇腾 A2/A3/A5 硬件"]
-    end
+![ascend-docker 多架构多设备构建架构](ascend-docker-architecture.svg)
 
-    %% 第二层：操作系统
-    subgraph "Layer 2: Ubuntu 基础镜像"
-        OperationSystem["Ubuntu 24.04 (amd64/arm64)"]
-    end
+这张图覆盖当前工程的主要能力：发起端配置解析、本地 `tmp/` 产物缓存、Docker Buildx / BuildKit 的 x86_64 与 arm64 分布式执行、共享 NPU 镜像层链路、A2/A3/A5 的设备 fanout、registry-backed cache，以及最终发布镜像。
 
-    %% 第三层：基础软件栈
-    subgraph "Layer 3: Python 环境"
-        Python["Python 3.13"]
-    end
+### 1.3 多架构与多设备展开模型
 
-    %% 第四层：CUDA侧支
-    subgraph "Layer 3: CUDA 侧支"
-        CUDA["CUDA Torch"]
-    end
+工程同时维护两个正交维度：
 
-    %% 第四层：Ascend Torch环境
-    subgraph "Layer 4: Ascend Torch 环境"
-        AscendTorch["Ascend Torch"]
-    end
+- **架构维度**：Docker `TARGETARCH` 使用 `amd64` 和 `arm64`；工具层通过 `config/manifests/architecture.json` 映射到 CPU 名称 `x86_64` / `aarch64`。Node 归档名、Rust target 等软件专属架构命名归属到对应 artifact 配置。
+- **设备维度**：`config/manifests/devices.json` 定义 `a2`、`a3`、`a5` 的 CANN ops 包名、SOC 版本、发布后缀和启用状态。
 
-    %% 第五层：框架层
-    subgraph "Layer 5: 框架环境"
-        AscendMind["Ascend Mind"]
-    end
+默认不指定 `--arch` 时，`scripts/image_planner.py` 生成：
 
-    %% 第六层：Agent 工具层
-    subgraph "Layer 6: Agent 工具层"
-        AscendAgent["Ascend Agent"]
-    end
-
-    %% 第七层：共享运行时
-    subgraph "Layer 7: 共享运行时"
-        RuntimeBase["Ascend Runtime Base"]
-    end
-
-    %% 第八层：设备差异
-    subgraph "Layer 8: 设备差异"
-        AscendDevice["Ascend Device Ops"]
-    end
-
-    %% 第九层：推理基线
-    subgraph "Layer 9: 推理基线"
-        AscendInfer["Ascend Infer"]
-    end
-
-    %% 第十层：latest 补丁发布
-    subgraph "Layer 10: Latest 补丁发布"
-        AscendLatest["Ascend Latest Patch"]
-    end
-
-    %% 依赖关系
-    AscendHardware --> OperationSystem
-    OperationSystem --> Python
-    Python --> CUDA
-    Python --> AscendTorch
-    AscendTorch --> AscendMind
-    AscendMind --> AscendAgent
-    AscendAgent --> RuntimeBase
-    RuntimeBase --> AscendDevice
-    AscendDevice --> AscendInfer
-    AscendInfer --> AscendLatest
+```bash
+docker buildx build --platform linux/amd64,linux/arm64 --push ...
 ```
+
+指定 `--arch amd64` 或 `--arch arm64` 时，构建命令改为单架构 `--load`，用于本地开发验证。
+
+设备展开由 `device_variant` 控制。当前 NPU 链路中：
+
+- `1,2,4,5,6,7` 是跨 A2/A3/A5 共享层，最大化 OS、Python、CANN toolkit/NNAL、torch、训练框架、agent 工具和 runtime 基础缓存复用。
+- `8,9,10` 带有 `device_variant`，会按 `a2`、`a3`、`a5` 分别生成构建计划和日志。设备分叉从 `8-ascend-device` 开始，只安装设备 ops；后续推理和 latest 层继承对应设备基础镜像。
+- 只有 `10-ascend-latest` 设置 `release_image` / `release_latest`，负责发布 `ascend-{device}-ubuntu:{tag}` 和 `latest`。
+
+### 1.4 Buildx 与 COPY 数据流
+
+分布式构建不是把 Dockerfile 每条命令通过 SSH 发到远端手动执行，而是由 Buildx 把构建请求交给 BuildKit builder，再由 builder 按 `--platform` 将子构建分配到对应节点。
+
+关键数据流如下：
+
+1. `scripts/build.py` 加载配置，`scripts/artifacts.py` 按 `prepare` 把 CANN、uv、rustup、Node、torch_npu、triton-ascend、源码构建 wheel 等产物准备到发起端 `tmp/`。
+2. `scripts/image_planner.py` 生成 `docker buildx build` 命令，构建上下文为项目根目录。
+3. BuildKit 根据 Dockerfile、`.dockerignore` 和上下文内容获取 `COPY` 所需文件。
+4. `RUN` 在目标平台对应的 BuildKit 节点执行；`COPY tmp/...` 从传给 BuildKit 的 build context / content store 取文件并写入该节点的构建快照。
+5. 多架构构建时，amd64 和 arm64 子构建分别消费 `tmp/<artifact>/amd64/` 和 `tmp/<artifact>/arm64/`。
+6. `--push` 模式下，各平台镜像层和最终 manifest list 写入 SWR registry；registry cache 通过 `--cache-from/--cache-to` 复用。
+
+因此，Dockerfile 中的 `COPY tmp/cann${CANN_VERSION}/...`、`COPY tmp/torch_npu/${TARGETARCH}/...`、`COPY tmp/cann${CANN_VERSION}/${CANN_PREFIX}*${PACKAGE_SUFFIX}` 都要求相关文件存在于发起构建机器的项目 build context 内。远端 ARM 节点本地存在同名文件并不会自动成为 `COPY` 输入。
 
 ## 2. 核心组件
 
@@ -105,35 +75,66 @@ flowchart TD
 - **multi_device_builder.py**：支持多设备类型的构建
 - **config_manager.py**：管理配置文件和环境变量
 - **dependency_manager.py**：管理构建依赖和设备专用分类，优先消费 `BuildContext`，旧入口仅作为薄适配层
-- **tools.py**：提供构建前的软件下载和缓存等工具能力
+- **artifacts.py**：提供构建前的二进制下载、源码 wheel 构建、宿主机缓存和归一化路径能力；`artifacts.py` 承载具体实现
 
 ### 2.2 配置系统
 
-- **config.json**：构建配置入口清单，按顺序 include common/GPU/NPU 拆分配置
-- **config.common.json / config.gpu.json / config.npu.json**：定义对应分支的镜像层、依赖关系、设备差异标记、发布层和每层构建前的 `prepare` 本地依赖准备项
-- **devices.json**：定义 NPU 设备、CANN ops 包名、SOC 版本、发布后缀和启用状态
-- **software.json**：定义软件栈的名称和版本
+- **config/layers/common.json / gpu.json / npu.json**：按 common/GPU/NPU 场景定义镜像层、依赖关系、设备差异标记和发布层；`gpu` / `npu` 公共目标由对应场景推导
+- **config/manifests/architecture.json**：定义 Docker `TARGETARCH` 与 CPU 包名之间的通用架构映射
+- **config/manifests/devices.json**：定义 NPU 设备、CANN ops 包名、SOC 版本、发布后缀和启用状态
+- **config/artifacts/global-config.json**：构建产物全局配置；每层目录下的 `download.json`、`build.json` 由构建层配置自动发现加载
+
+Artifact 到 Dockerfile 层的归属由 `config/artifacts/<layer>/download.json` 和 `build.json` 的文件位置表达。当前映射为：
+
+| 层 | Dockerfile | prepare artifacts |
+| --- | --- | --- |
+| 1 | `1-ubuntu.dockerfile` | `uv`, `rustup`, `nodejs` |
+| 2 | `2-python.dockerfile` | `miniforge` |
+| 3 | `3-cuda-torch.dockerfile` | 无 |
+| 4 | `4-ascend-torch.dockerfile` | `cann_common`, `torch_cpu`, `torchvision_cpu`, `torchaudio_cpu`, `diffusers`, `mindstudio_jupyter`, `torch_npu`, `onnxruntime_cann`, `torchvision_npu`, `torchcodec`, `yunchang` |
+| 5 | `5-ascend-mind.dockerfile` | `mindie_sd`, `mindspeed`, `mindspeed_mm` |
+| 6 | `6-ascend-agent.dockerfile` | `sii` |
+| 7 | `7-ascend-runtime-base.dockerfile` | 无 |
+| 8 | `8-ascend-device.dockerfile` | `cann_device_ops` |
+| 9 | `9-ascend-infer.dockerfile` | `triton_ascend`, `sgl_kernel_npu`, `sglang`, `vllm`, `vllm_ascend`, `mindstudio_service_profiler` |
+| 10 | `10-ascend-latest.dockerfile` | 无 |
 
 ### 2.3 依赖管理
 
 - **requirements/npu.txt**：NPU 共享依赖安装入口，仅聚合下面的 NPU 分组文件
-- **requirements/npu-core.txt**：PyTorch / Python 运行时核心依赖
+- **requirements/npu-core.txt**：PyTorch / Python 运行时核心依赖；构建前按包拆成 `torch_cpu`、`torchvision_cpu`、`torchaudio_cpu`、`diffusers` 等显式 wheel artifact，路径为 `tmp/{artifact}/{arch}/`
 - **requirements/npu-media.txt**：多模态、视频、音频、图片处理依赖
 - **requirements/npu-modeling.txt**：模型训练、推理基础、分布式运行依赖
 - **requirements/npu-data-tools.txt**：数据、服务、云客户端和通用运行工具
 - **requirements/npu-dev-tools.txt**：评估、迁移、性能分析、构建和集成工具
 - **requirements/ascend-infer.txt**：推理环境依赖
 - **requirements/latest.txt**：最终发布层的轻量补丁依赖入口
+- **/opt/requirements/*.txt**：镜像内从当前 pip 环境导出的依赖快照；第 4 层导出 `ascend-torch.txt`，后续运行时/推理/latest 层继续导出各自环境快照
 - **requirements/exclude.txt**：排除依赖
 
 ### 2.4 源码 wheel 产物缓存
 
 - **dockerfiles/build-source-artifact.dockerfile**：工程级源码 wheel 构建器，负责在目标基础镜像、目标架构、目标 Python/CANN 环境中编译无法直接从 pip 稳定安装的 wheel。
-- **tmp/<artifact>/<arch>/<artifact>.whl**：源码构建产物的宿主机缓存路径。`docker buildx --output type=local` 会把容器内 `/out` 导出到该路径，后续业务层 Dockerfile 通过 `COPY tmp/...` 直接消费。
-- **prepare 中的 source artifact 步骤**：由配置层声明需要预构建的源码 wheel，`scripts/tools.py` 统一处理缓存命中、版本 wheel 复用和 Docker buildx 导出。新增源码构建产物应扩展通用表，而不是新增专用 Dockerfile。
+- **tmp/<artifact>/<version>/<arch>/<wheel>.whl**：源码构建产物的宿主机缓存路径。`arch` 使用 Docker `TARGETARCH` 值 `amd64` / `arm64`。设备专属源码 wheel 使用 `tmp/<artifact>/<version>/<arch>/<device>/<wheel>.whl`。
+- **prepare 中的 source artifact 步骤**：由配置层声明需要预构建的源码 wheel，`scripts/artifacts.py` 统一处理缓存命中、版本 wheel 复用和 Docker buildx 导出。新增源码构建产物应扩展通用表，而不是新增专用 Dockerfile。
 - **多架构构建约束**：x86/arm 的 wheel 都需要回写到发起构建的宿主机 `tmp` 目录，确保后续 build context 同时包含两个架构的缓存产物。
 
-### 2.5 测试系统
+### 2.5 离线缓存命名规范
+
+离线缓存统一放在仓库根目录 `tmp/`，并以 Dockerfile 实际 `COPY` 路径为稳定契约：
+
+- 普通缓存目录统一为 `tmp/<software_name>/<version>/<arch>/`。
+- 设备相关缓存目录统一为 `tmp/<software_name>/<version>/<arch>/<device>/`。
+- 架构目录统一使用 Docker `TARGETARCH`：`amd64`、`arm64`。
+- 上游下载 URL 可使用 `x86_64`、`aarch64`、`x64`、Rust target triple 等命名，但准备阶段必须转换成 Dockerfile 消费的规范路径。
+- wheel、pip wheel、源码构建 wheel 保留原始 wheel 文件名，放在对应标准目录下。
+- CANN toolkit、NNAL 统一放在 `tmp/cann_common/<CANN_VERSION>/<arch>/`。
+- 单个二进制也保留标准版本和架构目录，例如 `tmp/sii/latest/amd64/sii`。
+- 解压型工具使用标准目录承载 Dockerfile 需要的稳定内容，例如 `tmp/uv/<UV_VERSION>/<arch>/`、`tmp/rustup/stable/<arch>/rust/`、`tmp/nodejs/<NODEJS_VERSION>/<arch>/`。
+
+当前完整缓存路径表见 `docs/ARTIFACT_SCHEMA.md` 的 “Cache Naming Standard”。
+
+### 2.6 测试系统
 
 - **test/test_build_logic.py**：构建逻辑测试
 - **test/test_multi_device.py**：多设备测试
@@ -164,10 +165,9 @@ flowchart TD
 
 ### 4.1 配置文件结构
 
-- **config.json**：配置入口清单
-- **config.common.json / config.gpu.json / config.npu.json**：定义镜像构建配置，包括索引、名称、软件列表、基础镜像等
-- **devices.json**：定义设备维度的构建和发布元数据
-- **software.json**：定义软件栈的版本信息
+- **config/layers/common.json / gpu.json / npu.json**：按构建场景定义镜像层配置，包括索引、名称、基础镜像和发布属性等
+- **config/manifests/architecture.json / devices.json**：定义通用架构映射、设备维度的构建和发布元数据
+- **config/artifacts/global-config.json**：定义构建前依赖准备的全局配置；每个 Dockerfile 层按 `download.json` 和 `build.json` 拆分 artifact 元数据并由构建层配置自动加载，具体脚本分别放在 `download/` 和 `build/` 目录，架构映射由 `config/manifests/architecture.json` 单独负责
 
 ### 4.2 环境变量
 
@@ -194,14 +194,14 @@ flowchart TD
 
 ### 6.1 新增软件栈
 
-1. 在 `software.json` 中添加软件栈信息
-2. 在对应分支的 `config.common.json`、`config.gpu.json` 或 `config.npu.json` 中添加构建配置
-3. 创建对应的 Dockerfile
+1. 在 `config/artifacts/<layer>/download.json` 添加直接下载元数据，或在 `config/artifacts/<layer>/build.json` 添加源码构建元数据；全局构建基准镜像等公共配置放在 `global-config.json`
+2. 在对应分支的 `config/layers/common.json`、`config/layers/gpu.json` 或 `config/layers/npu.json` 中通过 `prepare` 声明所属构建层
+3. 创建或更新对应的 Dockerfile 消费 `tmp/` 中的准备产物
 4. 在 `requirements` 目录中添加依赖文件
 
 ### 6.2 新增设备类型
 
-1. 在 `config/devices.json` 中添加设备元数据
+1. 在 `config/manifests/devices.json` 中添加设备元数据
 2. 在 Dockerfile 中添加设备特定的配置
 3. 通过配置校验和多设备测试确认设备展开结果
 

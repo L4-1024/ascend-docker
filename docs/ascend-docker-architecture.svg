@@ -1,0 +1,169 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1400" height="1180" viewBox="0 0 1400 1180" role="img" aria-labelledby="title desc">
+  <title id="title">ascend-docker multi-architecture and multi-device build architecture</title>
+  <desc id="desc">Architecture diagram for x86_64 amd64 and arm64 builds, shared NPU layers, A2 A3 A5 device_bound fanout, Buildx data flow, local artifact cache, and registry output.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#3a4556"/>
+    </marker>
+    <style>
+      .bg { fill: #f7f8fb; }
+      .panel { fill: #ffffff; stroke: #c8d1dc; stroke-width: 1.5; rx: 8; }
+      .panelTitle { font: 700 19px sans-serif; fill: #142033; }
+      .label { font: 600 15px sans-serif; fill: #172238; }
+      .small { font: 13px sans-serif; fill: #344052; }
+      .tiny { font: 12px sans-serif; fill: #526070; }
+      .code { font: 12px monospace; fill: #273449; }
+      .box { fill: #edf3fb; stroke: #6f8aad; stroke-width: 1.2; rx: 7; }
+      .box2 { fill: #eef8f2; stroke: #63a57a; stroke-width: 1.2; rx: 7; }
+      .box3 { fill: #fff4df; stroke: #c8913f; stroke-width: 1.2; rx: 7; }
+      .box4 { fill: #f2eefb; stroke: #9277bd; stroke-width: 1.2; rx: 7; }
+      .warn { fill: #fff0ed; stroke: #d77d69; stroke-width: 1.2; rx: 7; }
+      .layer { fill: #f4f7fb; stroke: #7489a6; stroke-width: 1.2; rx: 7; }
+      .shared { fill: #eaf6ef; stroke: #559b70; stroke-width: 1.2; rx: 7; }
+      .device { fill: #fff6e8; stroke: #bd8238; stroke-width: 1.2; rx: 7; }
+      .release { fill: #f1ecfa; stroke: #8767b2; stroke-width: 1.2; rx: 7; }
+      .line { stroke: #3a4556; stroke-width: 1.6; fill: none; marker-end: url(#arrow); }
+      .softLine { stroke: #7b8798; stroke-width: 1.2; fill: none; marker-end: url(#arrow); stroke-dasharray: 6 5; }
+      .copyLine { stroke: #2d7c5a; stroke-width: 2; fill: none; marker-end: url(#arrow); }
+      .registryLine { stroke: #8561b1; stroke-width: 1.8; fill: none; marker-end: url(#arrow); }
+      .section { font: 700 16px sans-serif; fill: #233047; }
+    </style>
+  </defs>
+
+  <rect class="bg" x="0" y="0" width="1400" height="1180"/>
+
+  <rect class="panel" x="30" y="30" width="410" height="355"/>
+  <text class="panelTitle" x="55" y="65">发起端: ascend-docker 工作区</text>
+  <rect class="box" x="55" y="90" width="170" height="64"/>
+  <text class="label" x="75" y="118">scripts/build.py</text>
+  <text class="tiny" x="75" y="139">CLI 目标、架构、设备</text>
+  <rect class="box" x="245" y="90" width="170" height="64"/>
+  <text class="label" x="265" y="118">BuildContext</text>
+  <text class="tiny" x="265" y="139">配置 include 与目标展开</text>
+  <rect class="box" x="55" y="175" width="170" height="64"/>
+  <text class="label" x="75" y="203">image_planner</text>
+  <text class="tiny" x="75" y="224">镜像名、base、buildx</text>
+  <rect class="box" x="245" y="175" width="170" height="64"/>
+  <text class="label" x="265" y="203">build_runner</text>
+  <text class="tiny" x="265" y="224">prepare、跳过、日志</text>
+  <rect class="box2" x="55" y="265" width="360" height="88"/>
+  <text class="label" x="75" y="293">tmp/ 本地产物缓存进入 build context</text>
+  <text class="code" x="75" y="316">tmp/{software}/{version}/{TARGETARCH}/</text>
+  <text class="code" x="75" y="337">tmp/cann/{CANN_VERSION}/{TARGETARCH}/{DEVICE}/Ascend-cann-*.run</text>
+  <path class="line" d="M225 122 L245 122"/>
+  <path class="line" d="M330 154 L330 175"/>
+  <path class="line" d="M245 207 L225 207"/>
+  <path class="line" d="M140 239 L140 265"/>
+
+  <rect class="panel" x="485" y="30" width="430" height="355"/>
+  <text class="panelTitle" x="510" y="65">Buildx / BuildKit 分布式执行</text>
+  <rect class="box3" x="520" y="92" width="360" height="70"/>
+  <text class="label" x="545" y="121">docker buildx build</text>
+  <text class="tiny" x="545" y="143">默认双架构: --platform linux/amd64,linux/arm64 --push</text>
+  <rect class="box" x="515" y="198" width="175" height="98"/>
+  <text class="label" x="540" y="226">amd64 节点</text>
+  <text class="small" x="540" y="250">容器架构: amd64</text>
+  <text class="small" x="540" y="273">CPU 名称: x86_64</text>
+  <rect class="box" x="705" y="198" width="175" height="98"/>
+  <text class="label" x="730" y="226">arm64 节点</text>
+  <text class="small" x="730" y="250">容器架构: arm64</text>
+  <text class="small" x="730" y="273">CPU 名称: aarch64</text>
+  <rect class="warn" x="525" y="318" width="345" height="40"/>
+  <text class="small" x="545" y="342">RUN 在目标节点执行；COPY 从 build context 取内容</text>
+  <path class="line" d="M700 162 L602 198"/>
+  <path class="line" d="M700 162 L792 198"/>
+  <path class="copyLine" d="M440 309 L520 309 L520 283"/>
+
+  <rect class="panel" x="955" y="30" width="410" height="355"/>
+  <text class="panelTitle" x="980" y="65">输出与缓存</text>
+  <rect class="box4" x="990" y="92" width="340" height="74"/>
+  <text class="label" x="1015" y="121">SWR Registry</text>
+  <text class="tiny" x="1015" y="143">镜像层、manifest list、release tag</text>
+  <rect class="box4" x="990" y="195" width="340" height="74"/>
+  <text class="label" x="1015" y="224">Registry BuildKit cache</text>
+  <text class="code" x="1015" y="247">build-cache:{tag}-index{n}-{device}-{arch}</text>
+  <rect class="box2" x="990" y="298" width="340" height="60"/>
+  <text class="label" x="1015" y="326">完整性检查</text>
+  <text class="tiny" x="1015" y="348">imagetools inspect 要同时包含 linux/amd64 与 linux/arm64</text>
+  <path class="registryLine" d="M880 127 L990 127"/>
+  <path class="registryLine" d="M880 247 L990 232"/>
+  <path class="softLine" d="M1160 166 L1160 195"/>
+  <path class="softLine" d="M1160 269 L1160 298"/>
+
+  <rect class="panel" x="30" y="430" width="1335" height="705"/>
+  <text class="panelTitle" x="55" y="466">镜像层链路: 共享层最大复用，设备层最小差异</text>
+
+  <text class="section" x="70" y="510">共享 common / NPU 主链</text>
+  <rect class="layer" x="70" y="535" width="180" height="70"/>
+  <text class="label" x="94" y="563">1 ubuntu</text>
+  <text class="tiny" x="94" y="586">Ubuntu 24.04、uv、Node、Rust</text>
+  <rect class="layer" x="285" y="535" width="180" height="70"/>
+  <text class="label" x="309" y="563">2 python</text>
+  <text class="tiny" x="309" y="586">Miniforge、uv/pip、CPU torch index</text>
+  <rect class="shared" x="500" y="535" width="180" height="70"/>
+  <text class="label" x="524" y="563">4 ascend-torch</text>
+  <text class="tiny" x="524" y="586">CANN toolkit/NNAL、CPU PyTorch、torch_npu</text>
+  <rect class="shared" x="715" y="535" width="180" height="70"/>
+  <text class="label" x="739" y="563">5 ascend-mind</text>
+  <text class="tiny" x="739" y="586">MindIE、MindSpeed、MindSpeed-MM</text>
+  <rect class="shared" x="930" y="535" width="180" height="70"/>
+  <text class="label" x="954" y="563">6 ascend-agent</text>
+  <text class="tiny" x="954" y="586">agent CLI、tunnel、pm2、Codex/OMX</text>
+  <rect class="shared" x="1145" y="535" width="180" height="70"/>
+  <text class="label" x="1169" y="563">7 runtime-base</text>
+  <text class="tiny" x="1169" y="586">验证仓库、npu-adapter、共享快照</text>
+  <path class="line" d="M250 570 L285 570"/>
+  <path class="line" d="M465 570 L500 570"/>
+  <path class="line" d="M680 570 L715 570"/>
+  <path class="line" d="M895 570 L930 570"/>
+  <path class="line" d="M1110 570 L1145 570"/>
+
+  <text class="section" x="70" y="660">CUDA 侧支</text>
+  <rect class="layer" x="285" y="685" width="180" height="66"/>
+  <text class="label" x="309" y="713">3 cuda-torch</text>
+  <text class="tiny" x="309" y="736">仅 GPU/CUDA PyTorch，不进入 NPU 链</text>
+  <path class="softLine" d="M375 605 L375 685"/>
+
+  <text class="section" x="70" y="805">设备差异 fanout: A2 / A3 / A5</text>
+  <rect class="device_bound" x="120" y="830" width="330" height="90"/>
+  <text class="label" x="145" y="858">A2 / 910B</text>
+  <text class="tiny" x="145" y="881">cann_ops_package: Ascend-cann-910b-ops</text>
+  <text class="tiny" x="145" y="903">soc_version: ascend910b1</text>
+  <rect class="device_bound" x="535" y="830" width="330" height="90"/>
+  <text class="label" x="560" y="858">A3</text>
+  <text class="tiny" x="560" y="881">cann_ops_package: Ascend-cann-A3-ops</text>
+  <text class="tiny" x="560" y="903">soc_version: ascend910_9391</text>
+  <rect class="device_bound" x="950" y="830" width="330" height="90"/>
+  <text class="label" x="975" y="858">A5 / 950</text>
+  <text class="tiny" x="975" y="881">cann_ops_package: Ascend-cann-950-ops</text>
+  <text class="tiny" x="975" y="903">soc_version: ascend950</text>
+  <path class="line" d="M1235 605 L1235 655 L285 655 L285 830"/>
+  <path class="line" d="M1235 655 L700 655 L700 830"/>
+  <path class="line" d="M1235 655 L1115 655 L1115 830"/>
+
+  <rect class="device_bound" x="120" y="960" width="330" height="55"/>
+  <text class="label" x="145" y="993">4 ascend-torch</text>
+  <text class="tiny" x="285" y="993">安装 tmp/cann/{version}/{arch}/a2/Ascend-cann-910b-ops_*.run</text>
+  <rect class="device_bound" x="535" y="960" width="330" height="55"/>
+  <text class="label" x="560" y="993">4 ascend-torch</text>
+  <text class="tiny" x="700" y="993">安装 tmp/cann/{version}/{arch}/a3/Ascend-cann-A3-ops_*.run</text>
+  <rect class="device_bound" x="950" y="960" width="330" height="55"/>
+  <text class="label" x="975" y="993">4 ascend-torch</text>
+  <text class="tiny" x="1115" y="993">安装 tmp/cann/{version}/{arch}/a5/Ascend-cann-950-ops_*.run</text>
+  <path class="line" d="M285 920 L285 960"/>
+  <path class="line" d="M700 920 L700 960"/>
+  <path class="line" d="M1115 920 L1115 960"/>
+
+  <rect class="release" x="120" y="1040" width="330" height="55"/>
+  <text class="label" x="145" y="1073">8 infer -> 9 latest</text>
+  <text class="tiny" x="285" y="1073">ascend-a2-ubuntu:{tag}, latest</text>
+  <rect class="release" x="535" y="1040" width="330" height="55"/>
+  <text class="label" x="560" y="1073">8 infer -> 9 latest</text>
+  <text class="tiny" x="700" y="1073">ascend-a3-ubuntu:{tag}, latest</text>
+  <rect class="release" x="950" y="1040" width="330" height="55"/>
+  <text class="label" x="975" y="1073">8 infer -> 9 latest</text>
+  <text class="tiny" x="1115" y="1073">ascend-a5-ubuntu:{tag}, latest</text>
+  <path class="line" d="M285 1015 L285 1040"/>
+  <path class="line" d="M700 1015 L700 1040"/>
+  <path class="line" d="M1115 1015 L1115 1040"/>
+</svg>

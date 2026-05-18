@@ -102,7 +102,7 @@ flowchart TD
         RUNTIME["ascend-runtime-base"]
     end
     subgraph L7["设备差异层"]
-        DEVICE["ascend-device"]
+        DEVICE["ascend-torch 设备 ops"]
         INFER["ascend-infer"]
     end
 
@@ -110,8 +110,8 @@ flowchart TD
     TORCH --> MIND
     MIND --> AGENT
     AGENT --> RUNTIME
-    RUNTIME --> DEVICE
-    DEVICE --> INFER
+    TORCH --> DEVICE
+    RUNTIME --> INFER
 ```
 
 ## 安装
@@ -228,12 +228,25 @@ cd ascend-docker
 | `5` | ascend-mind 环境 |
 | `6` | ascend-agent 基础工具层 |
 | `7` | ascend runtime 共享基础层 |
-| `8` | 设备专属 CANN ops 层 |
-| `9` | ascend-infer 推理基线层 |
-| `10` | latest 增量补丁和最终发布层 |
-| `npu` | 全部 npu 镜像 (1,2,4,5,6,7,8,9,10) |
+| `8` | ascend-infer 推理基线层 |
+| `9` | latest 增量补丁和最终发布层 |
+| `npu` | 全部 npu 镜像 (1,2,4,5,6,7,8,9) |
 
-`config/config.json` 是配置入口清单，按顺序 include `config.common.json`、`config.gpu.json`、`config.npu.json`。实际层定义按 common/GPU/NPU 拆分，设备元数据集中在 `config/devices.json`。每层的 `prepare` 字段声明构建前需要准备的本地文件，例如 CANN toolkit/NNAL、设备 ops、torch_npu、triton_ascend 等。第 10 层基于第 9 层做轻量 latest patch，用于快速落入日常遗漏的软件依赖。
+构建图按场景从 `config/layers/common.json`、`gpu.json`、`npu.json` 组合生成，`gpu` / `npu` 公共目标最终层由对应场景的发布层或最高层推导；完整依赖链由各层的 `base.index` 推导。设备和架构元数据集中在 `config/manifests/`。下载元数据和源码产物缓存元数据按 Dockerfile 层拆分在 `config/artifacts/<layer>/download.json` 与 `build.json`，每层需要提前缓存的软件列表也从这两份元数据自动推导；全局配置在 `config/artifacts/global-config.json`。架构映射由 `config/manifests/architecture.json` 提供。第 9 层基于第 8 层做轻量 latest patch，用于快速落入日常遗漏的软件依赖。
+
+当前 artifact 到 1-9 层的映射如下，来源是 `config/artifacts/<layer>/download.json` 和 `build.json`：
+
+| 层 | Dockerfile | prepare artifacts |
+| --- | --- | --- |
+| 1 | `1-ubuntu.dockerfile` | `uv`, `rustup`, `nodejs` |
+| 2 | `2-python.dockerfile` | `miniforge` |
+| 3 | `3-cuda-torch.dockerfile` | 无 |
+| 4 | `4-ascend-torch.dockerfile` | `cann_common`, `torch_cpu`, `torchvision_cpu`, `torchaudio_cpu`, `diffusers`, `mindstudio_jupyter`, `torch_npu`, `onnxruntime_cann`, `torchvision_npu`, `torchcodec`, `yunchang` |
+| 5 | `5-ascend-mind.dockerfile` | `mindie_sd`, `mindspeed`, `mindspeed_mm` |
+| 6 | `6-ascend-agent.dockerfile` | `sii` |
+| 7 | `7-ascend-runtime-base.dockerfile` | 无 |
+| 8 | `8-ascend-infer.dockerfile` | `triton_ascend`, `sgl_kernel_npu`, `sglang`, `vllm`, `vllm_ascend`, `mindstudio_service_profiler` |
+| 9 | `9-ascend-latest.dockerfile` | 无 |
 
 ## 目录结构
 
@@ -241,12 +254,23 @@ cd ascend-docker
 ascend-docker/
 ├── build.sh                    # 构建入口脚本
 ├── config/                     # 配置文件
-│   ├── config.json            # 构建配置入口清单
-│   ├── config.common.json     # common 共享层
-│   ├── config.gpu.json        # GPU/CUDA 分支层
-│   ├── config.npu.json        # NPU/Ascend 分支层
-│   ├── devices.json           # NPU 设备元数据
-│   └── software.json          # 软件版本配置
+│   ├── layers/                # 镜像层定义
+│   │   ├── common.json        # common 共享层
+│   │   ├── gpu.json           # GPU/CUDA 分支层
+│   │   └── npu.json           # NPU/Ascend 分支层
+│   ├── manifests/             # 构建清单
+│   │   ├── architecture.json  # 通用架构映射
+│   │   └── devices.json       # NPU 设备元数据
+│   └── artifacts/             # 本地下载和源码产物缓存元数据
+│       ├── global-config.json
+│       ├── 1-ubuntu/
+│       │   ├── download.json
+│       │   ├── build.json
+│       │   ├── download/
+│       │   └── build/
+│       ├── ...
+│       ├── 8-ascend-infer/
+│       └── 9-ascend-latest/
 ├── dockerfiles/               # Dockerfile
 │   ├── 1-ubuntu.dockerfile
 │   ├── 2-python.dockerfile
@@ -255,12 +279,11 @@ ascend-docker/
 │   ├── 5-ascend-mind.dockerfile
 │   ├── 6-ascend-agent.dockerfile
 │   ├── 7-ascend-runtime-base.dockerfile
-│   ├── 8-ascend-device.dockerfile
-│   ├── 9-ascend-infer.dockerfile
-│   └── 10-ascend-latest.dockerfile
+│   ├── 8-ascend-infer.dockerfile
+│   └── 9-ascend-latest.dockerfile
 ├── scripts/                   # 构建脚本
 │   ├── build.py              # 主构建脚本
-│   ├── tools.py              # 工具函数
+│   ├── artifacts.py           # 构建前产物准备：二进制下载、源码 wheel 构建、缓存归一化
 │   ├── parallel_builder.py   # 并行构建
 │   ├── multi_device_builder.py
 │   ├── dependency_manager.py
