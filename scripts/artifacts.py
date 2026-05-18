@@ -719,7 +719,6 @@ def _build_source_wheel_artifact(artifact_name, cpu_arch, device="a2"):
             "--provenance=false",
             "--progress=plain",
             "--network=host",
-            "--build-context", f"artifact_cache={_SOFTWARE_PATH}",
             "--build-arg", f"BASE_IMAGE={base_image}",
             *build_args,
             "--build-arg", f"SOURCE_ARTIFACT={artifact_name}",

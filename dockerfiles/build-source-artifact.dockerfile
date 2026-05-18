@@ -36,8 +36,7 @@ COPY config/artifacts/${SOURCE_ARTIFACT_SCRIPT} /usr/local/bin/build-source-arti
 RUN chmod +x /usr/local/bin/build-source-artifact.sh
 COPY requirements/* /tmp/requirements/
 
-RUN --mount=type=bind,from=artifact_cache,source=.,target=/host_tmp \
-    mamba run -n "${MAMBA_ENV}" /bin/bash -o pipefail -c 'if [ -f /usr/local/Ascend/ascend-toolkit/set_env.sh ]; then source /usr/local/Ascend/ascend-toolkit/set_env.sh; fi && \
+RUN mamba run -n "${MAMBA_ENV}" /bin/bash -o pipefail -c 'if [ -f /usr/local/Ascend/ascend-toolkit/set_env.sh ]; then source /usr/local/Ascend/ascend-toolkit/set_env.sh; fi && \
     if [ -f /usr/local/Ascend/nnal/atb/set_env.sh ]; then source /usr/local/Ascend/nnal/atb/set_env.sh; fi && \
     if [ -f /usr/local/Ascend/nnal/asdsip/set_env.sh ]; then source /usr/local/Ascend/nnal/asdsip/set_env.sh; fi && \
     if [ "${TARGETARCH}" = "amd64" ]; then export CANN_ARCH_DIR=x86_64-linux; else export CANN_ARCH_DIR=aarch64-linux; fi && \
