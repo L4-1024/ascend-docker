@@ -23,15 +23,17 @@ from dependency_manager import set_project_root
 from dependency_manager import topological_sort_with_levels
 from image_planner import extract_default_version
 from image_planner import create_image_build_plan
-from image_planner import get_base_image
 from multi_device_builder import build_multi_device_parallel
 from parallel_builder import build_parallel_with_dependencies
-from tools import container_to_cpu_arch
-from tools import is_source_artifact_prepare_step
-from tools import prepare_build_dependencies
-from tools import resolve_env_var
-from tools import SOURCE_WHEEL_ARTIFACTS
-from tools import supported_cpu_arches
+from artifacts import prepare_build_dependencies
+from artifacts import DEFAULT_SOURCE_ARTIFACT_BASE_IMAGE
+from artifacts import container_to_cpu_arch
+from artifacts import is_source_artifact_prepare_step
+from artifacts import resolve_env_var
+from artifacts import source_artifact_cache_reuse
+from artifacts import supported_cpu_arches
+from artifacts import DOWNLOAD_ARTIFACTS
+from artifacts import SOURCE_WHEEL_ARTIFACTS
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
@@ -49,15 +51,15 @@ def prepare_build_targets(args):
     """准备构建目标。"""
     build_targets = []
     for target in args.targets:
-        if target == "npu":
-            build_targets.extend(BUILD_CONTEXT.npu_targets())
+        if target in BUILD_CONTEXT.public_targets():
+            build_targets.extend(BUILD_CONTEXT.public_target_indices(target))
         else:
             build_targets.append(target)
     return build_targets
 
 
-def npu_target_help() -> str:
-    """返回面向 CLI 帮助的 NPU 目标序列描述。"""
+def default_target_help() -> str:
+    """返回面向 CLI 帮助的默认目标序列描述。"""
     return ",".join(BUILD_CONTEXT.npu_targets())
 
 
@@ -71,7 +73,7 @@ def parse_args():
         "targets",
         nargs="*",
         choices=BUILD_CONTEXT.target_choices(),
-        help=f"指定要构建的版本，可一次指定多个，留空则默认构建 npu [{npu_target_help()}] 序列",
+        help=f"指定要构建的版本或公共目标，可一次指定多个，留空则默认构建 npu [{default_target_help()}] 序列",
     )
     parser.add_argument(
         "-a",
@@ -167,91 +169,83 @@ def source_artifact_arches(arch):
     return [container_to_cpu_arch(arch)]
 
 
-def source_artifact_prepare_tasks(context, targets, arch, devices):
-    """Collect deduplicated source artifact prepare tasks for the requested targets."""
+def artifact_arches_for_cache_reuse(cache_reuse, arch):
+    """Return CPU arches for one artifact cache-reuse mode, avoiding duplicate project-bound work."""
+    arches = source_artifact_arches(arch)
+    if cache_reuse == "project_bound":
+        return [arches[0]]
+    return arches
+
+
+def prepare_artifact_cache_reuse(step):
+    """Return artifact cache cache_reuse for a direct-download or source-built prepare step."""
+    if step in SOURCE_WHEEL_ARTIFACTS:
+        return source_artifact_cache_reuse(step)
+    return DOWNLOAD_ARTIFACTS.get(step, {}).get("cache_reuse", "arch_bound")
+
+
+def artifact_prepare_tasks(context, targets, arch, devices):
+    """Collect deduplicated host-cache prepare tasks for the requested targets."""
     tasks = []
     seen = set()
-    del devices
     for target in targets:
-        source_steps = [
-            step for step in context.prepare_steps(target)
-            if is_source_artifact_prepare_step(step)
-        ]
-        if not source_steps:
+        prepare_steps = context.prepare_steps(target)
+        if not prepare_steps:
             continue
-        for cpu_arch in source_artifact_arches(arch):
-            for step in source_steps:
-                key = (cpu_arch, step)
-                if key in seen:
-                    continue
-                seen.add(key)
-                tasks.append(
-                    {
-                        "target": str(target),
-                        "device": "common",
-                        "cpu_arch": cpu_arch,
-                        "steps": [step],
-                    }
-                )
+        for step in prepare_steps:
+            cache_reuse = prepare_artifact_cache_reuse(step)
+            for cpu_arch in artifact_arches_for_cache_reuse(cache_reuse, arch):
+                task_devices = devices if cache_reuse == "device_bound" else ["common"]
+                for task_device in task_devices:
+                    key = (cpu_arch, step, task_device)
+                    if key in seen:
+                        continue
+                    seen.add(key)
+                    tasks.append(
+                        {
+                            "target": str(target),
+                            "device": task_device,
+                            "cache_reuse": cache_reuse,
+                            "cpu_arch": cpu_arch,
+                            "steps": [step],
+                        }
+                    )
     return tasks
 
 
-def source_artifact_base_image(context, target):
-    """Return the nearest reusable non-device base image for source artifact builds."""
-    base = context.get_config(target).get("base", {})
-    base_index = base.get("index")
-    if base_index is None:
-        return get_base_image(context, target, context.enabled_devices()[0])
-    while context.has_device_variant(base_index):
-        base = context.get_config(base_index).get("base", {})
-        base_index = base.get("index")
-        if base_index is None:
-            return get_base_image(context, target, context.enabled_devices()[0])
-    return create_image_build_plan(
-        context,
-        str(base_index),
-        arch=None,
-        device=context.enabled_devices()[0],
-    ).dest_image
+def source_artifact_prepare_tasks(context, targets, arch, devices):
+    """Collect deduplicated source artifact prepare tasks for the requested targets."""
+    return [
+        task for task in artifact_prepare_tasks(context, targets, arch, devices)
+        if is_source_artifact_prepare_step(task["steps"][0])
+    ]
 
 
-def source_artifact_install_cann(context, target):
-    """Return whether the artifact builder base still needs CANN installed."""
-    base = context.get_config(target).get("base", {})
-    base_index = base.get("index")
-    if base_index is None:
-        return "1"
-    while context.has_device_variant(base_index):
-        base = context.get_config(base_index).get("base", {})
-        base_index = base.get("index")
-        if base_index is None:
-            return "1"
-    base_softwares = context.get_config(base_index).get("softwares", [])
-    return "0" if "cann" in base_softwares else "1"
+def source_artifact_base_image(context=None, target=None, device="common", step=None):
+    """Return the fixed source artifact build environment image."""
+    del context, target, device, step
+    return resolve_env_var(os.environ.get("SOURCE_ARTIFACT_BASE_IMAGE", DEFAULT_SOURCE_ARTIFACT_BASE_IMAGE))
 
 
-def source_artifact_environment(context, target):
+def source_artifact_environment(context, target, device="common", step=None):
     """Return source artifact build args independent of NPU device variants."""
-    build_params = context.get_device_build_params(target, context.enabled_devices()[0])
+    build_device = device if device != "common" else context.enabled_devices()[0]
+    build_args = context.build_arg_chain(target)
     values = {
-        "SOURCE_ARTIFACT_BASE_IMAGE": source_artifact_base_image(context, target),
-        "DEVICE": "common",
-        "INSTALL_CANN": source_artifact_install_cann(context, target),
-        "MAMBA_ENV": resolve_env_var(build_params.get("arg", {}).get("MAMBA_ENV", "")) or "ascend-torch",
+        "SOURCE_ARTIFACT_BASE_IMAGE": source_artifact_base_image(context, target, device, step),
+        "DEVICE": device,
     }
-    for key, value in build_params.get("arg", {}).items():
+    for key, value in build_args.items():
         resolved_value = resolve_env_var(value)
         values[key] = resolved_value or extract_default_version(context.software_data, key)
-    values.setdefault("CANN_VERSION", resolve_env_var(context.software_version("cann")))
-    values.setdefault("PYTHON_VERSION", resolve_env_var(context.software_version("python")))
-    values.setdefault("TORCH_VERSION", resolve_env_var(context.software_version("torch")))
+    values.setdefault("MAMBA_ENV", "ascend-torch")
     return values
 
 
 @contextmanager
-def source_artifact_env(context, target):
+def source_artifact_env(context, target, device="common", step=None):
     """Expose generic source artifact build context for pre-build artifact warmup."""
-    values = source_artifact_environment(context, target)
+    values = source_artifact_environment(context, target, device, step)
     previous = {key: os.environ.get(key) for key in values}
     for key, value in values.items():
         if value:
@@ -266,53 +260,51 @@ def source_artifact_env(context, target):
                 os.environ[key] = value
 
 
-def prepare_source_artifacts(context, targets, arch, devices):
-    """Build source wheel artifacts once when their reusable base image is already available."""
-    tasks = source_artifact_prepare_tasks(context, targets, arch, devices)
+def prepare_artifacts(context, tasks, arch):
+    """Prepare already-deduplicated host-cache artifacts."""
     if not tasks:
-        logger.info("没有需要预构建的源码 wheel 产物")
+        logger.info("没有需要预构建的本地缓存产物")
         return
 
-    cann_version = resolve_env_var(context.software_version("cann"))
-    needs_cann_files = any(
-        SOURCE_WHEEL_ARTIFACTS[task["steps"][0]].get("install_cann", "1") == "1"
-        and source_artifact_install_cann(context, task["target"]) == "1"
-        for task in tasks
-    )
-    needs_torch_npu = any(task["steps"][0] in ("torchvision_npu", "sgl_kernel_npu") for task in tasks)
-    setup_steps = []
-    if needs_cann_files:
-        setup_steps.append("cann_common")
-    if needs_torch_npu:
-        setup_steps.append("torch_npu")
-    if setup_steps:
-        logger.info("准备源码 wheel 构建器所需的离线依赖")
-        prepare_build_dependencies(
-            4,
-            arch,
-            setup_steps,
-            cann_version,
-            "a2",
-            include_source_artifacts=False,
-        )
-    logger.info("开始统一预构建源码 wheel 产物，共 %s 组任务", len(tasks))
+    del arch
+    grouped_tasks = {}
     for task in tasks:
+        prepare_device = task["device"] if task["device"] != "common" else "a2"
+        key = (task["target"], task["cpu_arch"], prepare_device)
+        grouped = grouped_tasks.setdefault(
+            key,
+            {
+                "target": task["target"],
+                "cpu_arch": task["cpu_arch"],
+                "device": prepare_device,
+                "steps": [],
+            },
+        )
+        for step in task["steps"]:
+            if step not in grouped["steps"]:
+                grouped["steps"].append(step)
+
+    logger.info("开始统一预构建本地缓存产物，共 %s 个任务", len(grouped_tasks))
+    for task in grouped_tasks.values():
         logger.info(
-            "预构建源码 wheel: target=%s scope=%s arch=%s steps=%s",
+            "预构建缓存产物: target=%s arch=%s device=%s steps=%s",
             task["target"],
-            task["device"],
             task["cpu_arch"],
+            task["device"],
             ",".join(task["steps"]),
         )
-        with source_artifact_env(context, task["target"]):
+        with source_artifact_env(context, task["target"], task["device"]):
             prepare_build_dependencies(
                 int(task["target"]),
                 task["cpu_arch"],
-                task["steps"],
-                cann_version,
-                "a2",
-                include_source_artifacts=True,
+                task["device"],
+                steps=task["steps"],
             )
+
+
+def prepare_source_artifacts(context, targets, arch, devices):
+    """Build source wheel artifacts once when their reusable base image is already available."""
+    prepare_artifacts(context, source_artifact_prepare_tasks(context, targets, arch, devices), arch)
 
 
 def make_source_artifact_preparer(context):
@@ -320,16 +312,16 @@ def make_source_artifact_preparer(context):
     prepared = set()
 
     def before_level(targets, arch, devices):
-        tasks = source_artifact_prepare_tasks(context, targets, arch, devices)
+        tasks = artifact_prepare_tasks(context, targets, arch, devices)
         pending = []
         for task in tasks:
-            key = (task["cpu_arch"], task["steps"][0])
+            key = (task["cpu_arch"], task["steps"][0], task["device"])
             if key in prepared:
                 continue
             prepared.add(key)
-            pending.append(task["target"])
+            pending.append(task)
         if pending:
-            prepare_source_artifacts(context, pending, arch, devices)
+            prepare_artifacts(context, pending, arch)
 
     return before_level
 

@@ -14,6 +14,8 @@ sys.path.insert(0, os.path.join(PROJECT_ROOT, "scripts"))
 from dependency_manager import (
     get_device_variant_indices,
     get_npu_targets,
+    get_public_target_indices,
+    get_public_targets,
     get_release_indices,
     set_project_root,
     has_device_variant,
@@ -37,6 +39,8 @@ class TestDependencyManager(unittest.TestCase):
 
     def test_config_derived_target_groups(self):
         """测试架构目标组由配置推导"""
+        self.assertEqual(get_public_targets(), ["gpu", "npu"])
+        self.assertEqual(get_public_target_indices("gpu"), ["1", "2", "3"])
         self.assertEqual(get_npu_targets(), ["1", "2", "4", "5", "6", "7", "8", "9", "10"])
         self.assertEqual(get_device_variant_indices(), ["8", "9", "10"])
         self.assertEqual(get_release_indices(), ["10"])

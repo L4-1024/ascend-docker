@@ -8,6 +8,7 @@ import logging
 import os
 from typing import Any, Dict, List, Optional
 
+from config_loader import load_build_config
 from config_loader import load_config_data
 
 logger = logging.getLogger(__name__)
@@ -15,13 +16,26 @@ logger = logging.getLogger(__name__)
 PROJECT_ROOT: Optional[str] = None
 _dependencies_cache: Optional[Dict[str, Optional[str]]] = None
 _config_cache: Optional[List[Dict]] = None
+_build_config_cache: Optional[Dict[str, Any]] = None
 
 def set_project_root(root: str) -> None:
     """设置项目根目录"""
-    global PROJECT_ROOT, _dependencies_cache, _config_cache
+    global PROJECT_ROOT, _dependencies_cache, _config_cache, _build_config_cache
     PROJECT_ROOT = root
     _dependencies_cache = None
     _config_cache = None
+    _build_config_cache = None
+
+def _load_build_config() -> Dict[str, Any]:
+    """加载构建图入口并缓存结果。"""
+    global _build_config_cache
+    if _build_config_cache is None:
+        try:
+            _build_config_cache = load_build_config(PROJECT_ROOT)
+        except Exception as e:
+            logger.error(f"加载构建图入口失败: {str(e)}")
+            return {"targets": {}}
+    return _build_config_cache
 
 def _load_config() -> List[Dict]:
     """加载配置文件并缓存结果"""
@@ -30,7 +44,7 @@ def _load_config() -> List[Dict]:
         try:
             build_data = load_config_data(PROJECT_ROOT)
             if not isinstance(build_data, list):
-                logger.error("config.json 必须是列表格式")
+                logger.error("config/layers 配置必须是列表格式")
                 return []
             _config_cache = build_data
         except Exception as e:
@@ -73,23 +87,41 @@ def get_indices_by_type(image_type: str, context: Optional[Any] = None) -> List[
         if config.get("type") == image_type
     ]
 
-def get_npu_targets(context: Optional[Any] = None) -> List[str]:
-    """返回 public npu 目标展开后的索引序列。"""
+def get_public_targets(context: Optional[Any] = None) -> List[str]:
+    """返回按构建场景推导的公共构建目标名。"""
     if context is not None:
-        return context.npu_targets()
-    npu_indices = set(get_indices_by_type("npu"))
-    dependencies = get_build_dependencies()
-    expanded = set(npu_indices)
-    pending = list(npu_indices)
+        return context.public_targets()
+    return list(_load_build_config().get("targets", {}).keys())
 
+def get_public_target_indices(target_name: str, context: Optional[Any] = None) -> List[str]:
+    """返回公共构建目标展开后的索引序列。"""
+    if context is not None:
+        return context.public_target_indices(target_name)
+
+    target = _load_build_config().get("targets", {}).get(target_name, {})
+    if "final_layers" in target:
+        roots = [str(layer) for layer in target["final_layers"]]
+    elif "roots" in target:
+        roots = [str(root) for root in target["roots"]]
+    elif "type" in target:
+        roots = get_indices_by_type(target["type"])
+    else:
+        return []
+
+    dependencies = get_build_dependencies()
+    expanded = set(roots)
+    pending = list(roots)
     while pending:
         current = pending.pop()
         parent = dependencies.get(current)
         if parent and parent not in expanded:
             expanded.add(parent)
             pending.append(parent)
-
     return [index for index in get_all_indices() if index in expanded]
+
+def get_npu_targets(context: Optional[Any] = None) -> List[str]:
+    """返回 public npu 目标展开后的索引序列。"""
+    return get_public_target_indices("npu", context)
 
 def get_device_variant_indices(context: Optional[Any] = None) -> List[str]:
     """返回需要按设备分叉构建的索引。"""
@@ -98,7 +130,7 @@ def get_device_variant_indices(context: Optional[Any] = None) -> List[str]:
     return [
         str(config["index"])
         for config in _load_config()
-        if "device_variant" in config.get("softwares", [])
+        if config.get("device_variant", False)
     ]
 
 def get_release_indices(context: Optional[Any] = None) -> List[str]:
@@ -160,7 +192,7 @@ def has_device_variant(index: str, context: Optional[Any] = None) -> bool:
         if not build_config:
             logger.warning(f"未找到索引为 {index} 的配置")
             return False
-        return "device_variant" in build_config.get("softwares", [])
+        return bool(build_config.get("device_variant", False))
     except ValueError:
         logger.warning(f"无效的索引值: {index}")
         return False

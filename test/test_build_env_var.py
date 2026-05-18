@@ -10,7 +10,7 @@ sys.path.insert(0, os.path.join(PROJECT_ROOT, 'scripts'))
 
 from build_context import BuildContext
 from image_planner import get_build_args, get_dest_image
-from tools import resolve_env_var
+from artifacts import resolve_env_var
 
 print("测试构建脚本中的环境变量解析功能:")
 print("=" * 70)
@@ -37,30 +37,43 @@ print("\n测试2 - get_dest_image函数:")
 
 # 创建测试用的build_params
 test_build_params = {
-    "softwares": ["ubuntu"],
+    "index": 1,
+    "name": "ubuntu",
     "tag": "${DOCKER_TAG:-}",
-    "device": "a2"
+    "device_bound": "a2"
 }
 
-# 模拟software.json内容
+# 模拟 software 坐标内容
 test_software_info = {
     "ubuntu": {"version": "${UBUNTU_VERSION:-24.04}"}
 }
 
-# 保存模拟的software.json
 import tempfile
 import shutil
 
 temp_dir = tempfile.mkdtemp()
 try:
-    # 创建config目录
+    artifacts_dir = os.path.join(temp_dir, "config", "artifacts")
     config_dir = os.path.join(temp_dir, "config")
-    os.makedirs(config_dir, exist_ok=True)
-    
-    # 保存模拟的software.json
-    software_json_path = os.path.join(config_dir, "software.json")
-    with open(software_json_path, "w") as f:
-        json.dump(test_software_info, f)
+    layers_dir = os.path.join(config_dir, "layers")
+    manifests_dir = os.path.join(temp_dir, "config", "manifests")
+    os.makedirs(os.path.join(artifacts_dir, "1-ubuntu"), exist_ok=True)
+    os.makedirs(layers_dir, exist_ok=True)
+    os.makedirs(manifests_dir, exist_ok=True)
+    with open(os.path.join(layers_dir, "common.json"), "w") as f:
+        json.dump([{"index": 1, "name": "ubuntu"}], f)
+    with open(os.path.join(layers_dir, "gpu.json"), "w") as f:
+        json.dump([], f)
+    with open(os.path.join(layers_dir, "npu.json"), "w") as f:
+        json.dump([], f)
+    with open(os.path.join(artifacts_dir, "global-config.json"), "w") as f:
+        json.dump({"image_coordinates": {"global_tag": {"version": "${GLOBAL_TAG:-v4.0}"}, **test_software_info}}, f)
+    with open(os.path.join(artifacts_dir, "1-ubuntu", "download.json"), "w") as f:
+        json.dump({"download_artifacts": {}}, f)
+    with open(os.path.join(artifacts_dir, "1-ubuntu", "build.json"), "w") as f:
+        json.dump({"source_wheel_artifacts": {}}, f)
+    with open(os.path.join(manifests_dir, "architecture.json"), "w") as f:
+        json.dump({"architecture_mappings": {}}, f)
     
     # 测试get_dest_image
     context = BuildContext(temp_dir, strict_config=False)

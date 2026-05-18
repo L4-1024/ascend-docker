@@ -10,8 +10,9 @@ import copy
 import logging
 from typing import Dict, List, Union
 
-from config_loader import load_config_data, load_json_file, replace_env_variables
+from config_loader import load_build_config, load_config_data, load_json_file, replace_env_variables
 from config_validator import validate_build_config
+from artifacts import artifact_image_coordinates
 
 logger = logging.getLogger(__name__)
 
@@ -27,9 +28,9 @@ class ConfigManager:
     def __init__(self, project_root: str, validate: bool = True):
         """初始化配置管理器"""
         self.project_root = project_root
-        self.config_path = os.path.join(project_root, "config", "config.json")
-        self.software_path = os.path.join(project_root, "config", "software.json")
-        self.devices_path = os.path.join(project_root, "config", "devices.json")
+        self.config_path = os.path.join(project_root, "config", "layers")
+        self.devices_path = os.path.join(project_root, "config", "manifests", "devices.json")
+        self.build_config: Dict = {}
         self.config_data: List[Dict] = []
         self.software_data: Dict = {}
         self.devices_data: Dict = {}
@@ -39,20 +40,21 @@ class ConfigManager:
     
     def _load_configs(self):
         """加载配置文件"""
+        self.build_config = load_build_config(self.project_root, resolve_env=True)
         self.config_data = load_config_data(self.project_root, resolve_env=True)
-        self.software_data = self._load_json(self.software_path)
+        self.software_data = artifact_image_coordinates()
         self.devices_data = self._load_json(self.devices_path)
     
     def _load_json(self, file_path: str) -> Dict:
         """加载JSON文件并支持环境变量替换"""
         return load_json_file(file_path, resolve_env=True)
-    
+
     def _replace_env_variables(self, content: str) -> str:
         """替换字符串中的环境变量"""
         return replace_env_variables(content)
 
     def _get_software_key(self, key: str) -> str:
-        """获取 software.json 中对应的 key，处理下划线和连字符的转换"""
+        """获取软件坐标中对应的 key，处理下划线和连字符的转换"""
         normalized_key = key.lower().replace("_version", "")
         normalized_key_with_dash = normalized_key.replace("_", "-")
         normalized_key_with_underscore = normalized_key.replace("-", "_")
@@ -87,16 +89,29 @@ class ConfigManager:
             if item.get("type") == image_type
         ]
 
-    def get_npu_targets(self) -> List[str]:
-        """返回 public npu 目标展开后的索引序列。"""
-        npu_indices = set(self.get_indices_by_type("npu"))
+    def get_public_targets(self) -> List[str]:
+        """返回按构建场景推导的公共构建目标名。"""
+        return list(self.build_config.get("targets", {}).keys())
+
+    def get_public_target_indices(self, target_name: str) -> List[str]:
+        """返回公共构建目标展开后的索引序列。"""
+        target = self.build_config.get("targets", {}).get(target_name, {})
+        if "final_layers" in target:
+            roots = [str(layer) for layer in target["final_layers"]]
+        elif "roots" in target:
+            roots = [str(root) for root in target["roots"]]
+        elif "type" in target:
+            roots = self.get_indices_by_type(target["type"])
+        else:
+            return []
+
         dependencies = {
             str(item["index"]): str(item["base"]["index"])
             for item in self.config_data
             if item.get("base") and "index" in item["base"]
         }
-        expanded = set(npu_indices)
-        pending = list(npu_indices)
+        expanded = set(roots)
+        pending = list(roots)
 
         while pending:
             current = pending.pop()
@@ -107,12 +122,16 @@ class ConfigManager:
 
         return [str(index) for index in self.get_all_indices() if str(index) in expanded]
 
+    def get_npu_targets(self) -> List[str]:
+        """返回 public npu 目标展开后的索引序列。"""
+        return self.get_public_target_indices("npu")
+
     def get_device_variant_indices(self) -> List[str]:
         """返回需要按设备分叉构建的索引。"""
         return [
             str(item["index"])
             for item in self.config_data
-            if "device_variant" in item.get("softwares", [])
+            if item.get("device_variant", False)
         ]
 
     def get_release_indices(self) -> List[str]:
@@ -173,15 +192,10 @@ class ConfigManager:
     def get_device_specific_config(self, device: str, index: int) -> Dict:
         """获取设备特定的配置"""
         config = copy.deepcopy(self.get_config(index))
-        if "softwares" in config:
-            config["softwares"] = [
-                device if item == "device_variant" else item
-                for item in config["softwares"]
-            ]
-        config["device"] = device
+        config["device_bound"] = device
         return config
     
     def has_device_variant(self, index: Union[str, int]) -> bool:
-        """检查指定 index 的配置是否包含设备变体标记。"""
+        """检查指定 index 的配置是否需要按设备分叉。"""
         config = self.get_config(index)
-        return "device_variant" in config.get("softwares", [])
+        return bool(config.get("device_variant", False))

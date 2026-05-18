@@ -4,9 +4,6 @@
 import os
 from typing import Dict, List, Set
 
-from tools import supported_prepare_steps
-
-
 VALID_TYPES = {"common", "gpu", "npu"}
 
 
@@ -28,12 +25,10 @@ def validate_build_config(config_data: List[dict], software_data: Dict, project_
     """Return validation errors for build config."""
     errors: List[str] = []
     if not isinstance(config_data, list):
-        return ["config.json 必须是列表格式"]
+        return ["config/layers 配置必须是列表格式"]
 
     indices: Set[int] = set()
     index_order: List[str] = []
-    supported_steps = supported_prepare_steps()
-
     for item in config_data:
         if not isinstance(item, dict):
             errors.append("配置项必须是字典格式")
@@ -48,22 +43,14 @@ def validate_build_config(config_data: List[dict], software_data: Dict, project_
         indices.add(index)
         index_order.append(str(index))
 
-        for field in ("name", "type", "softwares", "tag"):
+        for field in ("name", "type", "tag"):
             if field not in item:
                 errors.append(f"配置 {index} 缺少 {field} 字段")
 
         if item.get("type") not in VALID_TYPES:
             errors.append(f"配置 {index} type 不受支持: {item.get('type')}")
-        if "softwares" in item and not isinstance(item["softwares"], list):
-            errors.append(f"配置 {index} softwares 必须是列表格式")
-        if "prepare" in item:
-            if not isinstance(item["prepare"], list):
-                errors.append(f"配置 {index} prepare 必须是列表格式")
-            else:
-                for step in item["prepare"]:
-                    if step not in supported_steps:
-                        errors.append(f"配置 {index} prepare 步骤不受支持: {step}")
-
+        if "device_variant" in item and not isinstance(item["device_variant"], bool):
+            errors.append(f"配置 {index} device_variant 必须是布尔值")
         base = item.get("base")
         if index == 1:
             if base:
@@ -115,8 +102,8 @@ def validate_build_config(config_data: List[dict], software_data: Dict, project_
         errors.append(f"最终发布层必须是当前链路最后一层，当前为 {release_indices[0]}")
 
     if not isinstance(software_data, dict):
-        errors.append("software.json 必须是字典格式")
+        errors.append("artifact 软件坐标必须是字典格式")
     elif "global_tag" not in software_data:
-        errors.append("software.json 缺少 global_tag 字段")
+        errors.append("artifact 软件坐标缺少 global_tag 字段")
 
     return errors

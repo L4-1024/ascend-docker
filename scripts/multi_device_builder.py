@@ -30,7 +30,7 @@ def build_multi_device_parallel(
     common_indices, device_specific_indices = classify_images_by_device(targets, devices, context)
     
     logger.info(f"共用镜像: {common_indices}")
-    for device in devices:
+    for device_bound in devices:
         logger.info(f"{device}设备专用镜像: {device_specific_indices[device]}")
     
     all_results: Dict[str, bool] = {}
@@ -64,7 +64,7 @@ def build_multi_device_parallel(
     per_device_workers = max(1, min(max_workers, max(2, max_workers - len(devices) + 1)))
     device_futures: Dict = {}
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
-        for device in devices:
+        for device_bound in devices:
             if device_specific_indices[device]:
                 logger.info(f"\n开始构建 {device} 设备专用镜像: {device_specific_indices[device]}")
                 future = executor.submit(
@@ -81,7 +81,7 @@ def build_multi_device_parallel(
                 device_futures[future] = device
         
         for future in as_completed(device_futures):
-            device = device_futures[future]
+            device_bound = device_futures[future]
             try:
                 results = future.result()
                 device_results = {f"{index}-{device}": result for index, result in results.items()}

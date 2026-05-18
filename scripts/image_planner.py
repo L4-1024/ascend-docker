@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Union
 
 from build_context import BASE_UBUNTU_IMAGE, BuildContext
-from tools import resolve_env_var
+from artifacts import resolve_env_var
 
 logger = logging.getLogger(__name__)
 
@@ -65,19 +65,20 @@ def get_dest_image(
     custom_image_name = build_params.get("custom_image_name")
     if custom_image_name:
         image_name = resolve_env_var(custom_image_name)
-        device = build_params.get("device")
-        if device:
-            image_name = f"{image_name}-{device}"
+        device_bound = build_params.get("device_bound")
+        if device_bound:
+            image_name = f"{image_name}-{device_bound}"
         return f"{context.registry}/{image_name}:{resolved_tag}"
 
-    softwares_with_version = []
-    for software in build_params["softwares"]:
-        version = context.software_version(software)
-        if version:
-            softwares_with_version.append(f"{software}{resolve_env_var(version).lower()}")
-        else:
-            softwares_with_version.append(software)
-    return f"{context.registry}/{'-'.join(softwares_with_version)}:{resolved_tag}"
+    image_name = build_params["name"]
+    device_bound = build_params.get("device_bound")
+    try:
+        is_device_variant = context.has_device_variant(build_params["index"])
+    except KeyError:
+        is_device_variant = False
+    if device_bound and is_device_variant:
+        image_name = f"{image_name}-{device_bound}"
+    return f"{context.registry}/{image_name}:{resolved_tag}"
 
 
 def get_base_image(
@@ -109,8 +110,8 @@ def get_base_image(
 
 
 def extract_default_version(software_info: Dict[str, Any], key: str) -> str:
-    """从 software.json 中提取默认版本值。"""
-    logger.info("%s is empty, trying to get default from software.json", key)
+    """从合并后的软件坐标中提取默认版本值。"""
+    logger.info("%s is empty, trying to get default from software coordinates", key)
     sw_name_base = key.lower().replace("_version", "")
     sw_name_dash = sw_name_base.replace("_", "-")
     sw_name_underscore = sw_name_base.replace("-", "_")
@@ -118,7 +119,7 @@ def extract_default_version(software_info: Dict[str, Any], key: str) -> str:
     for sw_name in [sw_name_base, sw_name_dash, sw_name_underscore]:
         if sw_name in software_info:
             version_str = software_info[sw_name]["version"]
-            logger.info("%s version from software.json: %s", sw_name, version_str)
+            logger.info("%s version from software coordinates: %s", sw_name, version_str)
             if f"${key}:-" in version_str:
                 resolved_value = version_str.split(f"${key}:-")[1].split("}")[0]
             else:
@@ -163,18 +164,6 @@ def get_build_args(context: BuildContext, key_value: Dict[str, str]) -> List[str
 
     logger.info("Final build args: %s", build_args)
     return build_args
-
-
-def generate_description(context: BuildContext, build_params: Dict[str, Any]) -> str:
-    """生成镜像描述信息。"""
-    parts = []
-    for software in build_params.get("softwares", []):
-        version = context.software_version(software)
-        if version:
-            parts.append(f"{software}:{resolve_env_var(version)}")
-        else:
-            parts.append(software)
-    return " | ".join(parts)
 
 
 def docker_build_cache_disabled() -> bool:
@@ -289,7 +278,6 @@ def create_image_build_plan(
 
     dockerfile = prepare_dockerfile(context, target_str, build_params, device)
     image_build_params, dest_image = image_tags(context, initial_dest_image, build_params, device)
-    dest_description = generate_description(context, build_params)
     base_image = get_base_image(context, target_str, device)
 
     docker_cmd = (
@@ -301,9 +289,10 @@ def create_image_build_plan(
         + [
             "--build-arg", f"BASE_IMAGE={base_image}",
             "--build-arg", f"DEST_IMAGE={dest_image}",
-            "--build-arg", f"DEST_DESCRIPTION={dest_description}",
             "--build-arg", f"AUTHOR={AUTHOR}",
             "--build-arg", f"DEVICE={device}",
+            "--build-arg", f"CANN_OPS_PACKAGE={context.cann_ops_package(device)}",
+            "--build-arg", f"CANN_CHIP={context.cann_chip(device)}",
             "-f", dockerfile,
             context.project_root,
         ]

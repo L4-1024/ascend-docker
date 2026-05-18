@@ -17,7 +17,8 @@ from image_planner import get_base_image
 from image_planner import extract_default_version
 from image_planner import ImageBuildPlan, create_image_build_plan
 from image_planner import MULTI_ARCH_PLATFORMS
-from tools import prepare_build_dependencies, resolve_env_var
+from artifacts import prepare_build_dependencies
+from artifacts import resolve_env_var
 
 logger = logging.getLogger(__name__)
 
@@ -94,11 +95,10 @@ def write_ascend_install_md(
         f.write("## 软件信息\n")
         f.write("| 软件名称 | 版本 | 备注 |\n")
         f.write("|----------|------|------|\n")
-        for software in build_params.get("softwares", []):
-            if software in context.software_data:
-                version = context.software_version(software) or "-"
-                description = context.software_description(software)
-                f.write(f"| {software} | {version} | {description} |\n")
+        for software in sorted(context.software_data):
+            version = context.software_version(software) or "-"
+            description = context.software_description(software)
+            f.write(f"| {software} | {version} | {description} |\n")
 
     image_path = os.path.join(context.tmp_dir, "image.info")
     with open(image_path, "w", encoding="utf-8") as f:
@@ -163,14 +163,10 @@ def build_single_image(
     if should_skip_existing_image(plan, arch, force):
         return True
 
-    cann_version = resolve_env_var(context.software_version("cann"))
     with prepare_environment(context, target, device):
         prepare_build_dependencies(
             int(target),
             arch,
-            context.prepare_steps(target),
-            cann_version,
             device,
-            include_source_artifacts=False,
         )
     return execute_build_plan(context, plan)

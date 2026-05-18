@@ -21,7 +21,7 @@ def test_log_filename_generation():
     device_variant_indices = set(context.device_variant_indices())
 
     for arg in context.npu_targets():
-        for device in context.enabled_devices():
+        for device_bound in context.enabled_devices():
             expected = f"{arg}-{device}.log" if arg in device_variant_indices else f"{arg}.log"
             actual = log_filename(context, arg, device)
             status = "✓" if actual == expected else "✗"
@@ -43,13 +43,12 @@ def test_log_separation_benefit():
     print("\n日志分离后:")
     print("  logs/")
     print("    - 1.log (共用镜像，不区分设备）")
-    print("    - 4.log (跨设备共用 ascend-torch）")
-    print("    - 5.log (跨设备共用 ascend-mind）")
-    print("    - 7.log (跨设备共用 runtime-base）")
-    print("    - 8-a2.log (a2设备专用）")
-    print("    - 8-a3.log (a3设备专用）")
-    print("    - 9-a2.log (a2设备专用）")
-    print("    - 9-a3.log (a3设备专用）")
+    print("    - 2.log (共用 Python 基础层）")
+    print("    - 4.log (共享 ascend-torch，不区分设备）")
+    print("    - 8-a2.log (a2 设备 CANN ops 层）")
+    print("    - 8-a3.log (a3 设备 CANN ops 层）")
+    print("    - 9-a2.log (a2 推理基线层）")
+    print("    - 9-a3.log (a3 推理基线层）")
     
     print("\n优势:")
     print("  ✓ 清晰区分不同设备的构建日志")
@@ -76,9 +75,7 @@ if __name__ == "__main__":
         print("\n日志文件示例:")
         print("  - 1.log (ubuntu基础镜像）")
         print("  - 2.log (python环境）")
-        print("  - 4.log (跨设备共用ascend-torch）")
-        print("  - 5.log (跨设备共用ascend-mind）")
-        print("  - 7.log (跨设备共用runtime-base）")
+        print("  - 4.log (共享 ascend-torch）")
         print("  - 8-a2.log (a2设备的ascend-device）")
         print("  - 8-a3.log (a3设备的ascend-device）")
         print("  - 9-a2.log (a2设备的ascend-infer）")

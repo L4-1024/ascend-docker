@@ -38,6 +38,8 @@ class TestConfigManager(unittest.TestCase):
     def test_target_groups_are_derived_from_config(self):
         """测试构建目标组从配置推导"""
         self.assertEqual(self.config_manager.valid_index_types, set(self.config_manager.get_all_indices()))
+        self.assertEqual(self.config_manager.get_public_targets(), ["gpu", "npu"])
+        self.assertEqual(self.config_manager.get_public_target_indices("gpu"), ["1", "2", "3"])
         self.assertEqual(self.config_manager.get_npu_targets(), ["1", "2", "4", "5", "6", "7", "8", "9", "10"])
         self.assertEqual(self.config_manager.get_device_variant_indices(), ["8", "9", "10"])
         self.assertEqual(self.config_manager.get_release_indices(), ["10"])
@@ -73,17 +75,17 @@ class TestConfigManager(unittest.TestCase):
         # 测试获取 a2 设备的配置
         a2_config = self.config_manager.get_device_specific_config("a2", 4)
         self.assertIsInstance(a2_config, dict)
-        self.assertEqual(a2_config.get("device"), "a2")
+        self.assertEqual(a2_config.get("device_bound"), "a2")
         
         # 测试获取 a3 设备的配置
         a3_config = self.config_manager.get_device_specific_config("a3", 4)
         self.assertIsInstance(a3_config, dict)
-        self.assertEqual(a3_config.get("device"), "a3")
+        self.assertEqual(a3_config.get("device_bound"), "a3")
 
         # 测试获取 a5 设备的配置
         a5_config = self.config_manager.get_device_specific_config("a5", 4)
         self.assertIsInstance(a5_config, dict)
-        self.assertEqual(a5_config.get("device"), "a5")
+        self.assertEqual(a5_config.get("device_bound"), "a5")
 
 if __name__ == "__main__":
     unittest.main()
