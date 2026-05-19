@@ -1,16 +1,14 @@
 {
-    "download_artifacts": {
-        "sii": {
-            "method": "url",
-            "version": "${SII_VERSION:-latest}",
-            "cache_reuse": "project_bound",
-            "download_script": "6-ascend-agent/download/sii.sh",
-            "required_globs": [
-                "sii"
-            ],
-            "source": {
-                "url": "https://dc-sh-public.tos-cn-shanghai.volces.com/sii-cli-linux"
-            }
+    "sii": {
+        "method": "url",
+        "version": "${SII_VERSION:-latest}",
+        "cache_reuse": "project_bound",
+        "download_script": "6-ascend-agent/download/sii.sh",
+        "required_globs": [
+            "sii"
+        ],
+        "source": {
+            "url": "https://dc-sh-public.tos-cn-shanghai.volces.com/sii-cli-linux"
         }
     }
 }

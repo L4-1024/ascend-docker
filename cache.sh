@@ -132,7 +132,7 @@ if list_only == "1":
         print("no cache artifacts")
         raise SystemExit(0)
 
-    headers = ["layer", "artifact", "kind", "cache_reuse", "arch", "device", "version", "cached", "cache_dir"]
+    headers = ["layer", "artifact", "kind", "cache_reuse", "arch", "device", "version", "cached", "cache_content"]
     table = []
     for row in rows:
         table.append([
@@ -144,7 +144,7 @@ if list_only == "1":
             row["device"] if row["cache_reuse"] == "device_bound" else "-",
             row["version"],
             "unknown" if row["cached"] is None else ("yes" if row["cached"] else "no"),
-            row["cache_dir"],
+            row["cache_content"],
         ])
     widths = [
         max(len(str(item)) for item in [header] + [row[index] for row in table])

@@ -10,7 +10,6 @@ shared architecture mappings come from config/manifests/architecture.json.
 Layer config only references artifact names through prepare steps.
 """
 import os
-import re
 import subprocess
 import sys
 import logging
@@ -25,10 +24,8 @@ import tempfile
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
+from cache import artifact_cache as _cache
 from config_loader import load_config_data as _load_config_data
-from config_loader import deep_merge_json_objects as _deep_merge_json_objects
-from config_loader import load_json_file as _load_json_file
-from config_loader import load_json_object_with_includes as _load_json_object_with_includes
 
 __all__ = [
     "CACHE_REUSE_MODES",
@@ -55,18 +52,15 @@ __all__ = [
     "supported_prepare_steps",
 ]
 
-_SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-_PROJECT_ROOT = os.path.dirname(_SCRIPT_DIR)
+_SCRIPT_DIR = _cache.SCRIPT_DIR
+_PROJECT_ROOT = _cache.PROJECT_ROOT
 
 logging.basicConfig(level=logging.INFO, format='%(asctime)s - %(levelname)s - %(message)s')
 _logger = logging.getLogger(__name__)
 
-_SOFTWARE_PATH = os.path.abspath(os.environ.get("ASCEND_ARTIFACT_CACHE_DIR", os.path.join(_PROJECT_ROOT, "tmp")))
-_CACHE_REUSE_MODES = {"project_bound", "arch_bound", "device_bound"}
-_DOWNLOAD_ARTIFACT_METHODS = {
-    "pip_wheel",
-    "url",
-}
+_SOFTWARE_PATH = _cache.SOFTWARE_PATH
+_CACHE_REUSE_MODES = _cache.CACHE_REUSE_MODES
+_DOWNLOAD_ARTIFACT_METHODS = _cache.DOWNLOAD_ARTIFACT_METHODS
 
 def prepare_build_dependencies(
     index,
@@ -112,14 +106,16 @@ def prepare_build_dependencies(
 
     if target_arch is None:
         for step in direct_steps:
+            artifact = _DOWNLOAD_ARTIFACTS[step]
+            step_cpu_archs = [cpu_archs[0]] if artifact.get("cache_reuse") == "project_bound" else cpu_archs
             _logger.info(
                 "prepare step %s, current index is %s, cpu archs are %s, device is %s",
                 step,
                 index,
-                ",".join(cpu_archs),
+                ",".join(step_cpu_archs),
                 device,
             )
-            for cpu_arch in cpu_archs:
+            for cpu_arch in step_cpu_archs:
                 _run_prepare_step(step, cpu_arch, device)
         if source_steps:
             _run_source_prepare_batch(index, source_steps, cpu_archs, device)
@@ -153,11 +149,18 @@ def _source_artifact_arch_workers(count):
 
 def _run_source_prepare_batch(index, source_steps, cpu_archs, device):
     """Build source prepare steps as one layer batch per architecture."""
+    by_arch = {}
+    for step in source_steps:
+        artifact = _SOURCE_WHEEL_ARTIFACTS[step]
+        step_cpu_archs = [cpu_archs[0]] if artifact.get("cache_reuse") == "project_bound" else cpu_archs
+        for cpu_arch in step_cpu_archs:
+            by_arch.setdefault(cpu_arch, []).append(step)
+
     batch_plan = "; ".join(
-        f"{cpu_arch}=[{','.join(source_steps)}]"
-        for cpu_arch in cpu_archs
+        f"{cpu_arch}=[{','.join(steps)}]"
+        for cpu_arch, steps in by_arch.items()
     )
-    workers = _source_artifact_arch_workers(len(cpu_archs))
+    workers = _source_artifact_arch_workers(len(by_arch))
     _logger.info(
         "并发预构建源码缓存产物: target=%s device=%s workers=%s plan=%s",
         index,
@@ -166,22 +169,26 @@ def _run_source_prepare_batch(index, source_steps, cpu_archs, device):
         batch_plan,
     )
 
-    def run_source_build(cpu_arch):
+    def run_source_build(cpu_arch, steps):
         _logger.info(
             "预构建源码缓存产物: target=%s arch=%s device=%s steps=%s",
             index,
             cpu_arch,
             device,
-            ",".join(source_steps),
+            ",".join(steps),
         )
-        build_source_wheel_artifacts(source_steps, cpu_arch, device)
+        build_source_wheel_artifacts(steps, cpu_arch, device)
 
-    if len(cpu_archs) == 1:
-        run_source_build(cpu_archs[0])
+    if len(by_arch) == 1:
+        for cpu_arch, steps in by_arch.items():
+            run_source_build(cpu_arch, steps)
         return
 
     with ThreadPoolExecutor(max_workers=workers) as executor:
-        futures = [executor.submit(run_source_build, cpu_arch) for cpu_arch in cpu_archs]
+        futures = [
+            executor.submit(run_source_build, cpu_arch, steps)
+            for cpu_arch, steps in by_arch.items()
+        ]
         for future in as_completed(futures):
             future.result()
 
@@ -227,266 +234,79 @@ def _load_layer_artifact_metadata(layer, project_root=_PROJECT_ROOT):
 
 def _prepare_steps_for_layer(layer):
     """Return all artifact names declared by one layer's metadata files."""
-    metadata = _load_layer_artifact_metadata(layer)
-    return (
-        list(metadata.get("download_artifacts", {}).keys())
-        + list(metadata.get("source_wheel_artifacts", {}).keys())
-    )
+    return _cache.prepare_steps_for_layer(layer)
 
 
 def _artifact_version_env_name(version: str) -> str:
     """Return the leading environment variable name from a version expression."""
-    match = re.match(r"\$\{([^:}]+)(?::-[^}]*)?\}$", version or "")
-    if match:
-        return match.group(1)
-    return ""
+    return _cache.artifact_version_env_name(version)
 
 
 def _layer_artifact_build_args(layer):
     """Return Docker build args derived from one layer's artifact versions."""
-    metadata = _load_layer_artifact_metadata(layer)
-    args = {}
-    for group_name in ("download_artifacts", "source_wheel_artifacts"):
-        for artifact in metadata.get(group_name, {}).values():
-            version = artifact.get("version", "")
-            env_name = _artifact_version_env_name(version)
-            if env_name:
-                args.setdefault(env_name, version)
-    return args
+    return _cache.layer_artifact_build_args(layer)
 
 
 def _layer_artifact_report_rows(layer):
     """Return per-layer artifact metadata rows for human-readable reports."""
-    metadata = _load_layer_artifact_metadata(layer)
-    rows = []
-    groups = (
-        ("download_artifacts", "download"),
-        ("source_wheel_artifacts", "source_wheel"),
-    )
-    for group_name, kind in groups:
-        for name, artifact in metadata.get(group_name, {}).items():
-            source = "-"
-            if artifact.get("package"):
-                source = artifact["package"].format(version=_resolve_metadata_env(artifact.get("version", "")))
-            elif artifact.get("repo", {}).get("url"):
-                source = artifact["repo"]["url"]
-            elif artifact.get("source", {}).get("url_template"):
-                source = artifact["source"]["url_template"]
-            rows.append(
-                {
-                    "artifact": name,
-                    "kind": kind,
-                    "method": artifact.get("method", kind),
-                    "cache_reuse": artifact.get("cache_reuse", "arch_bound"),
-                    "version": _resolve_metadata_env(artifact.get("version", "")) or "-",
-                    "source": source,
-                }
-            )
-    return rows
+    return _cache.layer_artifact_report_rows(layer)
 
 def _load_tool_artifacts(project_root=_PROJECT_ROOT):
-    artifacts_dir = os.path.join(project_root, "config", "artifacts")
-    global_path = os.path.join(artifacts_dir, "global-config.json")
-    merged = _load_json_file(global_path) if os.path.exists(global_path) else {}
-    if not isinstance(merged, dict):
-        raise ValueError("config/artifacts/global-config.json 必须是字典格式")
-
-    for layer in _load_config_data(project_root):
-        merged = _deep_merge_json_objects(
-            merged,
-            _load_layer_artifact_metadata(layer, project_root),
-        )
-
-    return _normalize_tool_artifacts(merged)
+    return _cache.load_tool_artifacts(project_root)
 
 
 def _normalize_tool_artifacts(tool_artifacts):
     """Normalize declarative artifact metadata into the internal execution shape."""
-    _validate_tool_artifacts(tool_artifacts)
-    normalized = dict(tool_artifacts)
-    normalized["download_artifacts"] = {
-        name: _normalize_download_artifact(artifact)
-        for name, artifact in tool_artifacts.get("download_artifacts", {}).items()
-    }
-    normalized["source_wheel_artifacts"] = {
-        name: _normalize_source_wheel_artifact(artifact)
-        for name, artifact in tool_artifacts.get("source_wheel_artifacts", {}).items()
-    }
-    return normalized
+    return _cache.normalize_tool_artifacts(tool_artifacts)
 
 
 def _validate_tool_artifacts(tool_artifacts):
     """Validate enum-like artifact metadata before mapping it to execution fields."""
-    for name, artifact in tool_artifacts.get("download_artifacts", {}).items():
-        _validate_download_artifact(name, artifact)
-    for name, artifact in tool_artifacts.get("source_wheel_artifacts", {}).items():
-        _validate_source_wheel_artifact(name, artifact)
+    return _cache.validate_tool_artifacts(tool_artifacts)
 
 
 def _validate_download_artifact(name, artifact):
-    method = artifact.get("method")
-    cache_reuse = artifact.get("cache_reuse")
-
-    if method not in _DOWNLOAD_ARTIFACT_METHODS:
-        raise ValueError(f"download_artifacts.{name} method 不受支持: {method}")
-    if cache_reuse not in _CACHE_REUSE_MODES:
-        raise ValueError(f"download_artifacts.{name} cache_reuse 不受支持: {cache_reuse}")
-    if method == "url" and not artifact.get("download_script"):
-        raise ValueError(f"download_artifacts.{name} 缺少 download_script")
-    if method == "pip_wheel":
-        for key in ("package", "wheel_glob"):
-            if not artifact.get(key):
-                raise ValueError(f"download_artifacts.{name} 缺少 {key}")
-        for key in ("python_version", "implementation", "abi", "platform_template"):
-            if not artifact.get("build", {}).get(key):
-                raise ValueError(f"download_artifacts.{name} 缺少 build.{key}")
+    return _cache.validate_download_artifact(name, artifact)
 
 
 def _validate_source_wheel_artifact(name, artifact):
-    cache_reuse = artifact.get("cache_reuse")
-    host_context_artifacts = artifact.get("host_context_artifacts", [])
-
-    if cache_reuse not in _CACHE_REUSE_MODES:
-        raise ValueError(f"source_wheel_artifacts.{name} cache_reuse 不受支持: {cache_reuse}")
-    if not artifact.get("repo", {}).get("url"):
-        raise ValueError(f"source_wheel_artifacts.{name} 缺少 repo.url")
-    if not artifact.get("build_script"):
-        raise ValueError(f"source_wheel_artifacts.{name} 缺少 build_script")
-    if not artifact.get("wheel", {}).get("glob"):
-        raise ValueError(f"source_wheel_artifacts.{name} 缺少 wheel.glob")
-    if not isinstance(host_context_artifacts, list) or not all(isinstance(item, str) for item in host_context_artifacts):
-        raise ValueError(f"source_wheel_artifacts.{name} host_context_artifacts 必须是字符串列表")
+    return _cache.validate_source_wheel_artifact(name, artifact)
 
 
 
 def _resolve_metadata_env(value: str) -> str:
-    if not isinstance(value, str):
-        return value
-
-    result = []
-    index = 0
-    while index < len(value):
-        if not value.startswith("${", index):
-            result.append(value[index])
-            index += 1
-            continue
-
-        cursor = index + 2
-        depth = 0
-        while cursor < len(value):
-            char = value[cursor]
-            if char == "{":
-                depth += 1
-            elif char == "}":
-                if depth == 0:
-                    break
-                depth -= 1
-            cursor += 1
-        if cursor >= len(value):
-            result.append(value[index:])
-            break
-
-        expression = value[index + 2:cursor]
-        var_name, separator, default_value = expression.partition(":-")
-        result.append(os.environ.get(var_name, default_value if separator else ""))
-        index = cursor + 1
-
-    return "".join(result)
+    return _cache.resolve_metadata_env(value)
 
 def _normalize_download_artifact(artifact):
-    normalized = dict(artifact)
-    source = artifact.get("source", {})
-    build = artifact.get("build", {})
-
-    normalized.setdefault("strategy", "download")
-    normalized.setdefault("type", artifact["method"])
-    if "download_script" in artifact:
-        normalized.setdefault("download_script", artifact["download_script"])
-    if "url" in source:
-        normalized.setdefault("download_url", source["url"])
-    if "url_template" in source:
-        normalized.setdefault("download_url_template", source["url_template"])
-    if "base_url" in source:
-        download_base_url = _resolve_metadata_env(source["base_url"]).rstrip("/")
-        download_base_url = download_base_url.replace("{version}", _resolve_metadata_env(artifact.get("version", "")))
-        normalized.setdefault("download_base_url", download_base_url)
-    for key in (
-        "python_version",
-        "implementation",
-        "abi",
-        "platform_template",
-        "index_url",
-        "extra_index_urls",
-    ):
-        if key in build:
-            normalized.setdefault(key, build[key])
-    return normalized
+    return _cache.normalize_download_artifact(artifact)
 
 
 def _download_base_url(artifact):
-    source = artifact.get("source", {})
-    if "base_url" not in source:
-        return artifact.get("download_base_url", "")
-    download_base_url = _resolve_metadata_env(source["base_url"]).rstrip("/")
-    return download_base_url.replace("{version}", _artifact_version(artifact))
+    return _cache.download_base_url(artifact)
 
 
 def _source_artifact_build_arg_value(name, device):
-    if name == "DEVICE":
-        return _resolve_env_var(os.environ.get(name, device))
-
-    env_value = _resolve_env_var(os.environ.get(name, ""))
-    if env_value:
-        return env_value
-
-    for artifacts in (_DOWNLOAD_ARTIFACTS, _SOURCE_WHEEL_ARTIFACTS):
-        for artifact in artifacts.values():
-            version = artifact.get("version", "")
-            if f"${{{name}:-" in version or f"${{{name}}}" in version:
-                resolved = _resolve_metadata_env(version)
-                if resolved:
-                    return resolved
-
-    for layer in _load_config_data(_PROJECT_ROOT):
-        value = layer.get("arg", {}).get(name)
-        if value:
-            resolved = _resolve_metadata_env(value)
-            if resolved:
-                return resolved
-
-    return ""
+    return _cache.source_artifact_build_arg_value(name, device, _load_config_data(_PROJECT_ROOT))
 
 
 def _normalize_source_wheel_artifact(artifact):
-    normalized = dict(artifact)
-    repo = artifact.get("repo", {})
-    wheel = artifact.get("wheel", {})
-
-    normalized.setdefault("strategy", "source_wheel")
-    normalized.setdefault("type", "source_wheel")
-    normalized.setdefault("source", repo)
-    normalized.setdefault("wheel_glob", wheel["glob"])
-    if "required_globs" in wheel:
-        normalized.setdefault("required_wheel_globs", wheel["required_globs"])
-    normalized.setdefault("build_script", artifact["build_script"])
-    return normalized
+    return _cache.normalize_source_wheel_artifact(artifact)
 
 
 def _load_architecture_manifest(project_root=_PROJECT_ROOT):
-    architecture_path = os.path.join(project_root, "config", "manifests", "architecture.json")
-    return _load_json_object_with_includes(architecture_path)
+    return _cache.load_architecture_manifest(project_root)
 
 
-_TOOL_ARTIFACTS = _load_tool_artifacts()
-_ARCHITECTURE_MANIFEST = _load_architecture_manifest()
-_ARCH_MAPPINGS = _ARCHITECTURE_MANIFEST["architecture_mappings"]
-_CPU_TO_CONTAINER_ARCH = {item["cpu"]: item["container"] for item in _ARCH_MAPPINGS.values()}
-_CONTAINER_TO_CPU_ARCH = {item["container"]: item["cpu"] for item in _ARCH_MAPPINGS.values()}
-_DOWNLOAD_ARTIFACTS = _TOOL_ARTIFACTS["download_artifacts"]
-_SOURCE_WHEEL_ARTIFACTS = _TOOL_ARTIFACTS["source_wheel_artifacts"]
-_DEFAULT_SOURCE_ARTIFACT_BASE_IMAGE = _TOOL_ARTIFACTS["source_artifact_build_base"]
-_SOURCE_ARTIFACT_BUILD_ARGS = _TOOL_ARTIFACTS.get("source_artifact_build_args", [])
-_STATIC_IMAGE_COORDINATES = _TOOL_ARTIFACTS.get("image_coordinates", {})
+_TOOL_ARTIFACTS = _cache.TOOL_ARTIFACTS
+_ARCHITECTURE_MANIFEST = _cache.ARCHITECTURE_MANIFEST
+_ARCH_MAPPINGS = _cache.ARCH_MAPPINGS
+_CPU_TO_CONTAINER_ARCH = _cache.CPU_TO_CONTAINER_ARCH
+_CONTAINER_TO_CPU_ARCH = _cache.CONTAINER_TO_CPU_ARCH
+_DOWNLOAD_ARTIFACTS = _cache.DOWNLOAD_ARTIFACTS
+_SOURCE_WHEEL_ARTIFACTS = _cache.SOURCE_WHEEL_ARTIFACTS
+_DEFAULT_SOURCE_ARTIFACT_BASE_IMAGE = _cache.DEFAULT_SOURCE_ARTIFACT_BASE_IMAGE
+_SOURCE_ARTIFACT_BUILD_ARGS = _cache.SOURCE_ARTIFACT_BUILD_ARGS
+_STATIC_IMAGE_COORDINATES = _cache.STATIC_IMAGE_COORDINATES
 
 
 def _load_devices(project_root=_PROJECT_ROOT):
@@ -504,52 +324,32 @@ def _enabled_devices(project_root=_PROJECT_ROOT):
 
 
 def _supported_cpu_arches():
-    return list(_CPU_TO_CONTAINER_ARCH.keys())
+    return _cache.supported_cpu_arches()
 
 
 def _cpu_to_container_arch(cpu_arch: str) -> str:
-    return _CPU_TO_CONTAINER_ARCH.get(cpu_arch, cpu_arch)
+    return _cache.cpu_to_container_arch(cpu_arch)
 
 
 def _container_to_cpu_arch(container_arch: str) -> str:
-    return _CONTAINER_TO_CPU_ARCH.get(container_arch, container_arch)
+    return _cache.container_to_cpu_arch(container_arch)
 
 
 def _rewrite_cpu_arch_tokens(value: str) -> str:
-    for cpu_arch, container_arch in _CPU_TO_CONTAINER_ARCH.items():
-        value = value.replace(cpu_arch, container_arch)
-    return value
+    return _cache.rewrite_cpu_arch_tokens(value)
 
 
 def _resolve_env_var(value: str) -> str:
     """解析环境变量，支持 ${VAR:-default} 和 $VAR 格式"""
-    if not value:
-        return value
-    pattern = r'\$\{([^:}]+)(?::-([^}]*))?\}'
-    def replace_var(match):
-        var_name = match.group(1)
-        default_value = match.group(2) if match.group(2) else ''
-        return os.environ.get(var_name, default_value)
-    result = re.sub(pattern, replace_var, value)
-    simple_pattern = r'\$(\w+)'
-    result = re.sub(simple_pattern, lambda m: os.environ.get(m.group(1), m.group(0)), result)
-    return result
-
-
-_DEFAULT_SOURCE_ARTIFACT_BASE_IMAGE = _resolve_env_var(_DEFAULT_SOURCE_ARTIFACT_BASE_IMAGE)
-
-for artifact in _SOURCE_WHEEL_ARTIFACTS.values():
-    artifact["source_artifact_build_base"] = _resolve_env_var(
-        artifact.get("source_artifact_build_base", _DEFAULT_SOURCE_ARTIFACT_BASE_IMAGE)
-    )
+    return _cache.resolve_env_var(value)
 
 
 def _artifact_version(artifact: dict) -> str:
-    return _resolve_env_var(artifact.get("version", ""))
+    return _cache.artifact_version(artifact)
 
 
 def _artifact_cache_version(artifact: dict) -> str:
-    return _artifact_version(artifact) or "latest"
+    return _cache.artifact_cache_version(artifact)
 
 
 def _artifact_cache_dir(name: str, artifact: dict, cpu_arch: str, device: str = "a2") -> str:
@@ -572,7 +372,7 @@ def _artifact_required_patterns(name: str, artifact: dict, cpu_arch: str, device
     if name in _SOURCE_WHEEL_ARTIFACTS:
         return [
             os.path.join(cache_dir, pattern)
-            for pattern in artifact.get("required_wheel_globs", [artifact["wheel_glob"]])
+            for pattern in artifact["required_globs"]
         ]
     if artifact.get("required_globs"):
         context = _template_context(cpu_arch, artifact, device)
@@ -581,7 +381,7 @@ def _artifact_required_patterns(name: str, artifact: dict, cpu_arch: str, device
             for pattern in artifact["required_globs"]
         ]
     if artifact.get("type") == "pip_wheel":
-        return [os.path.join(cache_dir, artifact.get("wheel_glob", "*.whl"))]
+        return [os.path.join(cache_dir, _pip_wheel_glob(name, artifact))]
     return []
 
 
@@ -595,21 +395,25 @@ def _artifact_cache_exists(name: str, artifact: dict, cpu_arch: str, device: str
     return None
 
 
+def _artifact_cache_content(name: str, artifact: dict, cpu_arch: str, device: str = "a2") -> str:
+    """Return the first valid cached artifact path, or the target cache directory."""
+    patterns = _artifact_required_patterns(name, artifact, cpu_arch, device)
+    validator = _valid_wheel if name in _SOURCE_WHEEL_ARTIFACTS or artifact.get("type") == "pip_wheel" else _valid_cached_file
+    for pattern in patterns:
+        for path in sorted(glob.glob(pattern)):
+            if validator(path):
+                return path
+    return _artifact_cache_dir(name, artifact, cpu_arch, device)
+
+
 def _artifact_metadata(name: str) -> dict:
     """Return normalized metadata for a prepare artifact name."""
-    if name in _DOWNLOAD_ARTIFACTS:
-        return _DOWNLOAD_ARTIFACTS[name]
-    if name in _SOURCE_WHEEL_ARTIFACTS:
-        return _SOURCE_WHEEL_ARTIFACTS[name]
-    raise ValueError(f"不支持的准备步骤: {name}")
+    return _cache.artifact_metadata(name)
 
 
 def _artifact_image_coordinates():
     """Return software coordinate metadata used by build args and reports."""
-    return {
-        name: dict(info)
-        for name, info in _STATIC_IMAGE_COORDINATES.items()
-    }
+    return _cache.artifact_image_coordinates()
 
 def _stream_process_output(process, prefix=None):
     """Stream process output line by line with an optional log prefix."""
@@ -831,10 +635,26 @@ def _format_template(template, context, **extra):
     return template.format_map(values)
 
 
+def _pip_wheel_package_name(artifact_name: str) -> str:
+    """Return the PyPI package name declared by one pip_wheel artifact."""
+    return _cache.pip_wheel_package_name(artifact_name, _DOWNLOAD_ARTIFACTS[artifact_name])
+
+
+def _pip_wheel_package_spec(name: str, artifact: dict, context: dict) -> str:
+    """Return the pip requirement string for one pip_wheel artifact."""
+    return _cache.pip_wheel_package_spec(name, artifact, context)
+
+
+def _pip_wheel_glob(name: str, artifact: dict) -> str:
+    """Return the expected wheel glob for one pip_wheel artifact."""
+    del name
+    return artifact["required_globs"][0]
+
+
 def _download_pip_wheel_artifact(name, artifact, cpu_arch, device="a2"):
     context = _template_context(cpu_arch, artifact, device)
     normalized_dir = _artifact_cache_dir(name, artifact, cpu_arch, device)
-    wheel_pattern = artifact.get("wheel_glob", "*.whl")
+    wheel_pattern = _pip_wheel_glob(name, artifact)
     normalized_wheels = glob.glob(os.path.join(normalized_dir, wheel_pattern))
     if normalized_wheels and all(_valid_wheel(path) for path in normalized_wheels):
         _logger.info(f"pip wheel 已存在且校验通过，跳过下载: {normalized_dir}")
@@ -868,7 +688,7 @@ def _download_pip_wheel_artifact(name, artifact, cpu_arch, device="a2"):
     cmd.extend([
         "-d",
         normalized_dir,
-        _format_template(artifact["package"], context),
+        _pip_wheel_package_spec(name, artifact, context),
     ])
     log_prefix = f"download:{context['container_arch']}:{device}:{name}"
     _run_command(" ".join(shlex.quote(str(part)) for part in cmd), stream=True, prefix=log_prefix)
@@ -940,7 +760,7 @@ def _source_artifact_required_wheel_patterns(artifact_name, artifact, cpu_arch, 
     cache_dir = _artifact_cache_dir(artifact_name, artifact, cpu_arch, device)
     return [
         os.path.join(cache_dir, pattern)
-        for pattern in artifact.get("required_wheel_globs", [artifact["wheel_glob"]])
+        for pattern in artifact["required_globs"]
     ]
 
 
@@ -1141,7 +961,7 @@ def _build_source_wheel_artifacts(artifact_names, cpu_arch, device="a2"):
     for artifact_name in artifact_names:
         artifact = _SOURCE_WHEEL_ARTIFACTS[artifact_name]
         cache_reuse = artifact.get("cache_reuse", "arch_bound")
-        if cache_reuse not in ("arch_bound", "device_bound"):
+        if cache_reuse not in ("project_bound", "arch_bound", "device_bound"):
             raise ValueError(f"不支持的源码构建产物缓存范围: {artifact_name} cache_reuse={cache_reuse}")
         os.makedirs(_artifact_cache_dir(artifact_name, artifact, cpu_arch, device), exist_ok=True)
         if _source_artifact_cache_valid(artifact_name, artifact, cpu_arch, device):
@@ -1279,6 +1099,7 @@ def _list_prepare_artifacts(index, target_arch=None, device="a2"):
                 "container_arch": _container_arch_path(cpu_arch),
                 "device": row_device,
                 "cache_dir": _artifact_cache_dir(step, artifact, cpu_arch, row_device),
+                "cache_content": _artifact_cache_content(step, artifact, cpu_arch, row_device),
                 "cached": _artifact_cache_exists(step, artifact, cpu_arch, row_device),
             })
 

@@ -2,9 +2,7 @@
 
 Artifact metadata is split by Docker layer under `config/artifacts/<layer>/`.
 Each layer keeps direct-download metadata in `download.json` and source-build
-metadata in `build.json`; implementation scripts stay separately under
-`download/` and `build/`. The build-prep loader consumes two
-different artifact maps: `download_artifacts` and `source_wheel_artifacts`.
+metadata in `build.json`; both files are flat maps keyed by artifact/software name. Implementation scripts stay separately under `download/` and `build/`.
 
 These two maps intentionally do not share one forced schema. Direct downloads
 describe how to acquire existing files and delegate normalization to an
@@ -30,7 +28,13 @@ build script, and validate exported wheels.
   - `device_bound`: one cache entry per architecture and NPU device, such as
     `amd64/a2`.
 
-## `download_artifacts`
+`required_globs`
+
+- Required for cached wheel artifacts.
+- Lists the output file patterns that must exist for the cache entry to be
+  considered valid.
+
+## `download.json`
 
 Download artifacts prepare existing files under `tmp/` before Docker build.
 
@@ -38,8 +42,7 @@ Download artifacts prepare existing files under `tmp/` before Docker build.
 
 ```jsonc
 {
-  "download_artifacts": {
-    "<artifact_name>": {
+  "<artifact_name>": {
       // Required `method`. Selects the direct-download handler.
       // Enum:
       // - "url"
@@ -72,11 +75,13 @@ Download artifacts prepare existing files under `tmp/` before Docker build.
         "base_url": "https://example.invalid/releases"
       },
 
-      // Required for "pip_wheel". Python package requirement and cache
-      // validation glob. URL artifacts should put output handling in
-      // download_script instead.
-      "package": "tool=={version}",
-      "wheel_glob": "tool-*.whl",
+      // Optional for "pip_wheel". Identifies a resolver/download variant
+      // such as CPU wheels while the artifact key remains the Python package name.
+      "wheel_variant": "cpu",
+
+      // Required for "pip_wheel". Cache validation globs. The Python package
+      // requirement is derived from the artifact key and version.
+      "required_globs": ["tool-*.whl"],
 
       // Optional. Resolver inputs for pip-based downloads.
       "build": {
@@ -90,7 +95,6 @@ Download artifacts prepare existing files under `tmp/` before Docker build.
         "extra_index_urls": ["https://pypi.tuna.tsinghua.edu.cn/simple"]
       }
     }
-  }
 }
 ```
 
@@ -132,9 +136,9 @@ converted during preparation; Dockerfiles should consume only normalized
 
 General rules:
 
-- Every prepared artifact uses `tmp/<software_name>/<version>/<arch>/`.
+- Every prepared artifact uses `tmp/<artifact_name>/<version>/<arch>/`.
 - `device_bound` artifacts add one device segment:
-  `tmp/<software_name>/<version>/<arch>/<device>/`.
+  `tmp/<artifact_name>/<version>/<arch>/<device>/`.
 - `version` is the resolved artifact version. Artifacts without an upstream
   pinned version use a stable logical value such as `latest` or `stable`.
 - Direct binary, archive, wheel, `pip_wheel`, and source-built wheel artifacts
@@ -153,31 +157,31 @@ Current cache paths:
 | `nodejs` | arch_bound | `tmp/nodejs/${NODEJS_VERSION}/{amd64,arm64}/bin/node` |
 | `miniforge` | arch_bound | `tmp/miniforge/latest/{amd64,arm64}/Miniforge3-Linux-{amd64,arm64}.sh` |
 | `cann_common` | arch_bound | `tmp/cann_common/${CANN_VERSION}/{amd64,arm64}/Ascend-cann-*.run` |
-| `torch_cpu` | arch_bound | `tmp/torch_cpu/${TORCH_VERSION}/{amd64,arm64}/torch-*.whl` |
-| `torchvision_cpu` | arch_bound | `tmp/torchvision_cpu/${TORCHVISION_VERSION}/{amd64,arm64}/torchvision-*.whl` |
-| `torchaudio_cpu` | arch_bound | `tmp/torchaudio_cpu/${TORCH_VERSION}/{amd64,arm64}/torchaudio-*.whl` |
-| `diffusers` | arch_bound | `tmp/diffusers/${DIFFUSERS_VERSION}/{amd64,arm64}/diffusers-*.whl` |
+| `torch` | arch_bound | `tmp/torch/${TORCH_VERSION}/{amd64,arm64}/torch-*.whl` |
+| `torchvision` | arch_bound | `tmp/torchvision/${TORCHVISION_VERSION}/{amd64,arm64}/torchvision-*.whl` |
+| `torchaudio` | arch_bound | `tmp/torchaudio/${TORCH_VERSION}/{amd64,arm64}/torchaudio-*.whl` |
+| `diffusers` | project_bound | `tmp/diffusers/${DIFFUSERS_VERSION}/diffusers-*.whl` |
 | `mindstudio_jupyter` | arch_bound | `tmp/mindstudio_jupyter/${MINDSTUDIO_JUPYTER_VERSION}/{amd64,arm64}/mindstudio_insight_jupyterlab-*.whl` |
 | `torch_npu` | arch_bound | `tmp/torch_npu/${TORCH_VERSION}/{amd64,arm64}/torch_npu-*.whl` |
 | `onnxruntime_cann` | arch_bound | `tmp/onnxruntime_cann/${ONNXRUNTIME_CANN_VERSION}/{amd64,arm64}/onnxruntime_cann-*.whl` |
 | `torchvision_npu` | arch_bound | `tmp/torchvision_npu/${TORCHVISION_VERSION}/{amd64,arm64}/torchvision_npu*.whl` |
 | `torchcodec` | arch_bound | `tmp/torchcodec/${TORCHCODEC_VERSION}/{amd64,arm64}/torchcodec-*.whl` |
-| `yunchang` | arch_bound | `tmp/yunchang/latest/{amd64,arm64}/yunchang-*.whl` |
+| `yunchang` | project_bound | `tmp/yunchang/latest/yunchang-*.whl` |
 | `mindie_sd` | arch_bound | `tmp/mindie_sd/${MINDIE_VERSION}/{amd64,arm64}/mindiesd-*.whl` |
-| `mindspeed` | arch_bound | `tmp/mindspeed/${MINDSPEED_CORE_VERSION}/{amd64,arm64}/mindspeed-*.whl` |
-| `mindspeed_mm` | arch_bound | `tmp/mindspeed_mm/${MINDSPEED_VERSION}/{amd64,arm64}/mindspeed_mm-*.whl` |
+| `mindspeed` | project_bound | `tmp/mindspeed/${MINDSPEED_CORE_VERSION}/mindspeed-*.whl` |
+| `mindspeed_mm` | project_bound | `tmp/mindspeed_mm/${MINDSPEED_VERSION}/mindspeed_mm-*.whl` |
 | `sii` | arch_bound | `tmp/sii/latest/{amd64,arm64}/sii` |
 | `triton_ascend` | arch_bound | `tmp/triton_ascend/${TRITON_ASCEND_VERSION}/{amd64,arm64}/triton_ascend-*.whl` |
 | `sgl_kernel_npu` | arch_bound | `tmp/sgl_kernel_npu/latest/{amd64,arm64}/deep_ep*.whl`, `sgl_kernel_npu*.whl` |
-| `sglang` | arch_bound | `tmp/sglang/${SGLANG_VERSION}/{amd64,arm64}/sglang-*.whl` |
-| `vllm` | arch_bound | `tmp/vllm/${VLLM_VERSION}/{amd64,arm64}/vllm-*.whl` |
+| `sglang` | project_bound | `tmp/sglang/${SGLANG_VERSION}/sglang-*.whl` |
+| `vllm` | project_bound | `tmp/vllm/${VLLM_VERSION}/vllm-*.whl` |
 | `vllm_ascend` | device_bound | `tmp/vllm_ascend/${VLLM_ASCEND_VERSION}/{amd64,arm64}/{a2,a3,a5}/vllm_ascend-*.whl` |
 | `mindstudio_service_profiler` | arch_bound | `tmp/mindstudio_service_profiler/latest/{amd64,arm64}/*.whl` |
 
 When adding a new artifact, choose one of these shapes and make the Dockerfile
 `COPY` path match the normalized cache path exactly.
 
-## `source_wheel_artifacts`
+## `build.json`
 
 Source wheel artifacts build wheels from source before Docker build. Special
 package behavior belongs in `config/artifacts/<layer>/build/<script>`. The
@@ -196,8 +200,7 @@ Empty subdirectories keep a `.gitkeep` file so new scripts have a stable home.
 
 ```jsonc
 {
-  "source_wheel_artifacts": {
-    "<artifact_name>": {
+  "<artifact_name>": {
       // Optional. Template-visible source version.
       "version": "1.0.0",
 
@@ -226,18 +229,11 @@ Empty subdirectories keep a `.gitkeep` file so new scripts have a stable home.
       // Output: wheel files in /out.
       "build_script": "4-ascend-torch/build/project.sh",
 
-      // Required `wheel`. Wheel export and cache validation contract.
-      "wheel": {
-        // Required `glob`. Primary wheel glob expected in the host cache.
-        "glob": "project-*.whl",
-
-        // Optional `required_globs`. Multiple wheel families that must all exist.
-        "required_globs": [
-          "project_core-*.whl",
-          "project_plugin-*.whl"
-        ]
-      }
+      // Required. Wheel families that must exist after the build.
+      "required_globs": [
+        "project_core-*.whl",
+        "project_plugin-*.whl"
+      ]
     }
-  }
 }
 ```

@@ -234,10 +234,19 @@ class TestBuildScript(unittest.TestCase):
         self.assertIn(("aarch64", "torchvision_npu"), arch_bound_keys)
         self.assertIn(("x86_64", "sgl_kernel_npu"), arch_bound_keys)
         self.assertIn(("aarch64", "sgl_kernel_npu"), arch_bound_keys)
-        self.assertIn(("x86_64", "mindspeed"), arch_bound_keys)
-        self.assertIn(("aarch64", "mindspeed_mm"), arch_bound_keys)
-        self.assertIn(("x86_64", "sglang"), arch_bound_keys)
-        self.assertIn(("aarch64", "vllm"), arch_bound_keys)
+        project_bound_keys = [
+            (task["cpu_arch"], task["steps"][0])
+            for task in tasks
+            if task["cache_reuse"] == "project_bound"
+        ]
+        self.assertIn(("x86_64", "mindspeed"), project_bound_keys)
+        self.assertIn(("x86_64", "mindspeed_mm"), project_bound_keys)
+        self.assertIn(("x86_64", "sglang"), project_bound_keys)
+        self.assertIn(("x86_64", "vllm"), project_bound_keys)
+        self.assertNotIn(("aarch64", "mindspeed"), project_bound_keys)
+        self.assertNotIn(("aarch64", "mindspeed_mm"), project_bound_keys)
+        self.assertNotIn(("aarch64", "sglang"), project_bound_keys)
+        self.assertNotIn(("aarch64", "vllm"), project_bound_keys)
         self.assertIn(("x86_64", "mindstudio_service_profiler"), arch_bound_keys)
         self.assertTrue(all(task["device"] == "common" for task in tasks if task["cache_reuse"] == "arch_bound"))
         device_bound_keys = {
@@ -270,13 +279,12 @@ class TestBuildScript(unittest.TestCase):
         """测试下载产物和源码 wheel 产物使用各自准确的最小结构"""
         download_top_level = {
             "method",
+            "wheel_variant",
             "version",
             "cache_reuse",
             "source",
             "build",
             "download_script",
-            "package",
-            "wheel_glob",
             "required_globs",
         }
         source_wheel_top_level = {
@@ -285,7 +293,7 @@ class TestBuildScript(unittest.TestCase):
             "repo",
             "build_script",
             "host_context_artifacts",
-            "wheel",
+            "required_globs",
         }
         legacy_top_level = {
             "strategy",
@@ -307,30 +315,39 @@ class TestBuildScript(unittest.TestCase):
         for filename in self._artifact_metadata_files():
             with open(os.path.join(_PROJECT_ROOT, "config", "artifacts", filename), encoding="utf-8") as f:
                 data = json.load(f)
-            for name, artifact in data.get("download_artifacts", {}).items():
-                unexpected = set(artifact) - download_top_level
-                self.assertFalse(unexpected, f"{filename}:{name} has invalid download keys {unexpected}")
-                self.assertFalse(set(artifact) & legacy_top_level, f"{filename}:{name} keeps legacy top-level keys")
-                self.assertIn(artifact.get("method"), DOWNLOAD_ARTIFACT_METHODS, name)
-                self.assertIn(artifact.get("cache_reuse"), CACHE_REUSE_MODES, name)
-                self.assertNotIn("output", artifact, name)
-                source = artifact.get("source", {})
-                self.assertFalse(
-                    set(source) - {"url", "url_template", "base_url"},
-                    f"{filename}:{name} has script-specific source keys {set(source) - {'url', 'url_template', 'base_url'}}",
-                )
-                if artifact.get("method") == "url":
-                    self.assertIn("download_script", artifact, name)
-                    download_script = artifact["download_script"]
-                    self.assertIn("/download/", download_script, name)
-                    self.assertTrue(download_script.endswith(".sh"), name)
-                    self.assertNotIn("..", download_script.split("/"), name)
-                    self.assertTrue(
-                        os.path.exists(os.path.join(_PROJECT_ROOT, "config", "artifacts", download_script)),
-                        f"{filename}:{name} download_script file is missing: {download_script}",
+            self.assertNotIn("download_artifacts", data, filename)
+            self.assertNotIn("source_wheel_artifacts", data, filename)
+            if filename.endswith("download.json"):
+                artifacts = data
+                top_level = download_top_level
+            else:
+                artifacts = data
+                top_level = source_wheel_top_level
+            for name, artifact in artifacts.items():
+                if filename.endswith("download.json"):
+                    unexpected = set(artifact) - top_level
+                    self.assertFalse(unexpected, f"{filename}:{name} has invalid download keys {unexpected}")
+                    self.assertFalse(set(artifact) & legacy_top_level, f"{filename}:{name} keeps legacy top-level keys")
+                    self.assertIn(artifact.get("method"), DOWNLOAD_ARTIFACT_METHODS, name)
+                    self.assertIn(artifact.get("cache_reuse"), CACHE_REUSE_MODES, name)
+                    self.assertNotIn("output", artifact, name)
+                    source = artifact.get("source", {})
+                    self.assertFalse(
+                        set(source) - {"url", "url_template", "base_url"},
+                        f"{filename}:{name} has script-specific source keys {set(source) - {'url', 'url_template', 'base_url'}}",
                     )
-                self.assertNotIn("type", source, name)
-            for name, artifact in data.get("source_wheel_artifacts", {}).items():
+                    if artifact.get("method") == "url":
+                        self.assertIn("download_script", artifact, name)
+                        download_script = artifact["download_script"]
+                        self.assertIn("/download/", download_script, name)
+                        self.assertTrue(download_script.endswith(".sh"), name)
+                        self.assertNotIn("..", download_script.split("/"), name)
+                        self.assertTrue(
+                            os.path.exists(os.path.join(_PROJECT_ROOT, "config", "artifacts", download_script)),
+                            f"{filename}:{name} download_script file is missing: {download_script}",
+                        )
+                    self.assertNotIn("type", source, name)
+                    continue
                 unexpected = set(artifact) - source_wheel_top_level
                 self.assertFalse(unexpected, f"{filename}:{name} has invalid source wheel keys {unexpected}")
                 self.assertFalse(set(artifact) & legacy_top_level, f"{filename}:{name} keeps legacy top-level keys")
@@ -352,7 +369,8 @@ class TestBuildScript(unittest.TestCase):
                     ),
                     f"{filename}:{name} build_script file is missing: {build_script}",
                 )
-                self.assertIn("glob", artifact.get("wheel", {}), name)
+                self.assertIn("required_globs", artifact, name)
+                self.assertNotIn("wheel", artifact, name)
                 self.assertNotIn("source", artifact, name)
                 self.assertNotIn("output", artifact, name)
                 self.assertNotIn("build", artifact, name)
@@ -376,9 +394,8 @@ class TestBuildScript(unittest.TestCase):
         for filename in self._artifact_metadata_files():
             with open(os.path.join(_PROJECT_ROOT, "config", "artifacts", filename), encoding="utf-8") as f:
                 data = json.load(f)
-            for section in ("download_artifacts", "source_wheel_artifacts"):
-                for name, artifact in data.get(section, {}).items():
-                    self.assertNotIn({}, artifact.values(), f"{filename}:{name} contains empty metadata object")
+            for name, artifact in data.items():
+                self.assertNotIn({}, artifact.values(), f"{filename}:{name} contains empty metadata object")
 
     @staticmethod
     def _artifact_metadata_files():
@@ -399,7 +416,7 @@ class TestBuildScript(unittest.TestCase):
         for value in sorted(
             CACHE_REUSE_MODES
             | DOWNLOAD_ARTIFACT_METHODS
-            | {"method", "repo", "build_script", "wheel", "glob", "required_globs"}
+            | {"method", "repo", "build_script", "required_globs"}
         ):
             self.assertIn(f"`{value}`", content)
 
@@ -508,10 +525,15 @@ class TestBuildScript(unittest.TestCase):
         self.assertIn("cann_device_ops", steps)
         self.assertIn("vllm_ascend", steps)
 
-        arch_bound_tasks = [task for task in tasks if task["cache_reuse"] == "arch_bound" and task["steps"][0] == "vllm"]
+        arch_bound_tasks = [task for task in tasks if task["cache_reuse"] == "arch_bound" and task["steps"][0] == "triton_ascend"]
         self.assertEqual(
             sorted((task["cpu_arch"], task["device"]) for task in arch_bound_tasks),
             [("aarch64", "common"), ("x86_64", "common")],
+        )
+        project_bound_tasks = [task for task in tasks if task["cache_reuse"] == "project_bound" and task["steps"][0] == "vllm"]
+        self.assertEqual(
+            sorted((task["cpu_arch"], task["device"]) for task in project_bound_tasks),
+            [("x86_64", "common")],
         )
 
         device_bound_tasks = [task for task in tasks if task["cache_reuse"] == "device_bound" and task["steps"][0] == "vllm_ascend"]
@@ -585,7 +607,7 @@ class TestBuildScript(unittest.TestCase):
             calls[:2],
             [
                 (("onnxruntime_cann", "torchvision_npu", "yunchang"), "x86_64", "a2"),
-                (("onnxruntime_cann", "torchvision_npu", "yunchang"), "aarch64", "a2"),
+                (("onnxruntime_cann", "torchvision_npu"), "aarch64", "a2"),
             ],
         )
 
@@ -883,10 +905,10 @@ class TestBuildScript(unittest.TestCase):
         self.assertNotIn('"node"', architecture)
         self.assertNotIn('"rust_target"', architecture)
         self.assertEqual(
-            direct_download["download_artifacts"]["nodejs"]["source"],
+            direct_download["nodejs"]["source"],
             {"url_template": "https://nodejs.org/dist/{version}/node-{version}-linux-{node_arch}.tar.xz"},
         )
-        self.assertNotIn("targets", direct_download["download_artifacts"]["rustup"].get("source", {}))
+        self.assertNotIn("targets", direct_download["rustup"].get("source", {}))
         self.assertNotIn("nodejs", content)
         self.assertNotIn("torch_npu", content)
         self.assertNotIn("triton_ascend", content)
@@ -950,9 +972,9 @@ class TestBuildScript(unittest.TestCase):
                 "cann_device_ops",
                 "mindstudio_jupyter",
                 "torch_npu",
-                "torch_cpu",
-                "torchvision_cpu",
-                "torchaudio_cpu",
+                "torch",
+                "torchvision",
+                "torchaudio",
                 "torchcodec",
                 "diffusers",
                 "onnxruntime_cann",
@@ -1015,9 +1037,9 @@ class TestBuildScript(unittest.TestCase):
                 "cann_device_ops",
                 "mindstudio_jupyter",
                 "torch_npu",
-                "torch_cpu",
-                "torchvision_cpu",
-                "torchaudio_cpu",
+                "torch",
+                "torchvision",
+                "torchaudio",
                 "torchcodec",
                 "diffusers",
             ],
@@ -1040,7 +1062,7 @@ class TestBuildScript(unittest.TestCase):
         self.assertIn("cann_common", artifacts)
 
         with open(os.path.join(_PROJECT_ROOT, "config", "artifacts", "4-ascend-torch", "download.json"), encoding="utf-8") as f:
-            data = json.load(f)["download_artifacts"]
+            data = json.load(f)
 
         self.assertEqual(data["cann_common"]["method"], "url")
         self.assertEqual(data["cann_common"]["cache_reuse"], "arch_bound")
@@ -1076,10 +1098,34 @@ class TestBuildScript(unittest.TestCase):
 
         self.assertIsInstance(cann_ops["cached"], bool)
         self.assertIsInstance(cann_common["cached"], bool)
+        self.assertIn("cache_content", cann_ops)
+        if cann_ops["cached"]:
+            self.assertTrue(cann_ops["cache_content"].startswith(cann_ops["cache_dir"]))
+        else:
+            self.assertEqual(cann_ops["cache_content"], cann_ops["cache_dir"])
         self.assertIn(
             "Ascend-cann-910b-ops_9.0.0_linux-x86_64.run",
             "".join(_artifact_required_patterns("cann_device_ops", DOWNLOAD_ARTIFACTS["cann_device_ops"], "x86_64", "a2")),
         )
+
+    def test_list_prepare_artifacts_reports_first_cached_content_path(self):
+        """测试缓存命中时列表展示第一个 required_globs 匹配产物完整路径。"""
+        cached_file = os.path.join(
+            _PROJECT_ROOT,
+            "tmp",
+            "uv",
+            "0.9.13",
+            "amd64",
+            "uv",
+        )
+
+        with patch("artifacts.glob.glob", return_value=[cached_file]), \
+                patch("artifacts._valid_cached_file", return_value=True):
+            rows = list_prepare_artifacts(1, "amd64", "a2")
+
+        uv = next(row for row in rows if row["artifact"] == "uv")
+        self.assertTrue(uv["cached"])
+        self.assertEqual(uv["cache_content"], cached_file)
 
     def test_cann_device_ops_url_uses_resolved_version_base_path(self):
         """测试 CANN ops 下载 URL 的 base path 正确替换版本号"""
@@ -1213,7 +1259,7 @@ class TestBuildScript(unittest.TestCase):
             content,
         )
         self.assertIn("COPY tmp/torchcodec/${TORCHCODEC_VERSION}/${TARGETARCH}/torchcodec-*.whl /tmp/", content)
-        self.assertIn("COPY tmp/yunchang/${YUNCHANG_VERSION}/${TARGETARCH}/yunchang-*.whl /tmp/", content)
+        self.assertIn("COPY tmp/yunchang/${YUNCHANG_VERSION}/yunchang-*.whl /tmp/", content)
         self.assertIn("uv pip install /tmp/onnxruntime_cann-*.whl /tmp/torch_npu-*.whl", content)
         self.assertNotIn("COPY requirements/${TARGETARCH}.txt ${REQUIREMENTS_DIR}/arch.txt", content)
         self.assertNotIn("uv pip install -r ${REQUIREMENTS_DIR}/arch.txt", content)
@@ -1296,14 +1342,14 @@ class TestBuildScript(unittest.TestCase):
         self.assertIn("torch_npu-2.11.0rc3-cp313-cp313-manylinux_2_28_x86_64.whl", script)
         self.assertIn("torch_npu-2.11.0rc3-cp313-cp313-manylinux_2_28_aarch64.whl", script)
 
-    def test_pip_wheel_artifact_downloads_explicit_package_to_arch_cache(self):
-        """测试 pip_wheel artifact 下载单个显式包到架构缓存目录。"""
+    def test_pip_wheel_artifact_uses_artifact_key_as_package_name(self):
+        """测试 pip_wheel artifact 使用 artifact key 作为包名并下载到架构缓存目录。"""
         calls = []
 
         def fake_command(cmd, check=True, stream=False, prefix=None):
             del check
             self.assertTrue(stream)
-            self.assertEqual(prefix, "download:amd64:a2:torch_cpu")
+            self.assertEqual(prefix, "download:amd64:a2:torch")
             calls.append(cmd)
             cache_dir = cmd.split(" -d ", 1)[1].split(" ", 1)[0].strip("'")
             os.makedirs(cache_dir, exist_ok=True)
@@ -1312,8 +1358,9 @@ class TestBuildScript(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmpdir:
             artifact = {
-                "package": "torch==2.11.0",
-                "wheel_glob": "torch-*.whl",
+                "wheel_variant": "cpu",
+                "version": "2.11.0",
+                "required_globs": ["torch-*.whl"],
                 "python_version": "3.13",
                 "implementation": "CPython",
                 "abi": "cp313",
@@ -1324,23 +1371,36 @@ class TestBuildScript(unittest.TestCase):
             with patch("artifacts._SOFTWARE_PATH", os.path.join(tmpdir, "tmp")), \
                  patch("artifacts._valid_wheel", side_effect=lambda path: os.path.exists(path)), \
                  patch("artifacts._run_command", side_effect=fake_command):
-                _download_pip_wheel_artifact("torch_cpu", artifact, "x86_64")
+                _download_pip_wheel_artifact("torch", artifact, "x86_64")
 
-            self.assertTrue(os.path.isdir(os.path.join(tmpdir, "tmp", "torch_cpu", "latest", "amd64")))
-            self.assertTrue(os.path.exists(os.path.join(tmpdir, "tmp", "torch_cpu", "latest", "amd64", "torch-2.11.0-cp313-none-any.whl")))
+            self.assertTrue(os.path.isdir(os.path.join(tmpdir, "tmp", "torch", "2.11.0", "amd64")))
+            self.assertTrue(os.path.exists(os.path.join(tmpdir, "tmp", "torch", "2.11.0", "amd64", "torch-2.11.0-cp313-none-any.whl")))
             self.assertTrue(any("--platform manylinux_2_28_x86_64" in call for call in calls))
             self.assertTrue(any("--progress-bar raw" in call for call in calls))
+            self.assertTrue(any("torch==2.11.0" in call for call in calls))
 
     def test_torchcodec_uses_pip_wheel_artifact_aligned_with_torch_stack(self):
-        """测试 torchcodec 不再源码构建，而是按 PyTorch wheel 源下载架构 wheel"""
+        """测试 torchcodec 不再源码构建，而是按 PyPI wheel 下载架构 wheel"""
         artifact = DOWNLOAD_ARTIFACTS["torchcodec"]
 
         self.assertNotIn("torchcodec", SOURCE_WHEEL_ARTIFACTS)
         self.assertEqual(artifact["type"], "pip_wheel")
+        self.assertNotIn("wheel_variant", artifact)
         self.assertEqual(artifact["version"], "${TORCHCODEC_VERSION:-0.11.1}")
-        self.assertEqual(artifact["package"], "torchcodec=={version}")
+        self.assertEqual(artifact["required_globs"], ["torchcodec-*.whl"])
+        self.assertNotIn("package", artifact)
+        self.assertNotIn("wheel_glob", artifact)
         self.assertEqual(artifact["index_url"], "${NPU_CORE_PIP_EXTRA_INDEX_URL:-https://pypi.tuna.tsinghua.edu.cn/simple}")
         self.assertIn("${NPU_CORE_PIP_INDEX_URL:-https://download.pytorch.org/whl/cpu/}", artifact["extra_index_urls"])
+
+    def test_torchvision_declares_cpu_wheel_variant(self):
+        """测试 torchvision 直接使用软件名作为缓存名，并由 wheel_variant 标识 CPU wheel。"""
+        artifact = DOWNLOAD_ARTIFACTS["torchvision"]
+
+        self.assertEqual(artifact["type"], "pip_wheel")
+        self.assertEqual(artifact["wheel_variant"], "cpu")
+        self.assertEqual(artifact["version"], "${TORCHVISION_VERSION:-0.26.0}")
+        self.assertEqual(artifact["required_globs"], ["torchvision-*.whl"])
 
     def test_triton_ascend_uses_local_cp313_wheel(self):
         """测试 triton-ascend 通过源码预构建 cp313 wheel，而不是 PyPI 旧版本"""
@@ -1357,7 +1417,7 @@ class TestBuildScript(unittest.TestCase):
         self.assertEqual(artifact["source"]["url"], "https://gitcode.com/Ascend/triton-ascend.git")
         self.assertEqual(artifact["source"]["ref"], "v{version}")
         self.assertEqual(artifact["build_script"], "8-ascend-infer/build/triton_ascend.sh")
-        self.assertEqual(artifact["wheel_glob"], "triton_ascend-*.whl")
+        self.assertEqual(artifact["required_globs"], ["triton_ascend-*.whl"])
         self.assertNotIn("triton-ascend==3.2.0", infer_requirements)
         self.assertIn("COPY tmp/triton_ascend/${TRITON_ASCEND_VERSION}/${TARGETARCH}/triton_ascend-*.whl", infer_dockerfile)
         self.assertIn("uv pip install /tmp/triton_ascend-*.whl", infer_dockerfile)
@@ -1560,7 +1620,7 @@ class TestBuildScript(unittest.TestCase):
                 "onnxruntime_cann-1.24.4-cp313.whl",
             )
             self.assertTrue(os.path.exists(cached_wheel))
-            self.assertFalse(glob.glob(os.path.join(software_path, "yunchang", "latest", "amd64", "*.whl")))
+        self.assertFalse(glob.glob(os.path.join(software_path, "yunchang", "latest", "*.whl")))
 
     def test_multi_wheel_source_artifact_requires_each_wheel_family(self):
         """测试多 wheel 源码产物需要每类原始 wheel 都存在"""
@@ -1638,14 +1698,14 @@ class TestBuildScript(unittest.TestCase):
         run_command.assert_not_called()
         self.assertIn("--progress=dot:giga", run_streaming_command.call_args.args[0])
 
-    def test_memfabric_uses_zbal_package(self):
-        """测试 memfabric 依赖切换到 memfabric-zbal"""
+    def test_memfabric_zbal_is_skipped_for_cp313_layer(self):
+        """测试 cp313 推理层不安装缺少 cp313 wheel 的 memfabric 包"""
         with open(os.path.join(_PROJECT_ROOT, "requirements", "ascend-infer.txt"), encoding="utf-8") as f:
             infer_requirements = f.read()
         with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "8-ascend-infer.dockerfile"), encoding="utf-8") as f:
             infer_dockerfile = f.read()
 
-        self.assertIn("memfabric-zbal==1.1.0", infer_requirements)
+        self.assertIn("# memfabric-zbal==1.1.0", infer_requirements)
         self.assertNotIn("memfabric-hybrid", infer_requirements)
         with open(os.path.join(_PROJECT_ROOT, "config", "artifacts", "8-ascend-infer", "build", "vllm_ascend.sh"), encoding="utf-8") as f:
             vllm_ascend_script = f.read()
@@ -1674,7 +1734,7 @@ class TestBuildScript(unittest.TestCase):
         """测试 Rust 工具链前移到准备阶段，避免 Docker build 再执行 rustup 联网安装"""
         context = BuildContext(_PROJECT_ROOT)
         with open(os.path.join(_PROJECT_ROOT, "config", "artifacts", "1-ubuntu", "download.json"), encoding="utf-8") as f:
-            ubuntu_artifacts = json.load(f)["download_artifacts"]
+            ubuntu_artifacts = json.load(f)
         with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "1-ubuntu.dockerfile"), encoding="utf-8") as f:
             content = f.read()
 
@@ -1725,10 +1785,10 @@ class TestBuildScript(unittest.TestCase):
             mind_layer = f.read()
 
         normalized = " ".join(torch_layer.split())
-        self.assertIn("COPY tmp/torch_cpu/${TORCH_VERSION}/${TARGETARCH}/*.whl /tmp/pip/", torch_layer)
-        self.assertIn("COPY tmp/torchvision_cpu/${TORCHVISION_VERSION}/${TARGETARCH}/*.whl /tmp/pip/", torch_layer)
-        self.assertIn("COPY tmp/torchaudio_cpu/${TORCH_VERSION}/${TARGETARCH}/*.whl /tmp/pip/", torch_layer)
-        self.assertIn("COPY tmp/diffusers/${DIFFUSERS_VERSION}/${TARGETARCH}/*.whl /tmp/pip/", torch_layer)
+        self.assertIn("COPY tmp/torch/${TORCH_VERSION}/${TARGETARCH}/*.whl /tmp/pip/", torch_layer)
+        self.assertIn("COPY tmp/torchvision/${TORCHVISION_VERSION}/${TARGETARCH}/*.whl /tmp/pip/", torch_layer)
+        self.assertIn("COPY tmp/torchaudio/${TORCH_VERSION}/${TARGETARCH}/*.whl /tmp/pip/", torch_layer)
+        self.assertIn("COPY tmp/diffusers/${DIFFUSERS_VERSION}/*.whl /tmp/pip/", torch_layer)
         self.assertIn('[python-deps] installing npu-core.txt', torch_layer)
         self.assertIn('[python-deps] installing npu-media.txt', torch_layer)
         self.assertIn('[python-deps] installing npu-modeling.txt', torch_layer)
@@ -1778,6 +1838,18 @@ class TestBuildScript(unittest.TestCase):
             content = f.read()
 
         self.assertNotIn("pip3 config set global.extra-index-url https://pypi.org/simple", content)
+
+    def test_hermes_install_reuses_existing_python_and_core_deps(self):
+        """测试 Hermes 安装复用已有 Python 且避免拉取全量可选依赖"""
+        with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "6-ascend-agent.dockerfile"), encoding="utf-8") as f:
+            content = f.read()
+
+        self.assertIn('sed -i \'s/^PYTHON_VERSION="3.11"/PYTHON_VERSION="3.13"/\'', content)
+        self.assertIn("export UV_HTTP_TIMEOUT=600", content)
+        self.assertIn(r"sed -i 's/\$UV_CMD sync --extra all --locked/$UV_CMD sync --locked/'", content)
+        self.assertIn("$UV_CMD sync --locked", content)
+        self.assertIn('install_tier "core only (no extras)" "."', content)
+        self.assertNotIn("bash /tmp/hermes_install.sh --no-venv", content.split("sed -i", 1)[0])
 
     def test_package_installs_use_uv_pip(self):
         """测试执行路径不再使用裸 pip install 安装包"""
@@ -1840,7 +1912,7 @@ class TestBuildScript(unittest.TestCase):
         self.assertIn("swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-torch-a2:v4.0", content)
         self.assertIn("## 分层软件缓存信息", content)
         self.assertIn("### 4-ascend-torch", content)
-        self.assertIn("| torch_cpu | download | pip_wheel | arch_bound | 2.11.0 | torch==2.11.0 |", content)
+        self.assertIn("| torch | download | pip_wheel | arch_bound | 2.11.0 | torch==2.11.0 |", content)
         self.assertIn("| torch_npu | download | url | arch_bound | 2.11.0rc3 |", content)
         self.assertIn("| onnxruntime_cann | source_wheel | source_wheel | arch_bound | 1.24.4 |", content)
 
@@ -1913,16 +1985,18 @@ class TestBuildScript(unittest.TestCase):
             infer_dockerfile = f.read()
 
         self.assertIn("COPY tmp/mindie_sd/${MINDIE_VERSION}/${TARGETARCH}/mindiesd-*.whl", mind_dockerfile)
-        self.assertIn("COPY tmp/mindspeed/${MINDSPEED_CORE_VERSION}/${TARGETARCH}/mindspeed-*.whl", mind_dockerfile)
-        self.assertIn("COPY tmp/mindspeed_mm/${MINDSPEED_VERSION}/${TARGETARCH}/mindspeed_mm-*.whl", mind_dockerfile)
-        self.assertIn("/tmp/mindiesd-*.whl --no-cache-dir", mind_dockerfile)
+        self.assertIn("COPY tmp/mindspeed/${MINDSPEED_CORE_VERSION}/mindspeed-*.whl", mind_dockerfile)
+        self.assertIn("COPY tmp/mindspeed_mm/${MINDSPEED_VERSION}/mindspeed_mm-*.whl", mind_dockerfile)
+        self.assertIn('uv pip install /tmp/mindspeed-*.whl "${mindspeed_mm_wheel}" /tmp/mindiesd-*.whl', mind_dockerfile)
+        self.assertIn("--no-deps", mind_dockerfile)
+        self.assertIn("uv pip install portalocker==2.8.2 rich==13.7.1 xlsxwriter==3.2.0 openpyxl==3.1.5", mind_dockerfile)
         self.assertNotIn("git clone -b ${MINDIE_VERSION} https://gitcode.com/Ascend/MindIE-SD.git", mind_dockerfile)
         self.assertNotIn("git clone -b ${MINDSPEED_VERSION} https://gitcode.com/Ascend/MindSpeed-MM.git", mind_dockerfile)
         self.assertNotIn("git clone -b 26.0.0_core_r0.12.1 https://gitcode.com/Ascend/MindSpeed.git", mind_dockerfile)
         self.assertIn("COPY tmp/sgl_kernel_npu/${SGL_KERNEL_NPU_VERSION}/${TARGETARCH}/deep_ep*.whl", infer_dockerfile)
         self.assertIn("COPY tmp/sgl_kernel_npu/${SGL_KERNEL_NPU_VERSION}/${TARGETARCH}/sgl_kernel_npu*.whl", infer_dockerfile)
-        self.assertIn("COPY tmp/sglang/${SGLANG_VERSION}/${TARGETARCH}/sglang-*.whl", infer_dockerfile)
-        self.assertIn("COPY tmp/vllm/${VLLM_VERSION}/${TARGETARCH}/vllm-*.whl", infer_dockerfile)
+        self.assertIn("COPY tmp/sglang/${SGLANG_VERSION}/sglang-*.whl", infer_dockerfile)
+        self.assertIn("COPY tmp/vllm/${VLLM_VERSION}/vllm-*.whl", infer_dockerfile)
         self.assertIn("COPY tmp/vllm_ascend/${VLLM_ASCEND_VERSION}/${TARGETARCH}/${DEVICE}/vllm_ascend-*.whl", infer_dockerfile)
         self.assertIn("COPY tmp/mindstudio_service_profiler/${MINDSTUDIO_SERVICE_PROFILER_VERSION}/${TARGETARCH}/*.whl", infer_dockerfile)
         self.assertNotIn("git clone https://gitcode.com/leland17/sgl-kernel-npu.git", infer_dockerfile)
