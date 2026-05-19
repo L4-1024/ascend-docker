@@ -50,6 +50,7 @@ from build_runner import should_skip_existing_image
 from build_context import BuildContext
 from image_planner import create_image_build_plan
 from image_planner import registry_cache_ref
+from parallel_builder import build_parallel_with_dependencies
 import artifacts
 from artifacts import prepare_build_dependencies
 from artifacts import (
@@ -443,6 +444,33 @@ class TestBuildScript(unittest.TestCase):
                     before_level(["4"], "amd64", ["a2"])
 
         self.assertEqual(call_order, ["parallel_build", "prepare_source"])
+
+    def test_parallel_build_skips_inner_prepare_after_before_level(self):
+        """测试调度器已统一预热后，单镜像构建不再重复整层 prepare"""
+        prepare_calls = []
+        build_calls = []
+
+        def fake_before_level(targets, arch, devices):
+            prepare_calls.append((tuple(targets), arch, tuple(devices)))
+
+        def fake_build_single(target, arch, device, force, prepare=True):
+            build_calls.append((target, arch, device, force, prepare))
+            return True
+
+        result = build_parallel_with_dependencies(
+            ["1"],
+            None,
+            "a2",
+            1,
+            fake_build_single,
+            BuildContext(_PROJECT_ROOT),
+            False,
+            fake_before_level,
+        )
+
+        self.assertEqual(result, {"1": True})
+        self.assertEqual(prepare_calls, [(("1",), None, ("a2",))])
+        self.assertEqual(build_calls, [("1", None, "a2", False, False)])
 
     def test_project_bound_artifacts_are_prepared_once(self):
         """测试 project_bound 缓存不按 amd64/arm64 重复准备"""
@@ -1090,12 +1118,13 @@ class TestBuildScript(unittest.TestCase):
             content = f.read()
 
         self.assertIn("COPY tmp/cann_common/${CANN_VERSION}/${TARGETARCH}/${CANN_PREFIX}*${PACKAGE_SUFFIX} /tmp/cann/", content)
-        self.assertIn("COPY tmp/cann_device_ops/${CANN_VERSION}/${TARGETARCH}/${DEVICE}/${CANN_OPS_PACKAGE}${PACKAGE_SUFFIX} /tmp/cann/", content)
-        self.assertIn('install_run "Ascend-cann-toolkit_${CANN_VERSION}_linux-${TARGETARCH}.run" --chip="${CANN_CHIP}"', content)
-        self.assertIn('install_run "${CANN_OPS_PACKAGE}_${CANN_VERSION}_linux-${TARGETARCH}.run"', content)
+        self.assertIn("COPY tmp/cann_device_ops/${CANN_VERSION}/${TARGETARCH}/${DEVICE}/${CANN_OPS_PACKAGE}_*.run /tmp/cann/", content)
+        self.assertIn('install_run "Ascend-cann-toolkit_${CANN_VERSION}_linux-${TARGETARCH}.run"', content)
+        self.assertNotIn('--chip="${CANN_CHIP}"', content)
+        self.assertIn('ops_run="$(find /tmp/cann -maxdepth 1 -name "${CANN_OPS_PACKAGE}_${CANN_VERSION}_linux-*.run" | head -n 1)"', content)
+        self.assertIn('install_run "${ops_run}"', content)
         self.assertIn('install_run "Ascend-cann-nnal_${CANN_VERSION}_linux-${TARGETARCH}.run"', content)
         self.assertNotIn("ops_pkg=", content)
-        self.assertNotIn("ops_run=", content)
         self.assertNotIn("ops.run", content)
         self.assertNotIn('if [ "${DEVICE}"', content)
         self.assertNotIn("apt-get download", content)
@@ -1108,10 +1137,9 @@ class TestBuildScript(unittest.TestCase):
 
         self.assertFalse(os.path.exists(os.path.join(_PROJECT_ROOT, "dockerfiles", "8-ascend-device.dockerfile")))
         self.assertFalse(os.path.exists(os.path.join(_PROJECT_ROOT, "config", "artifacts", "8-ascend-device")))
-        self.assertIn("tmp/cann_device_ops/${CANN_VERSION}/${TARGETARCH}/${DEVICE}/${CANN_OPS_PACKAGE}${PACKAGE_SUFFIX}", torch_layer)
-        self.assertIn('install_run "${CANN_OPS_PACKAGE}_${CANN_VERSION}_linux-${TARGETARCH}.run"', torch_layer)
+        self.assertIn("tmp/cann_device_ops/${CANN_VERSION}/${TARGETARCH}/${DEVICE}/${CANN_OPS_PACKAGE}_*.run", torch_layer)
+        self.assertIn('install_run "${ops_run}"', torch_layer)
         self.assertNotIn("Ascend-cann-*-ops_", torch_layer)
-        self.assertNotIn('install_run "${ops_run}"', torch_layer)
 
     def test_device_layer_receives_cann_ops_package_from_device_manifest(self):
         """测试 CANN ops 包名前缀从 devices manifest 注入 Docker build args"""
@@ -1701,14 +1729,22 @@ class TestBuildScript(unittest.TestCase):
         self.assertIn("COPY tmp/torchvision_cpu/${TORCHVISION_VERSION}/${TARGETARCH}/*.whl /tmp/pip/", torch_layer)
         self.assertIn("COPY tmp/torchaudio_cpu/${TORCH_VERSION}/${TARGETARCH}/*.whl /tmp/pip/", torch_layer)
         self.assertIn("COPY tmp/diffusers/${DIFFUSERS_VERSION}/${TARGETARCH}/*.whl /tmp/pip/", torch_layer)
+        self.assertIn('[python-deps] installing npu-core.txt', torch_layer)
+        self.assertIn('[python-deps] installing npu-media.txt', torch_layer)
+        self.assertIn('[python-deps] installing npu-modeling.txt', torch_layer)
+        self.assertIn('[python-deps] installing npu-data-tools.txt', torch_layer)
+        self.assertIn('[python-deps] installing npu-dev-tools.txt', torch_layer)
+        self.assertIn('[python-deps] cleaning uv cache after base NPU dependencies', torch_layer)
         self.assertIn("uv pip install -r ${REQUIREMENTS_DIR}/npu-core.txt", torch_layer)
-        self.assertIn("--no-index", torch_layer)
         self.assertIn("--find-links /tmp/pip", torch_layer)
+        core_install = torch_layer.split("RUN echo \"[python-deps] installing npu-media.txt\"", 1)[0]
+        self.assertNotIn("--no-index", core_install)
         self.assertNotIn("uv pip install -r ${REQUIREMENTS_DIR}/npu.txt", torch_layer)
-        self.assertIn("uv pip install \\ -r ${REQUIREMENTS_DIR}/npu-media.txt", normalized)
-        self.assertIn("-r ${REQUIREMENTS_DIR}/npu-modeling.txt", normalized)
-        self.assertIn("-r ${REQUIREMENTS_DIR}/npu-data-tools.txt", normalized)
-        self.assertIn("-r ${REQUIREMENTS_DIR}/npu-dev-tools.txt", normalized)
+        self.assertIn("uv pip install -r ${REQUIREMENTS_DIR}/npu-media.txt", torch_layer)
+        self.assertIn("uv pip install -r ${REQUIREMENTS_DIR}/npu-modeling.txt", torch_layer)
+        self.assertIn("uv pip install -r ${REQUIREMENTS_DIR}/npu-data-tools.txt", torch_layer)
+        self.assertIn("uv pip install -r ${REQUIREMENTS_DIR}/npu-dev-tools.txt", torch_layer)
+        self.assertNotIn("-r ${REQUIREMENTS_DIR}/npu-media.txt \\\n      -r ${REQUIREMENTS_DIR}/npu-modeling.txt", torch_layer)
         self.assertIn("--exclude ${REQUIREMENTS_DIR}/exclude.txt", normalized)
         self.assertNotIn("uv pip install -r ${REQUIREMENTS_DIR}/npu.txt", mind_layer)
         for content in (torch_layer, mind_layer):

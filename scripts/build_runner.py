@@ -205,16 +205,18 @@ def build_single_image(
     arch: str = None,
     device: str = "a2",
     force: bool = False,
+    prepare: bool = True,
 ) -> bool:
     """准备并构建单个镜像。"""
     plan = create_image_build_plan(context, target, arch, device)
     if should_skip_existing_image(plan, arch, force):
         return True
 
-    with prepare_environment(context, target, device):
-        prepare_build_dependencies(
-            int(target),
-            arch,
-            device,
-        )
+    if prepare:
+        with prepare_environment(context, target, device):
+            prepare_build_dependencies(
+                int(target),
+                arch,
+                device,
+            )
     return execute_build_plan(context, plan)

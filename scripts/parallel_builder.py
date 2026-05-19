@@ -22,6 +22,7 @@ def build_parallel_with_dependencies(
     context=None,
     force: bool = False,
     before_level_func: Callable = None,
+    prepare_in_build: bool = None,
 ) -> Dict[str, bool]:
     """基于依赖关系的并行构建"""
     if max_workers <= 0:
@@ -34,6 +35,9 @@ def build_parallel_with_dependencies(
     for i, level in enumerate(levels):
         logger.info(f"  第 {i+1} 层: {', '.join(level)}")
     
+    if prepare_in_build is None:
+        prepare_in_build = before_level_func is None
+
     all_results: Dict[str, bool] = {}
     with ThreadPoolExecutor(max_workers=max_workers) as executor:
         for level_idx, level_targets in enumerate(levels):
@@ -43,7 +47,14 @@ def build_parallel_with_dependencies(
 
             level_results: Dict[str, bool] = {}
             future_to_task = {
-                executor.submit(build_single_image_func, target, arch, device, force): target
+                executor.submit(
+                    build_single_image_func,
+                    target,
+                    arch,
+                    device,
+                    force,
+                    prepare_in_build,
+                ): target
                 for target in level_targets
             }
             

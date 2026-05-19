@@ -35,7 +35,7 @@ ENV CANN_VERSION=${CANN_VERSION}
 ENV TORCH_VERSION=${TORCH_VERSION}
     
 COPY tmp/cann_common/${CANN_VERSION}/${TARGETARCH}/${CANN_PREFIX}*${PACKAGE_SUFFIX} /tmp/cann/
-COPY tmp/cann_device_ops/${CANN_VERSION}/${TARGETARCH}/${DEVICE}/${CANN_OPS_PACKAGE}${PACKAGE_SUFFIX} /tmp/cann/
+COPY tmp/cann_device_ops/${CANN_VERSION}/${TARGETARCH}/${DEVICE}/${CANN_OPS_PACKAGE}_*.run /tmp/cann/
 
 ## 获取当前pkgs目录下的所有文件信息，后续使用作为增量对比
 RUN ls -l /opt/mamba/pkgs/ | awk '{print $6, $7, $8, $9}' | sort > /tmp/before_pkgs
@@ -55,11 +55,13 @@ RUN set -eux; \
       test -f "$run_path"; \
       bash "$run_path" --install --force --nox11 --quiet --install-for-all "$@"; \
     }; \
-    install_run "Ascend-cann-toolkit_${CANN_VERSION}_linux-${TARGETARCH}.run" --chip="${CANN_CHIP}"; \
+    install_run "Ascend-cann-toolkit_${CANN_VERSION}_linux-${TARGETARCH}.run"; \
     export ASCEND_TOOLKIT_HOME=/usr/local/Ascend/ascend-toolkit/latest; \
     export ASCEND_NNAE_HOME=/usr/local/Ascend/ascend-toolkit/latest; \
     source /usr/local/Ascend/ascend-toolkit/set_env.sh; \
-    install_run "${CANN_OPS_PACKAGE}_${CANN_VERSION}_linux-${TARGETARCH}.run"; \
+    ops_run="$(find /tmp/cann -maxdepth 1 -name "${CANN_OPS_PACKAGE}_${CANN_VERSION}_linux-*.run" | head -n 1)"; \
+    test -n "${ops_run}"; \
+    install_run "${ops_run}"; \
     install_run "Ascend-cann-nnal_${CANN_VERSION}_linux-${TARGETARCH}.run"; \
     rm -rf /tmp/cann
 
@@ -76,19 +78,37 @@ COPY tmp/torchvision_cpu/${TORCHVISION_VERSION}/${TARGETARCH}/*.whl /tmp/pip/
 COPY tmp/torchaudio_cpu/${TORCH_VERSION}/${TARGETARCH}/*.whl /tmp/pip/
 COPY tmp/diffusers/${DIFFUSERS_VERSION}/${TARGETARCH}/*.whl /tmp/pip/
 
-RUN uv pip install -r ${REQUIREMENTS_DIR}/npu-core.txt \
-      --no-index \
+RUN echo "[python-deps] installing npu-core.txt" && \
+    uv pip install -r ${REQUIREMENTS_DIR}/npu-core.txt \
       --find-links /tmp/pip \
       --prerelease=allow \
-      --no-cache-dir && \
-    uv pip install \
-      -r ${REQUIREMENTS_DIR}/npu-media.txt \
-      -r ${REQUIREMENTS_DIR}/npu-modeling.txt \
-      -r ${REQUIREMENTS_DIR}/npu-data-tools.txt \
-      -r ${REQUIREMENTS_DIR}/npu-dev-tools.txt \
+      --no-cache-dir
+
+RUN echo "[python-deps] installing npu-media.txt" && \
+    uv pip install -r ${REQUIREMENTS_DIR}/npu-media.txt \
       --exclude ${REQUIREMENTS_DIR}/exclude.txt \
       --prerelease=allow \
-      --no-cache-dir && \
+      --no-cache-dir
+
+RUN echo "[python-deps] installing npu-modeling.txt" && \
+    uv pip install -r ${REQUIREMENTS_DIR}/npu-modeling.txt \
+      --exclude ${REQUIREMENTS_DIR}/exclude.txt \
+      --prerelease=allow \
+      --no-cache-dir
+
+RUN echo "[python-deps] installing npu-data-tools.txt" && \
+    uv pip install -r ${REQUIREMENTS_DIR}/npu-data-tools.txt \
+      --exclude ${REQUIREMENTS_DIR}/exclude.txt \
+      --prerelease=allow \
+      --no-cache-dir
+
+RUN echo "[python-deps] installing npu-dev-tools.txt" && \
+    uv pip install -r ${REQUIREMENTS_DIR}/npu-dev-tools.txt \
+      --exclude ${REQUIREMENTS_DIR}/exclude.txt \
+      --prerelease=allow \
+      --no-cache-dir
+
+RUN echo "[python-deps] cleaning uv cache after base NPU dependencies" && \
     uv cache clean
 
 # onnxruntime-cann is built by the host prepare step and cached under tmp for reuse.

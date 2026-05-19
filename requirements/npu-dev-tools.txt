@@ -56,7 +56,7 @@ tabulate
 jinja2
 
 # MindStudio probe package for Ascend profiling and diagnostics.
-mindstudio-probe
+# mindstudio-probe
 
 # TensorBoard visualization support for training and profiling outputs.
 tensorboard
@@ -65,7 +65,7 @@ tensorboard
 tb-graph-ascend==8.3.0
 
 # Ascend msprof analysis package for profiling result parsing.
-msprof-analyze==26.0.0
+# msprof-analyze==26.0.0
 
 # PEP 517 build frontend used by source package build steps.
 build

@@ -96,8 +96,9 @@ def get_base_image(
     base_params = build_params["base"]
     base_image_index = base_params["index"]
     tag = resolve_env_var(base_params.get("tag", ""))
-    logger.info(
-        "base_image_index: %s, tag: %s, device: %s",
+    logger.debug(
+        "base image resolved: target=%s base_image_index=%s tag=%s device=%s",
+        normalized_index,
         base_image_index,
         tag,
         device,

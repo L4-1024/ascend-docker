@@ -49,9 +49,9 @@ def source_artifact_arch_workers(arch_count):
     return max(1, min(arch_count, int(os.environ.get("SOURCE_ARTIFACT_ARCH_WORKERS", arch_count))))
 
 
-def build_single_image(arg, arch=None, device="a2", force=False):
+def build_single_image(arg, arch=None, device="a2", force=False, prepare=True):
     """构建单个镜像。"""
-    return run_single_image(BUILD_CONTEXT, str(arg), arch, device, force)
+    return run_single_image(BUILD_CONTEXT, str(arg), arch, device, force, prepare)
 
 
 def prepare_build_targets(args):
@@ -404,7 +404,7 @@ def run_serial_build(targets, arch, devices, force=False):
         for level_targets in topological_sort_with_levels(targets, BUILD_CONTEXT):
             before_level(level_targets, arch, [device])
             for target in level_targets:
-                if not build_single_image(target, arch, device, force):
+                if not build_single_image(target, arch, device, force, prepare=False):
                     sys.exit(1)
 
 
