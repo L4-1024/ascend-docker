@@ -98,6 +98,7 @@ if scripts_dir not in sys.path:
     sys.path.insert(0, scripts_dir)
 
 from build_context import BuildContext
+from build_runner import write_ascend_install_md
 from artifacts import list_prepare_artifacts
 from artifacts import prepare_build_dependencies
 
@@ -116,6 +117,8 @@ else:
         else:
             expanded_targets.append(target)
     targets = list(dict.fromkeys(expanded_targets))
+
+write_ascend_install_md(context, targets=targets, device=device)
 
 if list_only == "1":
     rows = []

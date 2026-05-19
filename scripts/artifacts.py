@@ -43,6 +43,7 @@ __all__ = [
     "existing_container_arch_path",
     "is_direct_download_prepare_step",
     "is_source_artifact_prepare_step",
+    "layer_artifact_report_rows",
     "list_prepare_artifacts",
     "layer_artifact_build_args",
     "prepare_steps_for_layer",
@@ -252,6 +253,36 @@ def _layer_artifact_build_args(layer):
             if env_name:
                 args.setdefault(env_name, version)
     return args
+
+
+def _layer_artifact_report_rows(layer):
+    """Return per-layer artifact metadata rows for human-readable reports."""
+    metadata = _load_layer_artifact_metadata(layer)
+    rows = []
+    groups = (
+        ("download_artifacts", "download"),
+        ("source_wheel_artifacts", "source_wheel"),
+    )
+    for group_name, kind in groups:
+        for name, artifact in metadata.get(group_name, {}).items():
+            source = "-"
+            if artifact.get("package"):
+                source = artifact["package"].format(version=_resolve_metadata_env(artifact.get("version", "")))
+            elif artifact.get("repo", {}).get("url"):
+                source = artifact["repo"]["url"]
+            elif artifact.get("source", {}).get("url_template"):
+                source = artifact["source"]["url_template"]
+            rows.append(
+                {
+                    "artifact": name,
+                    "kind": kind,
+                    "method": artifact.get("method", kind),
+                    "cache_reuse": artifact.get("cache_reuse", "arch_bound"),
+                    "version": _resolve_metadata_env(artifact.get("version", "")) or "-",
+                    "source": source,
+                }
+            )
+    return rows
 
 def _load_tool_artifacts(project_root=_PROJECT_ROOT):
     artifacts_dir = os.path.join(project_root, "config", "artifacts")
@@ -1302,6 +1333,7 @@ cpu_to_container_arch = _cpu_to_container_arch
 existing_container_arch_path = _existing_container_arch_path
 is_direct_download_prepare_step = _is_direct_download_prepare_step
 is_source_artifact_prepare_step = _is_source_artifact_prepare_step
+layer_artifact_report_rows = _layer_artifact_report_rows
 list_prepare_artifacts = _list_prepare_artifacts
 layer_artifact_build_args = _layer_artifact_build_args
 prepare_steps_for_layer = _prepare_steps_for_layer

@@ -38,5 +38,15 @@ Thumbs.db
 *.md
 !requirements/*.txt
 nohup.out
-tmp/
 tmp/**
+!tmp/
+!tmp/**/
+!tmp/ascend_install.md
+!tmp/image.info
+!tmp/**/*.whl
+!tmp/**/*.run
+!tmp/**/uv
+!tmp/**/uvx
+!tmp/**/rust/
+!tmp/**/node*/
+!tmp/**/sii

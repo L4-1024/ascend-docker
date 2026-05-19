@@ -1791,6 +1791,23 @@ class TestBuildScript(unittest.TestCase):
                 'LABEL name="${DEST_IMAGE}" \\\n      description="${DEST_DESCRIPTION}" \\\n',
             )), filename)
 
+    def test_ascend_install_metadata_contains_image_and_artifacts(self):
+        """测试镜像内安装说明包含镜像坐标和分层 artifact 软件信息"""
+        from build_runner import write_ascend_install_md
+
+        write_ascend_install_md(BuildContext(_PROJECT_ROOT), targets=["4"], device="a2")
+        metadata_path = os.path.join(_PROJECT_ROOT, "tmp", "ascend_install.md")
+        with open(metadata_path, encoding="utf-8") as f:
+            content = f.read()
+
+        self.assertIn("## 镜像坐标", content)
+        self.assertIn("swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-torch-a2:v4.0", content)
+        self.assertIn("## 分层软件缓存信息", content)
+        self.assertIn("### 4-ascend-torch", content)
+        self.assertIn("| torch_cpu | download | pip_wheel | arch_bound | 2.11.0 | torch==2.11.0 |", content)
+        self.assertIn("| torch_npu | download | url | arch_bound | 2.11.0rc3 |", content)
+        self.assertIn("| onnxruntime_cann | source_wheel | source_wheel | arch_bound | 1.24.4 |", content)
+
     def test_late_npu_layers_do_not_install_apt_packages(self):
         """测试后续 NPU 层不再安装通用 apt 包"""
         for dockerfile in ("4-ascend-torch.dockerfile", "5-ascend-mind.dockerfile", "8-ascend-infer.dockerfile"):

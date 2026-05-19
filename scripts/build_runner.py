@@ -10,13 +10,15 @@ import os
 import subprocess
 import time
 from contextlib import contextmanager
-from typing import Any, Dict
+from typing import Any, Dict, Iterable, Optional
 
 from build_context import BuildContext
 from image_planner import get_base_image
 from image_planner import extract_default_version
+from image_planner import get_dest_image
 from image_planner import ImageBuildPlan, create_image_build_plan
 from image_planner import MULTI_ARCH_PLATFORMS
+from artifacts import layer_artifact_report_rows
 from artifacts import prepare_build_dependencies
 from artifacts import resolve_env_var
 
@@ -82,16 +84,56 @@ def prepare_environment(context: BuildContext, target: str, device: str):
 
 def write_ascend_install_md(
     context: BuildContext,
-    dest_image: str,
-    build_params: Dict[str, Any],
+    dest_image: Optional[str] = None,
+    build_params: Optional[Dict[str, Any]] = None,
+    targets: Optional[Iterable[str]] = None,
+    device: str = "a2",
 ) -> None:
     """生成 ascend_install.md 文件，记录镜像信息及软件清单。"""
     os.makedirs(context.tmp_dir, exist_ok=True)
     md_path = os.path.join(context.tmp_dir, "ascend_install.md")
+    selected_targets = list(targets or context.all_indices())
+    selected_layers = [context.get_config(target) for target in selected_targets]
+
     with open(md_path, "w", encoding="utf-8") as f:
-        f.write("**一键获取镜像**\n\n")
-        f.write(f"```docker pull {dest_image}```\n\n")
-        f.write(f"**构建时间:** {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime())}\n\n")
+        f.write("# Ascend Docker Image Install Info\n\n")
+        f.write(f"**生成时间:** {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime())}\n\n")
+        if dest_image:
+            f.write("## 一键获取镜像\n\n")
+            f.write(f"```bash\ndocker pull {dest_image}\n```\n\n")
+
+        f.write("## 镜像坐标\n\n")
+        f.write("| 层 | 镜像 | 基础镜像 | 设备 |\n")
+        f.write("|----|------|----------|------|\n")
+        for layer in selected_layers:
+            layer_device = device if context.has_device_variant(layer["index"]) else "a2"
+            layer_params = context.get_device_build_params(layer["index"], layer_device)
+            layer_image = get_dest_image(context, layer_params, layer_params.get("tag"))
+            if dest_image and build_params and layer["index"] == build_params.get("index"):
+                layer_image = dest_image
+            base_image = get_base_image(context, layer["index"], layer_device)
+            display_device = layer_device if context.has_device_variant(layer["index"]) else "-"
+            f.write(
+                f"| {layer['index']}-{layer.get('name', '')} | {layer_image} | "
+                f"{base_image} | {display_device} |\n"
+            )
+        f.write("\n")
+
+        f.write("## 分层软件缓存信息\n\n")
+        for layer in selected_layers:
+            rows = layer_artifact_report_rows(layer)
+            if not rows:
+                continue
+            f.write(f"### {layer['index']}-{layer.get('name', '')}\n\n")
+            f.write("| 软件/产物 | 类型 | 获取方式 | 复用范围 | 版本 | 来源 |\n")
+            f.write("|-----------|------|----------|----------|------|------|\n")
+            for row in rows:
+                f.write(
+                    f"| {row['artifact']} | {row['kind']} | {row['method']} | "
+                    f"{row['cache_reuse']} | {row['version']} | {row['source']} |\n"
+                )
+            f.write("\n")
+
         f.write("## 软件信息\n")
         f.write("| 软件名称 | 版本 | 备注 |\n")
         f.write("|----------|------|------|\n")
@@ -102,13 +144,19 @@ def write_ascend_install_md(
 
     image_path = os.path.join(context.tmp_dir, "image.info")
     with open(image_path, "w", encoding="utf-8") as f:
-        f.write(f"{dest_image}\n")
+        f.write(f"{dest_image or ''}\n")
 
 
 def execute_build_plan(context: BuildContext, plan: ImageBuildPlan) -> bool:
     """执行单镜像构建计划。"""
     logger.info("开始构建镜像: %s，设备类型: %s", plan.dest_image, plan.device)
-    write_ascend_install_md(context, plan.dest_image, plan.build_params)
+    write_ascend_install_md(
+        context,
+        plan.dest_image,
+        plan.build_params,
+        targets=context.expand_target_final_layers([plan.target]),
+        device=plan.device,
+    )
     logger.info("\n执行命令: %s", " ".join(plan.docker_cmd))
 
     start_time = time.time()
