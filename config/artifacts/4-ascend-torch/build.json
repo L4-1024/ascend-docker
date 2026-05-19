@@ -14,26 +14,17 @@
             }
         },
         "torchvision_npu": {
-            "version": "${TORCHVISION_VERSION:-0.25.0}",
+            "version": "${TORCHVISION_VERSION:-0.26.0}",
             "cache_reuse": "arch_bound",
             "repo": {
                 "url": "https://gitcode.com/Ascend/vision.git"
             },
             "build_script": "4-ascend-torch/build/torchvision_npu.sh",
+            "host_context_artifacts": [
+                "torch_npu"
+            ],
             "wheel": {
                 "glob": "torchvision_npu-*.whl"
-            }
-        },
-        "torchcodec": {
-            "version": "${TORCHCODEC_VERSION:-0.10.0}",
-            "cache_reuse": "arch_bound",
-            "repo": {
-                "url": "https://gitcode.com/gh_mirrors/to/torchcodec.git",
-                "ref": "v{version}"
-            },
-            "build_script": "4-ascend-torch/build/torchcodec.sh",
-            "wheel": {
-                "glob": "torchcodec-*.whl"
             }
         },
         "yunchang": {

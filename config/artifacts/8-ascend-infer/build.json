@@ -1,5 +1,17 @@
 {
     "source_wheel_artifacts": {
+        "triton_ascend": {
+            "version": "${TRITON_ASCEND_VERSION:-3.2.1}",
+            "cache_reuse": "arch_bound",
+            "repo": {
+                "url": "https://gitcode.com/Ascend/triton-ascend.git",
+                "ref": "v{version}"
+            },
+            "build_script": "8-ascend-infer/build/triton_ascend.sh",
+            "wheel": {
+                "glob": "triton_ascend-*.whl"
+            }
+        },
         "sgl_kernel_npu": {
             "version": "${SGL_KERNEL_NPU_VERSION:-latest}",
             "cache_reuse": "arch_bound",

@@ -41,7 +41,7 @@
         },
         "torch_npu": {
             "method": "url",
-            "version": "${TORCH_VERSION:-2.10.0}",
+            "version": "${TORCH_NPU_VERSION:-2.11.0rc3}",
             "cache_reuse": "arch_bound",
             "download_script": "4-ascend-torch/download/torch_npu.sh",
             "required_globs": [
@@ -53,7 +53,7 @@
         },
         "torch_cpu": {
             "method": "pip_wheel",
-            "version": "${TORCH_VERSION:-2.10.0}",
+            "version": "${TORCH_VERSION:-2.11.0}",
             "cache_reuse": "arch_bound",
             "package": "torch=={version}",
             "wheel_glob": "torch-*.whl",
@@ -70,7 +70,7 @@
         },
         "torchvision_cpu": {
             "method": "pip_wheel",
-            "version": "${TORCHVISION_VERSION:-0.25.0}",
+            "version": "${TORCHVISION_VERSION:-0.26.0}",
             "cache_reuse": "arch_bound",
             "package": "torchvision=={version}",
             "wheel_glob": "torchvision-*.whl",
@@ -87,7 +87,7 @@
         },
         "torchaudio_cpu": {
             "method": "pip_wheel",
-            "version": "${TORCH_VERSION:-2.10.0}",
+            "version": "${TORCH_VERSION:-2.11.0}",
             "cache_reuse": "arch_bound",
             "package": "torchaudio=={version}",
             "wheel_glob": "torchaudio-*.whl",
@@ -99,6 +99,23 @@
                 "index_url": "${NPU_CORE_PIP_INDEX_URL:-https://download.pytorch.org/whl/cpu/}",
                 "extra_index_urls": [
                     "${NPU_CORE_PIP_EXTRA_INDEX_URL:-https://pypi.tuna.tsinghua.edu.cn/simple}"
+                ]
+            }
+        },
+        "torchcodec": {
+            "method": "pip_wheel",
+            "version": "${TORCHCODEC_VERSION:-0.11.1}",
+            "cache_reuse": "arch_bound",
+            "package": "torchcodec=={version}",
+            "wheel_glob": "torchcodec-*.whl",
+            "build": {
+                "python_version": "${PYTHON_VERSION:-3.13}",
+                "implementation": "CPython",
+                "abi": "cp313",
+                "platform_template": "manylinux_2_28_{cpu_arch}",
+                "index_url": "${NPU_CORE_PIP_EXTRA_INDEX_URL:-https://pypi.tuna.tsinghua.edu.cn/simple}",
+                "extra_index_urls": [
+                    "${NPU_CORE_PIP_INDEX_URL:-https://download.pytorch.org/whl/cpu/}"
                 ]
             }
         },

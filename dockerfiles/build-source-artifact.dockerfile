@@ -1,4 +1,3 @@
-
 ARG BASE_IMAGE=place_holder
 FROM ${BASE_IMAGE} AS builder
 
@@ -8,6 +7,7 @@ ARG CANN_VERSION=place_holder
 ARG PYTHON_VERSION=place_holder
 ARG MAMBA_ENV=ascend-torch
 ARG TORCH_VERSION=place_holder
+ARG TORCH_NPU_VERSION=place_holder
 ARG MINDIE_VERSION=place_holder
 ARG DEVICE=place_holder
 ARG SOURCE_ARTIFACT_VERSION=place_holder
@@ -36,13 +36,26 @@ RUN command -v uv >/dev/null && \
 COPY config/artifacts/ /usr/local/share/source-artifacts/
 COPY requirements/* /tmp/requirements/
 
-RUN <<'BASH'
+RUN --mount=from=host_tmp,target=/host_tmp,readonly <<'BASH'
 set -euo pipefail
 mamba run -n "${MAMBA_ENV}" /bin/bash -o pipefail <<'INNER'
 set -euo pipefail
-if [ -f /usr/local/Ascend/ascend-toolkit/set_env.sh ]; then source /usr/local/Ascend/ascend-toolkit/set_env.sh; fi
-if [ -f /usr/local/Ascend/nnal/atb/set_env.sh ]; then source /usr/local/Ascend/nnal/atb/set_env.sh; fi
-if [ -f /usr/local/Ascend/nnal/asdsip/set_env.sh ]; then source /usr/local/Ascend/nnal/asdsip/set_env.sh; fi
+export CMAKE_PREFIX_PATH="${CMAKE_PREFIX_PATH:-}"
+export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}"
+export PYTHONPATH="${PYTHONPATH:-}"
+export ZSH_VERSION="${ZSH_VERSION:-}"
+export TORCH_NPU_VERSION="${TORCH_NPU_VERSION:-}"
+source_ascend_env() {
+  local env_file="$1"
+  if [ -f "${env_file}" ]; then
+    set +u
+    source "${env_file}"
+    set -u
+  fi
+}
+source_ascend_env /usr/local/Ascend/ascend-toolkit/set_env.sh
+source_ascend_env /usr/local/Ascend/nnal/atb/set_env.sh
+source_ascend_env /usr/local/Ascend/nnal/asdsip/set_env.sh
 if [ "${TARGETARCH}" = "amd64" ]; then export CANN_ARCH_DIR=x86_64-linux; else export CANN_ARCH_DIR=aarch64-linux; fi
 export LD_LIBRARY_PATH=/opt/mamba/envs/${MAMBA_ENV}/lib:/usr/local/Ascend/cann-${CANN_VERSION}/${CANN_ARCH_DIR}/lib64:${LD_LIBRARY_PATH:-}
 mkdir -p "${OUT_DIR}" "${WORKSPACE}"
@@ -51,6 +64,8 @@ import json
 import os
 import shlex
 import subprocess
+import sys
+import traceback
 
 manifest_text = os.environ.get("SOURCE_ARTIFACT_MANIFEST", "")
 if manifest_text:
@@ -68,37 +83,80 @@ else:
 workspace = os.environ["WORKSPACE"]
 out_root = os.environ["OUT_DIR"]
 share_root = "/usr/local/share/source-artifacts"
+status_root = os.path.join(out_root, ".source-status")
+os.makedirs(status_root, exist_ok=True)
+
+
+def run_checked(args, artifact, phase, env=None):
+    printable = " ".join(shlex.quote(str(arg)) for arg in args)
+    print(f"[source-artifact:{artifact}] {phase}: {printable}", flush=True)
+    result = subprocess.run(args, env=env)
+    if result.returncode != 0:
+        print(
+            f"[source-artifact:{artifact}] failed during {phase}: exit={result.returncode}",
+            file=sys.stderr,
+            flush=True,
+        )
+        raise subprocess.CalledProcessError(result.returncode, args)
+
+
+def write_status(name, status, phase, message=""):
+    status_path = os.path.join(status_root, f"{name}.json")
+    with open(status_path, "w", encoding="utf-8") as f:
+        json.dump(
+            {
+                "name": name,
+                "status": status,
+                "phase": phase,
+                "message": message,
+            },
+            f,
+            ensure_ascii=False,
+        )
+
 
 for item in manifest:
     name = item["name"]
-    source_dir = os.path.join(workspace, "source", name)
-    out_dir = os.path.join(out_root, name)
-    subprocess.run(["rm", "-rf", source_dir, out_dir], check=True)
-    os.makedirs(out_dir, exist_ok=True)
+    phase = "prepare"
+    try:
+        source_dir = os.path.join(workspace, "source", name)
+        out_dir = os.path.join(out_root, name)
+        phase = "clean"
+        run_checked(["rm", "-rf", source_dir, out_dir], name, phase)
+        os.makedirs(out_dir, exist_ok=True)
 
-    clone_args = ["git", "clone"]
-    if item.get("depth"):
-        clone_args.extend(["--depth", str(item["depth"])])
-    if item.get("ref"):
-        clone_args.extend(["-b", item["ref"]])
-    clone_args.extend([item["repo"], source_dir])
-    subprocess.run(clone_args, check=True)
+        clone_args = ["git", "clone"]
+        if item.get("depth"):
+            clone_args.extend(["--depth", str(item["depth"])])
+        if item.get("ref"):
+            clone_args.extend(["-b", item["ref"]])
+        clone_args.extend([item["repo"], source_dir])
+        phase = "clone"
+        run_checked(clone_args, name, phase)
 
-    script = os.path.join(share_root, item["script"])
-    subprocess.run(["chmod", "+x", script], check=True)
-    env = os.environ.copy()
-    env.update({
-        "SOURCE_ARTIFACT": name,
-        "SOURCE_ARTIFACT_VERSION": item["version"],
-        "SOURCE_ARTIFACT_SCRIPT": item["script"],
-        "SOURCE_REPO": item["repo"],
-        "SOURCE_REF": item.get("ref", ""),
-        "SOURCE_DEPTH": str(item.get("depth", "")),
-        "SOURCE_DIR": source_dir,
-        "OUT_DIR": out_dir,
-    })
-    print(f"building source artifact {name}: {shlex.quote(item['repo'])}", flush=True)
-    subprocess.run([script], check=True, env=env)
+        script = os.path.join(share_root, item["script"])
+        phase = "chmod"
+        run_checked(["chmod", "+x", script], name, phase)
+        env = os.environ.copy()
+        env.update({
+            "SOURCE_ARTIFACT": name,
+            "SOURCE_ARTIFACT_VERSION": item["version"],
+            "SOURCE_ARTIFACT_SCRIPT": item["script"],
+            "SOURCE_REPO": item["repo"],
+            "SOURCE_REF": item.get("ref", ""),
+            "SOURCE_DEPTH": str(item.get("depth", "")),
+            "SOURCE_DIR": source_dir,
+            "OUT_DIR": out_dir,
+        })
+        print(f"building source artifact {name}: {shlex.quote(item['repo'])}", flush=True)
+        phase = "build"
+        run_checked([script], name, phase, env=env)
+        write_status(name, "ok", phase)
+    except Exception as exc:
+        message = f"{type(exc).__name__}: {exc}"
+        print(f"[source-artifact:{name}] failed; preserving other artifact outputs: {message}", file=sys.stderr, flush=True)
+        traceback.print_exc()
+        write_status(name, "failed", phase, message)
 PY
 INNER
 BASH

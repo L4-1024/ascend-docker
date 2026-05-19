@@ -18,11 +18,12 @@ ARG DEVICE=place_holder
 ARG CANN_OPS_PACKAGE=place_holder
 ARG CANN_CHIP=place_holder
 ARG TORCH_VERSION=place_holder
-ARG TORCHVISION_VERSION=0.25.0
-ARG DIFFUSERS_VERSION=0.38.0
-ARG MINDSTUDIO_JUPYTER_VERSION=8.2.1
-ARG ONNXRUNTIME_CANN_VERSION=1.24.4
-ARG TORCHCODEC_VERSION=0.10.0
+ARG TORCH_NPU_VERSION=place_holder
+ARG TORCHVISION_VERSION=place_holder
+ARG DIFFUSERS_VERSION=place_holder
+ARG MINDSTUDIO_JUPYTER_VERSION=place_holder
+ARG ONNXRUNTIME_CANN_VERSION=place_holder
+ARG TORCHCODEC_VERSION=place_holder
 ARG YUNCHANG_VERSION=latest
 ARG PYTHON_VERSION=place_holder
 ARG MAMBA_ENV=place_holder
@@ -93,7 +94,7 @@ RUN uv pip install -r ${REQUIREMENTS_DIR}/npu-core.txt \
 # onnxruntime-cann is built by the host prepare step and cached under tmp for reuse.
 # 安装脚本已按 TARGETARCH 预处理成固定文件名，Dockerfile 不再维护架构分支。
 COPY tmp/onnxruntime_cann/${ONNXRUNTIME_CANN_VERSION}/${TARGETARCH}/onnxruntime_cann-*.whl /tmp/
-COPY tmp/torch_npu/${TORCH_VERSION}/${TARGETARCH}/torch_npu-*.whl /tmp/
+COPY tmp/torch_npu/${TORCH_NPU_VERSION}/${TARGETARCH}/torch_npu-*.whl /tmp/
 COPY tmp/mindstudio_jupyter/${MINDSTUDIO_JUPYTER_VERSION}/${TARGETARCH}/mindstudio_insight_jupyterlab-*.whl /tmp/
 COPY tmp/torchvision_npu/${TORCHVISION_VERSION}/${TARGETARCH}/torchvision_npu*.whl /tmp/
 COPY tmp/torchcodec/${TORCHCODEC_VERSION}/${TARGETARCH}/torchcodec-*.whl /tmp/

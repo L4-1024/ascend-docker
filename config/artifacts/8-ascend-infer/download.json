@@ -1,16 +1,3 @@
 {
-    "download_artifacts": {
-        "triton_ascend": {
-            "method": "url",
-            "version": "${TRITON_ASCEND_VERSION:-3.2.1}",
-            "cache_reuse": "arch_bound",
-            "download_script": "8-ascend-infer/download/triton_ascend.sh",
-            "required_globs": [
-                "triton_ascend-*.whl"
-            ],
-            "source": {
-                "url_template": "https://gitcode.com/Ascend/triton-ascend/releases/download/{release_tag}/{wheel}"
-            }
-        }
-    }
+    "download_artifacts": {}
 }

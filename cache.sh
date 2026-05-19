@@ -8,6 +8,7 @@ cache_dir="${ASCEND_ARTIFACT_CACHE_DIR:-$PROJECT_ROOT/tmp}"
 arch=""
 device="a2"
 list_only=0
+log_to_file=1
 targets=()
 
 usage() {
@@ -22,6 +23,7 @@ Options:
   --arch amd64|arm64    Prepare only one Docker architecture. Defaults to all.
   --device DEVICE       Device for device-bound artifacts. Defaults to a2.
   --list                List required cache artifacts without downloading/building.
+  --no-log-file         Do not tee cache output into ./logs.
   -h, --help            Show this help.
 
 Environment:
@@ -59,6 +61,10 @@ while [ "$#" -gt 0 ]; do
             list_only=1
             shift
             ;;
+        --no-log-file)
+            log_to_file=0
+            shift
+            ;;
         -h|--help)
             usage
             exit 0
@@ -81,6 +87,7 @@ esac
 mkdir -p "$cache_dir"
 export ASCEND_ARTIFACT_CACHE_DIR="$(cd "$cache_dir" && pwd)"
 
+run_cache() {
 python3 - "$PROJECT_ROOT" "$arch" "$device" "$list_only" "${targets[@]}" <<'PY'
 import os
 import sys
@@ -160,3 +167,27 @@ for target in targets:
     )
     prepare_build_dependencies(int(target), arch or None, prepare_device)
 PY
+}
+
+if [ "$log_to_file" = "1" ]; then
+    mkdir -p "$PROJECT_ROOT/logs"
+    timestamp="$(date +%Y%m%d_%H%M%S)"
+    target_label="all"
+    if [ "${#targets[@]}" -gt 0 ]; then
+        target_label="$(printf '%s-' "${targets[@]}")"
+        target_label="${target_label%-}"
+        target_label="${target_label//[^A-Za-z0-9_.-]/_}"
+    fi
+    log_file="$PROJECT_ROOT/logs/run-cache-${target_label}-${timestamp}.out"
+    rc_file="${log_file%.out}.rc"
+    current_link="$PROJECT_ROOT/logs/current-cache-${target_label}.ts"
+    printf '%s\n' "$log_file" > "$current_link"
+    set +e
+    run_cache 2>&1 | tee "$log_file"
+    rc=${PIPESTATUS[0]}
+    set -e
+    printf '%s\n' "$rc" > "$rc_file"
+    exit "$rc"
+else
+    run_cache
+fi

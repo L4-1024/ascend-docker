@@ -20,6 +20,10 @@ import stat
 import glob
 import json
 import hashlib
+import threading
+import tempfile
+from pathlib import Path
+from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from config_loader import load_config_data as _load_config_data
 from config_loader import deep_merge_json_objects as _deep_merge_json_objects
@@ -102,8 +106,11 @@ def prepare_build_dependencies(
         _logger.info(f"do not need to download package, current index is {index}")
         return
 
+    direct_steps = [step for step in prepare_steps if _is_direct_download_prepare_step(step)]
+    source_steps = [step for step in prepare_steps if _is_source_artifact_prepare_step(step)]
+
     if target_arch is None:
-        for step in prepare_steps:
+        for step in direct_steps:
             _logger.info(
                 "prepare step %s, current index is %s, cpu archs are %s, device is %s",
                 step,
@@ -113,12 +120,69 @@ def prepare_build_dependencies(
             )
             for cpu_arch in cpu_archs:
                 _run_prepare_step(step, cpu_arch, device)
+        if source_steps:
+            _run_source_prepare_batch(index, source_steps, cpu_archs, device)
         return
 
     for cpu_arch in cpu_archs:
-        for step in prepare_steps:
+        for step in direct_steps:
             _logger.info(f"prepare step {step}, current index is {index}, cpu arch is {cpu_arch}")
             _run_prepare_step(step, cpu_arch, device)
+        if source_steps:
+            _logger.info(
+                "prepare source steps %s, current index is %s, cpu arch is %s, device is %s",
+                ",".join(source_steps),
+                index,
+                cpu_arch,
+                device,
+            )
+            build_source_wheel_artifacts(source_steps, cpu_arch, device)
+
+
+def _source_artifact_arch_workers(count):
+    """Return bounded source build concurrency for multi-arch prepare calls."""
+    raw_value = os.environ.get("SOURCE_ARTIFACT_ARCH_WORKERS")
+    if raw_value:
+        try:
+            return max(1, min(count, int(raw_value)))
+        except ValueError:
+            _logger.warning("忽略非法 SOURCE_ARTIFACT_ARCH_WORKERS=%s", raw_value)
+    return min(count, 2)
+
+
+def _run_source_prepare_batch(index, source_steps, cpu_archs, device):
+    """Build source prepare steps as one layer batch per architecture."""
+    batch_plan = "; ".join(
+        f"{cpu_arch}=[{','.join(source_steps)}]"
+        for cpu_arch in cpu_archs
+    )
+    workers = _source_artifact_arch_workers(len(cpu_archs))
+    _logger.info(
+        "并发预构建源码缓存产物: target=%s device=%s workers=%s plan=%s",
+        index,
+        device,
+        workers,
+        batch_plan,
+    )
+
+    def run_source_build(cpu_arch):
+        _logger.info(
+            "预构建源码缓存产物: target=%s arch=%s device=%s steps=%s",
+            index,
+            cpu_arch,
+            device,
+            ",".join(source_steps),
+        )
+        build_source_wheel_artifacts(source_steps, cpu_arch, device)
+
+    if len(cpu_archs) == 1:
+        run_source_build(cpu_archs[0])
+        return
+
+    with ThreadPoolExecutor(max_workers=workers) as executor:
+        futures = [executor.submit(run_source_build, cpu_arch) for cpu_arch in cpu_archs]
+        for future in as_completed(futures):
+            future.result()
 
 def _prepare_steps_for_index(index):
     """Return artifact prepare steps declared by a Docker layer's metadata files."""
@@ -249,6 +313,7 @@ def _validate_download_artifact(name, artifact):
 
 def _validate_source_wheel_artifact(name, artifact):
     cache_reuse = artifact.get("cache_reuse")
+    host_context_artifacts = artifact.get("host_context_artifacts", [])
 
     if cache_reuse not in _CACHE_REUSE_MODES:
         raise ValueError(f"source_wheel_artifacts.{name} cache_reuse 不受支持: {cache_reuse}")
@@ -258,6 +323,8 @@ def _validate_source_wheel_artifact(name, artifact):
         raise ValueError(f"source_wheel_artifacts.{name} 缺少 build_script")
     if not artifact.get("wheel", {}).get("glob"):
         raise ValueError(f"source_wheel_artifacts.{name} 缺少 wheel.glob")
+    if not isinstance(host_context_artifacts, list) or not all(isinstance(item, str) for item in host_context_artifacts):
+        raise ValueError(f"source_wheel_artifacts.{name} host_context_artifacts 必须是字符串列表")
 
 
 
@@ -525,7 +592,7 @@ def _stream_process_output(process, prefix=None):
             _logger.info(line)
 
 
-def _run_command(cmd, check=True, stream=False, prefix=None):
+def _run_command(cmd, check=True, stream=False, prefix=None, env=None):
     """Execute shell command with proper error handling."""
     if stream:
         _logger.info(f"执行命令: {cmd}")
@@ -538,6 +605,7 @@ def _run_command(cmd, check=True, stream=False, prefix=None):
             encoding="utf-8",
             errors="replace",
             bufsize=1,
+            env=env,
         )
         _stream_process_output(process, prefix=prefix)
         returncode = process.wait()
@@ -554,7 +622,8 @@ def _run_command(cmd, check=True, stream=False, prefix=None):
             capture_output=True,
             text=True,
             encoding="utf-8",
-            errors="replace"
+            errors="replace",
+            env=env,
         )
         if result.stdout:
             _logger.info(result.stdout.strip())
@@ -565,6 +634,60 @@ def _run_command(cmd, check=True, stream=False, prefix=None):
         _logger.error(f"Command failed: {cmd}")
         _logger.error(f"Error: {e.stderr}")
         raise
+
+def _source_artifact_build_retries():
+    """Return retry count for transient buildx/source-build failures."""
+    raw_value = os.environ.get("SOURCE_ARTIFACT_BUILD_RETRIES", "1")
+    try:
+        return max(0, int(raw_value))
+    except ValueError:
+        _logger.warning("忽略非法 SOURCE_ARTIFACT_BUILD_RETRIES=%s", raw_value)
+        return 1
+
+
+def _bootstrap_buildx_builder(env=None):
+    """Best-effort wake-up for the current buildx builder before a retry."""
+    try:
+        _run_command(
+            "docker buildx inspect --bootstrap",
+            check=False,
+            stream=True,
+            prefix="buildx-bootstrap",
+            env=env,
+        )
+    except Exception as exc:  # pragma: no cover - diagnostic best effort only
+        _logger.warning("buildx bootstrap failed before retry: %s", exc)
+
+
+def _run_source_buildx_command(cmd, log_prefix, env):
+    """Run a source buildx command with limited retries for transient builder loss."""
+    attempts = _source_artifact_build_retries() + 1
+    last_error = None
+    for attempt in range(1, attempts + 1):
+        if attempt > 1:
+            _logger.info(
+                "源码构建批次重试: attempt=%s/%s prefix=%s",
+                attempt,
+                attempts,
+                log_prefix,
+            )
+            _bootstrap_buildx_builder(env=env)
+        try:
+            return _run_command(cmd, stream=True, prefix=log_prefix, env=env)
+        except subprocess.CalledProcessError as exc:
+            last_error = exc
+            if attempt >= attempts:
+                raise
+            _logger.warning(
+                "源码构建批次失败，准备重试: attempt=%s/%s prefix=%s returncode=%s",
+                attempt,
+                attempts,
+                log_prefix,
+                exc.returncode,
+            )
+    if last_error is not None:
+        raise last_error
+
 
 def _run_streaming_command(cmd, check=True, env=None):
     """Execute shell command without capturing output so download progress is visible."""
@@ -704,6 +827,8 @@ def _download_pip_wheel_artifact(name, artifact, cpu_arch, device="a2"):
         _pip_implementation_tag(artifact["implementation"]),
         "--abi",
         artifact["abi"],
+        "--progress-bar",
+        "raw",
     ]
     if artifact.get("index_url"):
         cmd.extend(["--index-url", _resolve_env_var(artifact["index_url"])])
@@ -714,7 +839,8 @@ def _download_pip_wheel_artifact(name, artifact, cpu_arch, device="a2"):
         normalized_dir,
         _format_template(artifact["package"], context),
     ])
-    _run_command(" ".join(shlex.quote(str(part)) for part in cmd))
+    log_prefix = f"download:{context['container_arch']}:{device}:{name}"
+    _run_command(" ".join(shlex.quote(str(part)) for part in cmd), stream=True, prefix=log_prefix)
     downloaded_wheels = glob.glob(os.path.join(normalized_dir, wheel_pattern))
     if not downloaded_wheels or not all(_valid_wheel(path) for path in downloaded_wheels):
         raise RuntimeError(f"下载后的 {name} wheel 无效或不存在: {normalized_dir}/{wheel_pattern}")
@@ -813,6 +939,145 @@ def _copy_built_source_artifact_outputs(output_root, artifact_names, cpu_arch, d
             shutil.copy2(wheel, os.path.join(cache_dir, os.path.basename(wheel)))
 
 
+def _source_artifact_batch_failures(output_root, artifact_names):
+    """Return source artifacts that reported failed or missing batch status."""
+    failures = []
+    status_root = os.path.join(output_root, ".source-status")
+    if not os.path.isdir(status_root):
+        return failures
+    for artifact_name in artifact_names:
+        status_path = os.path.join(status_root, f"{artifact_name}.json")
+        if not os.path.exists(status_path):
+            failures.append(f"{artifact_name}: missing status")
+            continue
+        try:
+            with open(status_path, "r", encoding="utf-8") as f:
+                status = json.load(f)
+        except (OSError, json.JSONDecodeError) as exc:
+            failures.append(f"{artifact_name}: invalid status ({exc})")
+            continue
+        if status.get("status") != "ok":
+            phase = status.get("phase", "unknown")
+            message = status.get("message", "")
+            detail = f"{artifact_name}: failed during {phase}"
+            if message:
+                detail = f"{detail}: {message}"
+            failures.append(detail)
+    return failures
+
+
+def _source_artifact_host_context_dir(artifact_names, cpu_arch, device="a2"):
+    """Create the smallest host-cache context required by source build scripts."""
+    container_arch = _container_arch_path(cpu_arch)
+    context_root = os.path.join(_SOFTWARE_PATH, ".source-context", container_arch)
+    shutil.rmtree(context_root, ignore_errors=True)
+    os.makedirs(context_root, exist_ok=True)
+
+    host_artifacts = []
+    for artifact_name in artifact_names:
+        artifact = _SOURCE_WHEEL_ARTIFACTS[artifact_name]
+        for host_artifact in artifact.get("host_context_artifacts", []):
+            if host_artifact not in host_artifacts:
+                host_artifacts.append(host_artifact)
+
+    for host_artifact in host_artifacts:
+        artifact = _artifact_metadata(host_artifact)
+        source_dir = _artifact_cache_dir(host_artifact, artifact, cpu_arch, device)
+        relative_dir = os.path.relpath(source_dir, _SOFTWARE_PATH)
+        target_dir = os.path.join(context_root, relative_dir)
+        os.makedirs(target_dir, exist_ok=True)
+
+        for file_path in glob.glob(os.path.join(source_dir, "*")):
+            if not os.path.isfile(file_path):
+                continue
+            target = os.path.join(target_dir, os.path.basename(file_path))
+            if not os.path.exists(target):
+                try:
+                    os.link(file_path, target)
+                except OSError:
+                    shutil.copy2(file_path, target)
+
+    return context_root
+
+
+def _docker_config_can_record_activity(docker_config):
+    activity_dir = os.path.join(docker_config, "buildx", "activity")
+    try:
+        _ensure_directory(activity_dir)
+        probe = os.path.join(activity_dir, f".write-probe-{os.getpid()}")
+        with open(probe, "w", encoding="utf-8") as f:
+            f.write("ok")
+        os.remove(probe)
+        return True
+    except OSError:
+        return False
+
+
+def _ensure_directory(path):
+    """Create a directory without depending on os.makedirs test doubles."""
+    Path(path).mkdir(parents=True, exist_ok=True)
+
+
+def _copy_if_exists(source, target):
+    if not os.path.exists(source):
+        return
+    _ensure_directory(os.path.dirname(target))
+    try:
+        shutil.copy2(source, target)
+    except FileNotFoundError:
+        return
+
+
+def _copy_docker_config_for_buildx(source_config, target_config):
+    """Copy stable Docker CLI config needed by buildx, excluding volatile refs."""
+    shutil.rmtree(target_config, ignore_errors=True)
+    _ensure_directory(target_config)
+    _copy_if_exists(
+        os.path.join(source_config, "config.json"),
+        os.path.join(target_config, "config.json"),
+    )
+    _copy_if_exists(
+        os.path.join(source_config, "buildx", "current"),
+        os.path.join(target_config, "buildx", "current"),
+    )
+    _copy_if_exists(
+        os.path.join(source_config, "buildx", ".buildNodeID"),
+        os.path.join(target_config, "buildx", ".buildNodeID"),
+    )
+    source_instances = os.path.join(source_config, "buildx", "instances")
+    target_instances = os.path.join(target_config, "buildx", "instances")
+    if os.path.isdir(source_instances):
+        _ensure_directory(target_instances)
+        for filename in os.listdir(source_instances):
+            _copy_if_exists(
+                os.path.join(source_instances, filename),
+                os.path.join(target_instances, filename),
+            )
+
+
+def _source_artifact_docker_env():
+    """Return an env with writable Docker CLI state for buildx source builds."""
+    env = os.environ.copy()
+    docker_config = env.get("DOCKER_CONFIG") or os.path.expanduser("~/.docker")
+    if _docker_config_can_record_activity(docker_config):
+        return env
+
+    writable_root = os.path.join(_SOFTWARE_PATH, ".docker-config")
+    try:
+        _ensure_directory(writable_root)
+        writable_config = tempfile.mkdtemp(prefix=f"{os.getpid()}-{threading.get_ident()}-", dir=writable_root)
+    except OSError:
+        writable_root = os.path.join(tempfile.gettempdir(), "ascend-docker-config")
+        _ensure_directory(writable_root)
+        writable_config = tempfile.mkdtemp(prefix=f"{os.getpid()}-{threading.get_ident()}-", dir=writable_root)
+    _copy_docker_config_for_buildx(docker_config, writable_config)
+    _ensure_directory(os.path.join(writable_config, "buildx", "activity"))
+    os.chmod(writable_config, 0o700)
+    env["DOCKER_CONFIG"] = writable_config
+    _logger.info("buildx Docker config is read-only, using writable copy: %s", writable_config)
+    return env
+
+
 def _source_artifact_manifest_entry(artifact_name, artifact, device):
     source = artifact.get("source", {})
     source_repo = source.get("url")
@@ -867,6 +1132,7 @@ def _build_source_wheel_artifacts(artifact_names, cpu_arch, device="a2"):
         return
 
     output_root = _source_artifact_batch_output_dir(missing_artifacts, cpu_arch, device)
+    host_context_dir = _source_artifact_host_context_dir(missing_artifacts, cpu_arch, device)
     if len(missing_artifacts) > 1:
         shutil.rmtree(output_root, ignore_errors=True)
     else:
@@ -902,6 +1168,7 @@ def _build_source_wheel_artifacts(artifact_names, cpu_arch, device="a2"):
         "--provenance=false",
         "--progress=plain",
         "--network=host",
+        "--build-context", f"host_tmp={host_context_dir}",
         "--build-arg", f"BASE_IMAGE={base_image}",
         *build_args,
         "--build-arg", f"SOURCE_ARTIFACT={missing_artifacts[0]}",
@@ -915,13 +1182,14 @@ def _build_source_wheel_artifacts(artifact_names, cpu_arch, device="a2"):
         _PROJECT_ROOT,
     ]
     log_prefix = f"source:{container_arch}:{device}:{'+'.join(missing_artifacts)}"
-    _run_command(
+    _run_source_buildx_command(
         " ".join(shlex.quote(str(part)) for part in command_parts),
-        stream=True,
-        prefix=log_prefix,
+        log_prefix,
+        env=_source_artifact_docker_env(),
     )
 
     _copy_built_source_artifact_outputs(output_root, missing_artifacts, cpu_arch, device)
+    status_failures = _source_artifact_batch_failures(output_root, missing_artifacts)
 
     missing_patterns = []
     for artifact_name in missing_artifacts:
@@ -931,8 +1199,13 @@ def _build_source_wheel_artifacts(artifact_names, cpu_arch, device="a2"):
             for pattern in _source_artifact_required_wheel_patterns(artifact_name, artifact, cpu_arch, device)
             if not any(_valid_wheel(path) for path in glob.glob(pattern))
         )
-    if missing_patterns:
-        raise RuntimeError(f"源码构建产物无效或不存在: {missing_patterns}")
+    if status_failures or missing_patterns:
+        details = []
+        if status_failures:
+            details.append(f"失败状态: {status_failures}")
+        if missing_patterns:
+            details.append(f"缺失或无效产物: {missing_patterns}")
+        raise RuntimeError("源码构建批次未全部成功；已缓存成功产物。 " + "；".join(details))
 
 
 def _build_source_wheel_artifact(artifact_name, cpu_arch, device="a2"):
