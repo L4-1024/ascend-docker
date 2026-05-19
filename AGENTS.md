@@ -206,7 +206,7 @@ These notes capture practical fixes from the recent `CANN_VERSION=9.0.0`, `DOCKE
 
 ### VM Lifecycle Tool Used For Builder Machines
 
-- The workspace VM tool is under `/workspace/REDACTED_PATH`.
+- The workspace VM tool is under `1-ascend/ascend/tools/vm_manager.py`.
 - It is menu-driven and can be called non-interactively:
   - status: `printf '3\n' | /opt/mamba/bin/python3 vm_manager.py`
   - start: `printf '1\n' | /opt/mamba/bin/python3 vm_manager.py`

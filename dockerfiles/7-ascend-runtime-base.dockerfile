@@ -16,7 +16,7 @@ COPY requirements/* ${REQUIREMENTS_DIR}/
 ## 配套模型验证运行环境
 ## TODO(cache-phase): move these reusable repository checkouts into config/artifacts/7-ascend-runtime-base
 ## download/source artifacts so the cache phase owns network access and Docker consumes local tmp/ payloads.
-RUN cd $WORKSPACE/Ascend-SACT && git clone https://gitcode.com/Ascend-SACT/ascend-test.git && cd ascend-test && \
+RUN mkdir -p $WORKSPACE/Ascend-SACT && cd $WORKSPACE/Ascend-SACT && git clone https://gitcode.com/Ascend-SACT/ascend-test.git && cd ascend-test && \
     uv pip install -e . && \
     cd $WORKSPACE/Ascend-SACT/ && git clone https://gitcode.com/Ascend-SACT/efficient-ai-infrastructure.git && cd efficient-ai-infrastructure && uv pip install -e . && \
     cd $WORKSPACE/Ascend-SACT/ && git clone https://gitcode.com/Ascend-SACT/ascend-registry.git && \
