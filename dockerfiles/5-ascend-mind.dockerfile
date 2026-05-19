@@ -15,14 +15,17 @@ RUN conda create -n $MAMBA_MIND --clone $MAMBA_ENV
 SHELL ["mamba", "run", "-n", "ascend-mind", "/bin/bash", "-c"]
 
 COPY tmp/mindie_sd/${MINDIE_VERSION}/${TARGETARCH}/mindiesd-*.whl /tmp/
-COPY tmp/mindspeed/${MINDSPEED_CORE_VERSION}/${TARGETARCH}/mindspeed-*.whl /tmp/
-COPY tmp/mindspeed_mm/${MINDSPEED_VERSION}/${TARGETARCH}/mindspeed_mm-*.whl /tmp/
+COPY tmp/mindspeed/${MINDSPEED_CORE_VERSION}/mindspeed-*.whl /tmp/
+COPY tmp/mindspeed_mm/${MINDSPEED_VERSION}/mindspeed_mm-*.whl /tmp/
 
 RUN export LD_LIBRARY_PATH=/usr/local/Ascend/driver/:$LD_LIBRARY_PATH && \
     export LD_LIBRARY_PATH=/usr/local/Ascend/driver/lib64/driver/:$LD_LIBRARY_PATH && \
     source /usr/local/Ascend/ascend-toolkit/set_env.sh && \
     mindspeed_mm_wheel=$(find /tmp -maxdepth 1 -name 'mindspeed_mm-*.whl' | head -n 1) && \
-    uv pip install /tmp/mindspeed-*.whl "${mindspeed_mm_wheel}[evaluate]" /tmp/mindiesd-*.whl --no-cache-dir && \
+    uv pip install /tmp/mindspeed-*.whl "${mindspeed_mm_wheel}" /tmp/mindiesd-*.whl \
+      --no-deps \
+      --no-cache-dir && \
+    uv pip install portalocker==2.8.2 rich==13.7.1 xlsxwriter==3.2.0 openpyxl==3.1.5 --no-cache-dir && \
     rm -f /tmp/mindspeed-*.whl /tmp/mindspeed_mm-*.whl /tmp/mindiesd-*.whl
 RUN chmod 640 /opt/mamba/envs/ascend-mind/lib/python${PYTHON_VERSION}/site-packages/mindiesd/plugin/libPTAExtensionOPS.so
 

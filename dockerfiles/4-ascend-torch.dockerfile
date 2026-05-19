@@ -73,10 +73,10 @@ RUN mv /usr/local/Ascend/cann-${CANN_VERSION}/opp /tmp/ && \
 ENV REQUIREMENTS_DIR=/tmp/requirements
 RUN mkdir -p ${REQUIREMENTS_DIR}
 COPY requirements/* ${REQUIREMENTS_DIR}/
-COPY tmp/torch_cpu/${TORCH_VERSION}/${TARGETARCH}/*.whl /tmp/pip/
-COPY tmp/torchvision_cpu/${TORCHVISION_VERSION}/${TARGETARCH}/*.whl /tmp/pip/
-COPY tmp/torchaudio_cpu/${TORCH_VERSION}/${TARGETARCH}/*.whl /tmp/pip/
-COPY tmp/diffusers/${DIFFUSERS_VERSION}/${TARGETARCH}/*.whl /tmp/pip/
+COPY tmp/torch/${TORCH_VERSION}/${TARGETARCH}/*.whl /tmp/pip/
+COPY tmp/torchvision/${TORCHVISION_VERSION}/${TARGETARCH}/*.whl /tmp/pip/
+COPY tmp/torchaudio/${TORCH_VERSION}/${TARGETARCH}/*.whl /tmp/pip/
+COPY tmp/diffusers/${DIFFUSERS_VERSION}/*.whl /tmp/pip/
 
 RUN echo "[python-deps] installing npu-core.txt" && \
     uv pip install -r ${REQUIREMENTS_DIR}/npu-core.txt \
@@ -118,7 +118,7 @@ COPY tmp/torch_npu/${TORCH_NPU_VERSION}/${TARGETARCH}/torch_npu-*.whl /tmp/
 COPY tmp/mindstudio_jupyter/${MINDSTUDIO_JUPYTER_VERSION}/${TARGETARCH}/mindstudio_insight_jupyterlab-*.whl /tmp/
 COPY tmp/torchvision_npu/${TORCHVISION_VERSION}/${TARGETARCH}/torchvision_npu*.whl /tmp/
 COPY tmp/torchcodec/${TORCHCODEC_VERSION}/${TARGETARCH}/torchcodec-*.whl /tmp/
-COPY tmp/yunchang/${YUNCHANG_VERSION}/${TARGETARCH}/yunchang-*.whl /tmp/
+COPY tmp/yunchang/${YUNCHANG_VERSION}/yunchang-*.whl /tmp/
 
 RUN uv pip install /tmp/onnxruntime_cann-*.whl /tmp/torch_npu-*.whl /tmp/mindstudio_insight_jupyterlab-*.whl /tmp/torchvision_npu-*.whl /tmp/torchcodec-*.whl /tmp/yunchang-*.whl --no-cache-dir && \
     uv cache clean && \

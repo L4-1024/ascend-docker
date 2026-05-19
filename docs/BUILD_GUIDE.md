@@ -211,8 +211,8 @@ Dockerfile 的 `COPY` 只读取构建上下文中的文件。这个仓库把项�
 
 离线缓存命名遵循以下规则：
 
-- 普通缓存目录统一为 `tmp/<software_name>/<version>/<arch>/`。
-- 设备相关缓存目录统一为 `tmp/<software_name>/<version>/<arch>/<device>/`。
+- 普通缓存目录统一为 `tmp/<artifact_name>/<version>/<arch>/`。
+- 设备相关缓存目录统一为 `tmp/<artifact_name>/<version>/<arch>/<device>/`。
 - 架构目录使用 Docker `TARGETARCH`：`amd64`、`arm64`。
 - wheel、`.run`、二进制和解压型工具都放在该目录下，保留原始文件名或 Dockerfile 消费的稳定子目录。
 

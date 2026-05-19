@@ -233,7 +233,7 @@ cd ascend-docker
 | 1 | `1-ubuntu.dockerfile` | `uv`, `rustup`, `nodejs` |
 | 2 | `2-python.dockerfile` | `miniforge` |
 | 3 | `3-cuda-torch.dockerfile` | 无 |
-| 4 | `4-ascend-torch.dockerfile` | `cann_common`, `cann_device_ops`, `torch_cpu`, `torchvision_cpu`, `torchaudio_cpu`, `diffusers`, `mindstudio_jupyter`, `torch_npu`, `onnxruntime_cann`, `torchvision_npu`, `torchcodec`, `yunchang` |
+| 4 | `4-ascend-torch.dockerfile` | `cann_common`, `cann_device_ops`, `torch`, `torchvision`, `torchaudio`, `diffusers`, `mindstudio_jupyter`, `torch_npu`, `onnxruntime_cann`, `torchvision_npu`, `torchcodec`, `yunchang` |
 | 5 | `5-ascend-mind.dockerfile` | `mindie_sd`, `mindspeed`, `mindspeed_mm` |
 | 6 | `6-ascend-agent.dockerfile` | `sii` |
 | 7 | `7-ascend-runtime-base.dockerfile` | 无 |

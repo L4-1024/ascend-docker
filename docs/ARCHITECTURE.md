@@ -90,7 +90,7 @@ Artifact 到 Dockerfile 层的归属由 `config/artifacts/<layer>/download.json`
 | 1 | `1-ubuntu.dockerfile` | `uv`, `rustup`, `nodejs` |
 | 2 | `2-python.dockerfile` | `miniforge` |
 | 3 | `3-cuda-torch.dockerfile` | 无 |
-| 4 | `4-ascend-torch.dockerfile` | `cann_common`, `cann_device_ops`, `torch_cpu`, `torchvision_cpu`, `torchaudio_cpu`, `diffusers`, `mindstudio_jupyter`, `torch_npu`, `onnxruntime_cann`, `torchvision_npu`, `torchcodec`, `yunchang` |
+| 4 | `4-ascend-torch.dockerfile` | `cann_common`, `cann_device_ops`, `torch`, `torchvision`, `torchaudio`, `diffusers`, `mindstudio_jupyter`, `torch_npu`, `onnxruntime_cann`, `torchvision_npu`, `torchcodec`, `yunchang` |
 | 5 | `5-ascend-mind.dockerfile` | `mindie_sd`, `mindspeed`, `mindspeed_mm` |
 | 6 | `6-ascend-agent.dockerfile` | `sii` |
 | 7 | `7-ascend-runtime-base.dockerfile` | 无 |
@@ -100,7 +100,7 @@ Artifact 到 Dockerfile 层的归属由 `config/artifacts/<layer>/download.json`
 ### 2.3 依赖管理
 
 - **requirements/npu.txt**：NPU 共享依赖安装入口，仅聚合下面的 NPU 分组文件
-- **requirements/npu-core.txt**：PyTorch / Python 运行时核心依赖；构建前按包拆成 `torch_cpu`、`torchvision_cpu`、`torchaudio_cpu`、`diffusers` 等显式 wheel artifact，路径为 `tmp/{artifact}/{arch}/`
+- **requirements/npu-core.txt**：PyTorch / Python 运行时核心依赖；构建前按包拆成 `torch`、`torchvision`、`torchaudio`、`diffusers` 等显式 wheel artifact，路径为 `tmp/{artifact}/{arch}/`
 - **requirements/npu-media.txt**：多模态、视频、音频、图片处理依赖
 - **requirements/npu-modeling.txt**：模型训练、推理基础、分布式运行依赖
 - **requirements/npu-data-tools.txt**：数据、服务、云客户端和通用运行工具
@@ -121,8 +121,8 @@ Artifact 到 Dockerfile 层的归属由 `config/artifacts/<layer>/download.json`
 
 离线缓存统一放在仓库根目录 `tmp/`，并以 Dockerfile 实际 `COPY` 路径为稳定契约：
 
-- 普通缓存目录统一为 `tmp/<software_name>/<version>/<arch>/`。
-- 设备相关缓存目录统一为 `tmp/<software_name>/<version>/<arch>/<device>/`。
+- 普通缓存目录统一为 `tmp/<artifact_name>/<version>/<arch>/`。
+- 设备相关缓存目录统一为 `tmp/<artifact_name>/<version>/<arch>/<device>/`。
 - 架构目录统一使用 Docker `TARGETARCH`：`amd64`、`arm64`。
 - 上游下载 URL 可使用 `x86_64`、`aarch64`、`x64`、Rust target triple 等命名，但准备阶段必须转换成 Dockerfile 消费的规范路径。
 - wheel、pip wheel、源码构建 wheel 保留原始 wheel 文件名，放在对应标准目录下。

@@ -21,9 +21,10 @@ RUN mkdir -p $thirdparty_dir
 
 ARG MAMBA_INFER=ascend-infer
 ARG WORKSPACE=/workspace
+SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 ## 获取当前pkgs目录下的所有文件信息，后续使用作为增量对比
 RUN ls -l /opt/mamba/pkgs/ | awk '{print $6, $7, $8, $9}' | sort > /tmp/before_pkgs
-RUN conda create -n $MAMBA_INFER --clone $MAMBA_ENV
+RUN conda create -p /opt/mamba/envs/${MAMBA_INFER} --clone /opt/mamba/envs/${MAMBA_ENV}
 SHELL ["mamba","run","-n","ascend-infer","/bin/bash", "-c"]
 
 # Refresh requirements from current build context; base image may contain stale /tmp/requirements.
@@ -31,8 +32,8 @@ COPY requirements/* ${REQUIREMENTS_DIR}/
 COPY tmp/triton_ascend/${TRITON_ASCEND_VERSION}/${TARGETARCH}/triton_ascend-*.whl /tmp/
 COPY tmp/sgl_kernel_npu/${SGL_KERNEL_NPU_VERSION}/${TARGETARCH}/deep_ep*.whl /tmp/
 COPY tmp/sgl_kernel_npu/${SGL_KERNEL_NPU_VERSION}/${TARGETARCH}/sgl_kernel_npu*.whl /tmp/
-COPY tmp/sglang/${SGLANG_VERSION}/${TARGETARCH}/sglang-*.whl /tmp/
-COPY tmp/vllm/${VLLM_VERSION}/${TARGETARCH}/vllm-*.whl /tmp/
+COPY tmp/sglang/${SGLANG_VERSION}/sglang-*.whl /tmp/
+COPY tmp/vllm/${VLLM_VERSION}/vllm-*.whl /tmp/
 COPY tmp/vllm_ascend/${VLLM_ASCEND_VERSION}/${TARGETARCH}/${DEVICE}/vllm_ascend-*.whl /tmp/
 COPY tmp/mindstudio_service_profiler/${MINDSTUDIO_SERVICE_PROFILER_VERSION}/${TARGETARCH}/*.whl /tmp/mindstudio_service_profiler/
 
@@ -42,8 +43,11 @@ RUN uv pip install /tmp/triton_ascend-*.whl --no-cache-dir && \
 
 RUN sglang_wheel=$(find /tmp -maxdepth 1 -name 'sglang-*.whl' | head -n 1) && \
     vllm_wheel=$(find /tmp -maxdepth 1 -name 'vllm-*.whl' | head -n 1) && \
-    uv pip install "${sglang_wheel}[all_npu]" "${vllm_wheel}[audio]" /tmp/vllm_ascend-*.whl /tmp/mindstudio_service_profiler/*.whl \
+    uv pip install av resampy soundfile "mistral_common[audio]>=1.10.0" \
         --exclude ${REQUIREMENTS_DIR}/exclude.txt \
+        --no-cache-dir && \
+    uv pip install "${vllm_wheel}" /tmp/vllm_ascend-*.whl "${sglang_wheel}" /tmp/mindstudio_service_profiler/*.whl \
+        --no-deps \
         --no-cache-dir && \
     rm -f /tmp/sglang-*.whl /tmp/vllm-*.whl /tmp/vllm_ascend-*.whl /tmp/mindstudio_service_profiler/*.whl
 
