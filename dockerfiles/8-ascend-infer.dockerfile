@@ -43,16 +43,18 @@ RUN uv pip install /tmp/triton_ascend-*.whl --no-cache-dir && \
 
 RUN sglang_wheel=$(find /tmp -maxdepth 1 -name 'sglang-*.whl' | head -n 1) && \
     vllm_wheel=$(find /tmp -maxdepth 1 -name 'vllm-*.whl' | head -n 1) && \
-    uv pip install av resampy soundfile "mistral_common[audio]>=1.10.0" \
+    uv pip install "${vllm_wheel}[audio]" --no-deps --no-cache-dir --target=/$WORKSPACE/vllm && \
+    uv pip install /tmp/vllm_ascend-*.whl --no-deps --no-cache-dir --target=/$WORKSPACE/vllm_ascend && \
+    uv pip install "${sglang_wheel}" --no-deps --no-cache-dir --target=/$WORKSPACE/sglang && \
+    uv pip install /tmp/mindstudio_service_profiler/*.whl --no-deps --no-cache-dir --target=/$WORKSPACE/mindstudio_service_profiler && \
+    uv pip install "${vllm_wheel}[audio]" /tmp/vllm_ascend-*.whl "${sglang_wheel}" /tmp/mindstudio_service_profiler/*.whl \
         --exclude ${REQUIREMENTS_DIR}/exclude.txt \
-        --no-cache-dir && \
-    uv pip install "${vllm_wheel}" /tmp/vllm_ascend-*.whl "${sglang_wheel}" /tmp/mindstudio_service_profiler/*.whl \
-        --no-deps \
         --no-cache-dir && \
     rm -f /tmp/sglang-*.whl /tmp/vllm-*.whl /tmp/vllm_ascend-*.whl /tmp/mindstudio_service_profiler/*.whl
 
 # sgl-kernel-npu wheels are built by the host prepare step and cached under tmp for reuse.
-RUN uv pip install /tmp/deep_ep*.whl /tmp/sgl_kernel_npu*.whl --no-cache-dir && \
+RUN uv pip install /tmp/deep_ep*.whl /tmp/sgl_kernel_npu*.whl --no-deps --no-cache-dir --target=/$WORKSPACE/sgl-kernel-npu && \
+    uv pip install /tmp/deep_ep*.whl --no-deps --no-cache-dir --exclude ${REQUIREMENTS_DIR}/exclude.txt  && \
     rm -f /tmp/deep_ep*.whl /tmp/sgl_kernel_npu*.whl && \
     cd "$(pip show deep-ep | grep -E '^Location:' | awk '{print $2}')" && ln -s deep_ep/deep_ep_cpp*.so
 
@@ -76,6 +78,15 @@ ARG DEST_IMAGE=place_holder \
     AUTHOR=place_holder \
     MAMBA_INFER=ascend-infer \
     PYTHON_VERSION=place_holder
+
+## 拷贝ascend-infer三方软件安装包
+COPY --from=builder $WORKSPACE/sglang $WORKSPACE/sglang
+COPY --from=builder $WORKSPACE/sgl-kernel-npu $WORKSPACE/sgl-kernel-npu
+COPY --from=builder $WORKSPACE/vllm $WORKSPACE/vllm
+COPY --from=builder $WORKSPACE/vllm-ascend $WORKSPACE/vllm-ascend
+COPY --from=builder $WORKSPACE/mindstudio_service_profiler $WORKSPACE/mindstudio_service_profiler
+
+
 
 ##拷贝mamba的ascend-infer环境
 COPY --from=builder ${MAMBA_INSTALL_PATH}/envs/${MAMBA_INFER} ${MAMBA_INSTALL_PATH}/envs/${MAMBA_INFER}

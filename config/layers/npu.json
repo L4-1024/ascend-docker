@@ -82,12 +82,10 @@
         "name": "ascend-latest",
         "type": "npu",
         "release_image": true,
-        "release_latest": true,
         "release": {
             "name": "ascend-{device}-ubuntu",
             "tags": [
-                "${GLOBAL_TAG}",
-                "latest"
+                "${GLOBAL_TAG}"
             ]
         },
         "contract": {
