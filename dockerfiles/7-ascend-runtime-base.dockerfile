@@ -7,6 +7,7 @@ COPY tmp/image.info /etc/Ascend/image.info
 
 ARG MAMBA_ENV=place_holder
 ARG TARGETARCH
+ARG WORKSPACE_STAGE=/opt/ascend-workspace-stage
 
 SHELL ["mamba","run","-n","ascend-torch","/bin/bash", "-c"]
 ENV PATH=/opt/mamba/envs/ascend-torch/bin:${PATH}
@@ -16,23 +17,21 @@ COPY requirements/* ${REQUIREMENTS_DIR}/
 ## 配套模型验证运行环境
 ## TODO(cache-phase): move these reusable repository checkouts into config/artifacts/7-ascend-runtime-base
 ## download/source artifacts so the cache phase owns network access and Docker consumes local tmp/ payloads.
-RUN mkdir -p $WORKSPACE/Ascend-SACT && cd $WORKSPACE/Ascend-SACT && git clone https://gitcode.com/Ascend-SACT/ascend-test.git && cd ascend-test && \
-    uv pip install -e . && \
-    cd $WORKSPACE/Ascend-SACT/ && git clone https://gitcode.com/Ascend-SACT/efficient-ai-infrastructure.git && cd efficient-ai-infrastructure && uv pip install -e . && \
-    cd $WORKSPACE/Ascend-SACT/ && git clone https://gitcode.com/Ascend-SACT/ascend-registry.git && \
-    cd $WORKSPACE/Ascend-SACT/ && git clone https://gitcode.com/Ascend-SACT/ascend-inference.git && \
-    cd $WORKSPACE/Ascend-SACT/ && git clone https://gitcode.com/Ascend-SACT/npu-adapter.git && cd npu-adapter && \
-    uv pip install -e . --no-deps
+RUN rm -rf "${WORKSPACE_STAGE}" && mkdir -p "${WORKSPACE_STAGE}/Ascend-SACT" && cd "${WORKSPACE_STAGE}/Ascend-SACT" && git clone https://gitcode.com/Ascend-SACT/ascend-test.git && cd ascend-test && \
+    cd "${WORKSPACE_STAGE}/Ascend-SACT/" && git clone https://gitcode.com/Ascend-SACT/efficient-ai-infrastructure.git && \
+    cd "${WORKSPACE_STAGE}/Ascend-SACT/" && git clone https://gitcode.com/Ascend-SACT/ascend-registry.git && \
+    cd "${WORKSPACE_STAGE}/Ascend-SACT/" && git clone https://gitcode.com/Ascend-SACT/ascend-inference.git && \
+    cd "${WORKSPACE_STAGE}/Ascend-SACT/" && git clone https://gitcode.com/Ascend-SACT/npu-adapter.git
 
 ## 三方$WORKSPACE/thirdparty软件安装
 ## TODO(cache-phase): move reusable third-party model/tool repositories into config/artifacts/7-ascend-runtime-base
 ## and COPY prepared tmp/ payloads here to avoid repeated Docker-time git clones.
 ## 安装Qwen-Image/MOVA/Wan2.2
 ## ascend-inference推理代码, 不依赖推理引擎的推理场景集合
-RUN mkdir -p $WORKSPACE/thirdparty && cd $WORKSPACE/thirdparty && \
+RUN mkdir -p "${WORKSPACE_STAGE}/thirdparty" && cd "${WORKSPACE_STAGE}/thirdparty" && \
     git clone https://modelers.cn/MindIE/Wan2.2.git && \
-    sed -i 's/fused=True/fused=False/g' $WORKSPACE/thirdparty/Wan2.2/wan/distributed/sequence_parallel.py && \
-    sed -i 's/fused=True/fused=False/g' $WORKSPACE/thirdparty/Wan2.2/wan/modules/model.py && \
+    sed -i 's/fused=True/fused=False/g' "${WORKSPACE_STAGE}/thirdparty/Wan2.2/wan/distributed/sequence_parallel.py" && \
+    sed -i 's/fused=True/fused=False/g' "${WORKSPACE_STAGE}/thirdparty/Wan2.2/wan/modules/model.py" && \
     git clone https://modelers.cn/MindIE/Qwen-Image.git && \
     git clone https://gitcode.com/leland17/MOVA.git -b feat/npu && \
     git clone -b main https://gitcode.com/Ascend-SACT/Run_Benchmark.git && \
@@ -44,7 +43,7 @@ RUN mkdir -p $WORKSPACE/thirdparty && cd $WORKSPACE/thirdparty && \
 ### 多版本的numpy安装
 # PYTHONPATH=/workspace/pipy-multi-version/numpy-1.26.4的使用
 RUN set -eux; \
-    mkdir -p "$WORKSPACE/pipy-multi-version"; \
+    mkdir -p "${WORKSPACE_STAGE}/pipy-multi-version"; \
     while IFS= read -r requirement; do \
         requirement="${requirement%%#*}"; \
         requirement="$(echo "$requirement" | xargs)"; \
@@ -60,11 +59,15 @@ RUN set -eux; \
                 ;; \
         esac; \
         uv pip install "$requirement" \
-            --target="$WORKSPACE/pipy-multi-version/${package}-${version}" \
+            --target="${WORKSPACE_STAGE}/pipy-multi-version/${package}-${version}" \
             --no-cache-dir; \
     done < "${REQUIREMENTS_DIR}/multi-version.txt"
 
+RUN rm -rf "${WORKSPACE}" && mkdir -p "${WORKSPACE}" && cp -a "${WORKSPACE_STAGE}/." "${WORKSPACE}/" && rm -rf "${WORKSPACE_STAGE}"
 
+RUN uv pip install -e "${WORKSPACE}/Ascend-SACT/ascend-test" && \
+    uv pip install -e "${WORKSPACE}/Ascend-SACT/efficient-ai-infrastructure" && \
+    uv pip install -e "${WORKSPACE}/Ascend-SACT/npu-adapter" --no-deps
 
 ### 把当前的pip软件导出存档
 RUN mkdir -p /opt/requirements && \

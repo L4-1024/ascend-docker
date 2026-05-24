@@ -6,7 +6,7 @@ PROJECT_ROOT="$SCRIPT_DIR"
 
 cache_dir="${ASCEND_ARTIFACT_CACHE_DIR:-$PROJECT_ROOT/tmp}"
 arch=""
-device="a2"
+device="all"
 list_only=0
 log_to_file=1
 targets=()
@@ -21,7 +21,7 @@ Usage:
 Options:
   --cache-dir DIR       Artifact cache directory. Defaults to ./tmp.
   --arch amd64|arm64    Prepare only one Docker architecture. Defaults to all.
-  --device DEVICE       Device for device-bound artifacts. Defaults to a2.
+  --device DEVICE       Device for device-bound artifacts. Defaults to all enabled devices.
   --list                List required cache artifacts without downloading/building.
   --no-log-file         Do not tee cache output into ./logs.
   -h, --help            Show this help.
@@ -99,8 +99,9 @@ if scripts_dir not in sys.path:
 
 from build_context import BuildContext
 from build_runner import write_ascend_install_md
+from build import artifact_prepare_tasks
+from build import prepare_artifacts
 from artifacts import list_prepare_artifacts
-from artifacts import prepare_build_dependencies
 
 context = BuildContext(project_root)
 if not targets:
@@ -118,15 +119,23 @@ else:
             expanded_targets.append(target)
     targets = list(dict.fromkeys(expanded_targets))
 
-write_ascend_install_md(context, targets=targets, device=device)
+devices = context.enabled_devices() if device == "all" else [device]
+write_ascend_install_md(context, targets=targets, device=devices[0])
 
 if list_only == "1":
     rows = []
+    seen = set()
     for target in targets:
         if not context.prepare_steps(target):
             continue
-        prepare_device = device if context.has_device_variant(target) else "a2"
-        rows.extend(list_prepare_artifacts(int(target), arch or None, prepare_device))
+        for prepare_device in devices:
+            for row in list_prepare_artifacts(int(target), arch or None, prepare_device):
+                row_device = row["device"] if row["cache_reuse"] == "device_bound" else "common"
+                key = (row["layer"], row["artifact"], row["cpu_arch"], row_device)
+                if key in seen:
+                    continue
+                seen.add(key)
+                rows.append(row)
 
     if not rows:
         print("no cache artifacts")
@@ -157,18 +166,16 @@ if list_only == "1":
     raise SystemExit(0)
 
 for target in targets:
-    config = context.get_config(target)
     if not context.prepare_steps(target):
         print(f"skip layer {target}: no prepare artifacts")
-        continue
-    prepare_device = device if context.has_device_variant(target) else "a2"
-    print(
-        f"prepare layer {target} ({config['name']}), "
-        f"arch={arch or 'all'}, device={prepare_device}, "
-        f"cache={os.environ['ASCEND_ARTIFACT_CACHE_DIR']}",
-        flush=True,
-    )
-    prepare_build_dependencies(int(target), arch or None, prepare_device)
+
+tasks = artifact_prepare_tasks(context, targets, arch or None, devices)
+print(
+    f"prepare cache artifacts, arch={arch or 'all'}, "
+    f"devices={','.join(devices)}, cache={os.environ['ASCEND_ARTIFACT_CACHE_DIR']}",
+    flush=True,
+)
+prepare_artifacts(context, tasks, arch or None)
 PY
 }
 

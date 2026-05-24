@@ -1924,6 +1924,22 @@ class TestBuildScript(unittest.TestCase):
 
             self.assertNotIn("apt-get", content, dockerfile)
 
+    def test_runtime_base_materializes_downloads_into_workspace_layer(self):
+        """测试第 7 层先暂存下载内容，再显式固化到 WORKSPACE。"""
+        with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "7-ascend-runtime-base.dockerfile"), encoding="utf-8") as f:
+            runtime_dockerfile = f.read()
+
+        self.assertIn("ARG WORKSPACE_STAGE=/opt/ascend-workspace-stage", runtime_dockerfile)
+        self.assertIn('mkdir -p "${WORKSPACE_STAGE}/Ascend-SACT"', runtime_dockerfile)
+        self.assertIn('mkdir -p "${WORKSPACE_STAGE}/thirdparty"', runtime_dockerfile)
+        self.assertIn('--target="${WORKSPACE_STAGE}/pipy-multi-version/${package}-${version}"', runtime_dockerfile)
+        self.assertIn('cp -a "${WORKSPACE_STAGE}/." "${WORKSPACE}/"', runtime_dockerfile)
+        self.assertIn('rm -rf "${WORKSPACE_STAGE}"', runtime_dockerfile)
+        self.assertIn('uv pip install -e "${WORKSPACE}/Ascend-SACT/ascend-test"', runtime_dockerfile)
+        self.assertIn('uv pip install -e "${WORKSPACE}/Ascend-SACT/efficient-ai-infrastructure"', runtime_dockerfile)
+        self.assertIn('uv pip install -e "${WORKSPACE}/Ascend-SACT/npu-adapter" --no-deps', runtime_dockerfile)
+        self.assertNotIn("uv pip install -e .", runtime_dockerfile)
+
     def test_python_build_helpers_are_in_npu_requirements(self):
         """测试 Python 构建辅助包统一放在 NPU requirements"""
         with open(os.path.join(_PROJECT_ROOT, "requirements", "npu.txt"), encoding="utf-8") as f:
@@ -2083,7 +2099,7 @@ class TestBuildScript(unittest.TestCase):
         self.assertIn("numpy==1.26.4", multi_version_requirements)
         self.assertIn('done < "${REQUIREMENTS_DIR}/multi-version.txt"', agent_incremental_dockerfile)
         self.assertIn('uv pip install "$requirement"', agent_incremental_dockerfile)
-        self.assertIn('--target="$WORKSPACE/pipy-multi-version/${package}-${version}"', agent_incremental_dockerfile)
+        self.assertIn('--target="${WORKSPACE_STAGE}/pipy-multi-version/${package}-${version}"', agent_incremental_dockerfile)
         self.assertIn("multi-version requirement must be pinned with ==", agent_incremental_dockerfile)
         self.assertNotIn("uv pip install -r ${REQUIREMENTS_DIR}/multi-version.txt", agent_incremental_dockerfile)
 

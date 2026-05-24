@@ -4,7 +4,7 @@ set -euxo pipefail
 case "${DEVICE}" in
     a2) export SOC_VERSION=ascend910b1 ;;
     a3) export SOC_VERSION=ascend910_9391 ;;
-    a5) export SOC_VERSION=ascend950 ;;
+    a5) export SOC_VERSION=ascend950dt_950x ;;
     *)
         echo "Unsupported DEVICE=${DEVICE}" >&2
         exit 1
@@ -18,7 +18,7 @@ set -u
 export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}:/usr/local/Ascend/ascend-toolkit/latest/$(uname -i)-linux/devlib"
 
 cd "${SOURCE_DIR}"
-python -m pip install --no-cache-dir "setuptools-scm>=8.0" nanobind "cmake>=3.26"
+python -m pip install --no-cache-dir "setuptools-scm>=8.0" nanobind pybind11 "cmake>=3.26"
 sed -i 's/^torch==2\.9\.0$/# skipped for cp313 base image: torch==2.9.0/' requirements.txt
 sed -i 's/^torchvision==0\.24\.0$/# skipped for cp313 base image: torchvision==0.24.0/' requirements.txt
 sed -i 's/^torchaudio==2\.9\.0$/# skipped for cp313 base image: torchaudio==2.9.0/' requirements.txt
