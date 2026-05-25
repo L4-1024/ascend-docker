@@ -66,6 +66,7 @@ def require_command_success(
     command: list[str],
     timeout: int,
     env: dict[str, str] | None = None,
+    compact: bool = True,
 ) -> str:
     try:
         completed = run_command(command, timeout=timeout, env=env)
@@ -75,7 +76,9 @@ def require_command_success(
         raise SmokeFailure(
             f"exit {completed.returncode}: {' '.join(command)}\n{compact_output(completed.stdout)}"
         )
-    return compact_output(completed.stdout)
+    if compact:
+        return compact_output(completed.stdout)
+    return completed.stdout.strip()
 
 
 def check_cann(args: argparse.Namespace) -> str:
@@ -120,11 +123,13 @@ def check_npu_smi(args: argparse.Namespace) -> str:
 
 
 def python_json(args: argparse.Namespace, code: str, timeout: int) -> str:
-    output = require_command_success([args.python, "-c", code], timeout=timeout)
-    try:
-        return json.dumps(json.loads(output.splitlines()[-1]), ensure_ascii=False, sort_keys=True)
-    except (json.JSONDecodeError, IndexError):
-        return output
+    output = require_command_success([args.python, "-c", code], timeout=timeout, compact=False)
+    for line in reversed(output.splitlines()):
+        try:
+            return json.dumps(json.loads(line), ensure_ascii=False, sort_keys=True)
+        except json.JSONDecodeError:
+            continue
+    return compact_output(output)
 
 
 def check_torch_npu(args: argparse.Namespace) -> str:

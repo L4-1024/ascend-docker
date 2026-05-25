@@ -35,6 +35,23 @@ class TestContainerSmoke(unittest.TestCase):
         self.assertIn("cann", checks)
         self.assertIn("vllm-import", checks)
 
+    def test_python_json_ignores_import_warnings_before_json(self):
+        parser = smoke.build_parser()
+        args = parser.parse_args([])
+        output = "\n".join(
+            [
+                "/opt/mamba/envs/ascend-infer/lib/python3.13/site-packages/torch_npu/foo.py:1: SyntaxWarning: invalid escape sequence",
+                "  pattern = '\\d+'",
+                '{"torch": "2.10.0+cpu", "torch_npu": "2.11.0rc3"}',
+            ]
+        )
+
+        with patch("smoke_tests.ascend_container_smoke.require_command_success", return_value=output) as command:
+            details = smoke.python_json(args, "print('unused')", timeout=1)
+
+        command.assert_called_once_with([args.python, "-c", "print('unused')"], timeout=1, compact=False)
+        self.assertEqual(details, '{"torch": "2.10.0+cpu", "torch_npu": "2.11.0rc3"}')
+
     def test_packaged_only_in_latest_release_image(self):
         with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "10-ascend-latest.dockerfile"), encoding="utf-8") as f:
             latest_content = f.read()
