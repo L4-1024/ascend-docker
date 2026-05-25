@@ -87,3 +87,26 @@ python3 test/test_build_logic.py
 ## 添加新的测试脚本
 
 将新的测试脚本添加到此目录，并在此 README 中记录其用途和用法。
+
+### test_container_smoke.py
+
+验证容器内轻量冒烟脚本 `smoke_tests/ascend_container_smoke.py` 的默认检查集合和第 10 层发布镜像打包入口。
+
+容器启动后可直接执行：
+
+```bash
+ascend-container-smoke
+```
+
+常用选项：
+
+```bash
+# 没有挂载 NPU 设备时，只检查镜像软件环境
+ascend-container-smoke --skip-device
+
+# 输出 JSON，便于 CI/巡检系统采集
+ascend-container-smoke --json
+
+# 执行全部轻量检查，不覆盖模型生成链路
+ascend-container-smoke --checks all
+```

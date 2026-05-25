@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+env_name="${ASCEND_SMOKE_ENV:-ascend-infer}"
+script="/opt/ascend-smoke/ascend_container_smoke.py"
+
+if command -v mamba >/dev/null 2>&1 && [ -d "/opt/mamba/envs/${env_name}" ]; then
+    exec mamba run -n "${env_name}" python "${script}" "$@"
+fi
+
+exec "${ASCEND_SMOKE_PYTHON:-python3}" "${script}" "$@"

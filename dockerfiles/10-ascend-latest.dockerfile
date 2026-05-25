@@ -66,6 +66,11 @@ RUN set -eux; \
         /opt/mamba/envs/${env}/bin/pip freeze > /opt/requirements/${env}.txt; \
     done
 
+COPY smoke_tests/ascend_container_smoke.py /opt/ascend-smoke/ascend_container_smoke.py
+COPY smoke_tests/ascend-container-smoke /usr/local/bin/ascend-container-smoke
+
+RUN chmod 755 /usr/local/bin/ascend-container-smoke /opt/ascend-smoke/ascend_container_smoke.py
+
 RUN mkdir -p /etc/Ascend
 COPY tmp/image.info /etc/Ascend/image.info
 COPY tmp/ascend_install.md /opt/ascend_install.md
