@@ -4,6 +4,16 @@
 # Router process for SGLang serving and request dispatch.
 sglang-router
 
+# SGLang 0.5.11 can resolve outlines-core 0.1.26 from sdist on Python 3.13,
+# which stalls inside Docker-time Cargo metadata resolution. Keep the infer
+# environment on a cp313 wheel-backed release and let the local sglang wheel
+# reuse it instead of rebuilding Rust sources in the image layer.
+outlines-core==0.2.11
+
+# Required by the Ascend te package in the cloned infer environment. Keep it
+# explicit so pip check catches real missing dependencies without hiding te.
+ml-dtypes
+
 # memfabric-zbal 1.1.0 only publishes cp311 wheels; skip it in the cp313 image path.
 # vLLM Ascend is built from the local patched wheel without the stale memfabric_hybrid pin.
 # memfabric-zbal==1.1.0

@@ -46,9 +46,9 @@ RUN uv pip install /tmp/triton_ascend-*.whl --no-cache-dir && \
 
 # Source-built inference wheels are prepared by the host cache step and consumed in one layer.
 RUN set -eux; \
-    mapfile -t exclude_packages < <(sed 's/#.*//' "${REQUIREMENTS_DIR}/exclude.txt" | xargs -r -n1 printf '%s\n'); \
-    exclude_args=(); \
-    for package in "${exclude_packages[@]}"; do exclude_args+=(--exclude "${package}"); done; \
+    exclude_file="${REQUIREMENTS_DIR}/exclude.txt"; \
+    export CARGO_REGISTRIES_CRATES_IO_PROTOCOL=sparse; \
+    export CARGO_HTTP_TIMEOUT=120; \
     sglang_wheel=$(find /tmp -maxdepth 1 -name 'sglang-*.whl' | head -n 1); \
     vllm_wheel=$(find /tmp -maxdepth 1 -name 'vllm-*.whl' | head -n 1); \
     test -n "${sglang_wheel}"; \
@@ -58,11 +58,11 @@ RUN set -eux; \
     uv pip install "${sglang_wheel}" --no-deps --no-cache-dir --target="${WORKSPACE}/sglang"; \
     uv pip install /tmp/mindstudio_service_profiler/*.whl --no-deps --no-cache-dir --target="${WORKSPACE}/mindstudio_service_profiler"; \
     uv pip install /tmp/deep_ep*.whl /tmp/sgl_kernel_npu*.whl --no-deps --no-cache-dir --target="${WORKSPACE}/sgl-kernel-npu"; \
-    uv pip install "${vllm_wheel}[audio]" "${exclude_args[@]}" --no-cache-dir; \
-    uv pip install /tmp/vllm_ascend-*.whl "${exclude_args[@]}" --no-cache-dir; \
-    uv pip install "${sglang_wheel}" "${exclude_args[@]}" --no-cache-dir; \
-    uv pip install /tmp/mindstudio_service_profiler/*.whl "${exclude_args[@]}" --no-cache-dir; \
-    uv pip install /tmp/deep_ep*.whl /tmp/sgl_kernel_npu*.whl "${exclude_args[@]}" --no-cache-dir; \
+    uv pip install "${vllm_wheel}[audio]" --exclude "${exclude_file}" --no-cache-dir; \
+    uv pip install /tmp/vllm_ascend-*.whl --exclude "${exclude_file}" --no-cache-dir; \
+    uv pip install "${sglang_wheel}" --exclude "${exclude_file}" --no-cache-dir; \
+    uv pip install /tmp/mindstudio_service_profiler/*.whl --exclude "${exclude_file}" --no-cache-dir; \
+    uv pip install /tmp/deep_ep*.whl /tmp/sgl_kernel_npu*.whl --exclude "${exclude_file}" --no-cache-dir; \
     rm -f /tmp/sglang-*.whl /tmp/vllm-*.whl /tmp/vllm_ascend-*.whl /tmp/mindstudio_service_profiler/*.whl /tmp/deep_ep*.whl /tmp/sgl_kernel_npu*.whl && \
     cd "$(python -m pip show deep-ep | grep -E '^Location:' | awk '{print $2}')" && ln -s deep_ep/deep_ep_cpp*.so
 

@@ -122,8 +122,22 @@ COPY tmp/uv/${UV_VERSION}/${TARGETARCH}/ /usr/local/bin/
 # 复制构建脚本按 TARGETARCH 预处理好的 Node.js 工具文件
 COPY tmp/nodejs/${NODEJS_VERSION}/${TARGETARCH}/ /usr/share/node-linux-${TARGETARCH}
 ENV CARGO_HOME=/usr/share/rust/cargo \
+    CARGO_REGISTRIES_CRATES_IO_PROTOCOL=sparse \
     PATH=$PATH:/usr/share/node-linux-${TARGETARCH}/bin:/usr/share/rust/bin
-RUN echo "export PATH=\$PATH:/usr/share/node-linux-\${TARGETARCH}/bin:/usr/share/rust/bin" >> /etc/profile.d/myenv.sh
+RUN mkdir -p "${CARGO_HOME}" && \
+    { \
+      echo '[source.crates-io]'; \
+      echo "replace-with = 'mirror'"; \
+      echo ''; \
+      echo '[source.mirror]'; \
+      echo 'registry = "sparse+https://mirrors.tuna.tsinghua.edu.cn/crates.io-index/"'; \
+      echo ''; \
+      echo '[registries.mirror]'; \
+      echo 'index = "sparse+https://mirrors.tuna.tsinghua.edu.cn/crates.io-index/"'; \
+    } > "${CARGO_HOME}/config.toml" && \
+    echo "export PATH=\$PATH:/usr/share/node-linux-\${TARGETARCH}/bin:/usr/share/rust/bin" >> /etc/profile.d/myenv.sh && \
+    echo "export CARGO_HOME=/usr/share/rust/cargo" >> /etc/profile.d/myenv.sh && \
+    echo "export CARGO_REGISTRIES_CRATES_IO_PROTOCOL=sparse" >> /etc/profile.d/myenv.sh
 
 RUN echo '[storage]' > /etc/containers/storage.conf && \
     echo 'driver = "vfs"' >> /etc/containers/storage.conf && \

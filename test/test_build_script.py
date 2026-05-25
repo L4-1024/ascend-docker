@@ -1245,7 +1245,19 @@ class TestBuildScript(unittest.TestCase):
         self.assertIn("COPY --from=builder /tmp/cann-layer-split/opp-tbe-kernel-legacy-n-z/", content)
         self.assertNotIn("opp-tbe-kernel-common", content)
         self.assertNotIn("opp-tbe-impl", content)
-        self.assertNotIn("ascend910b", content)
+        for device_specific_token in (
+            "ascend910b",
+            "910b",
+            "910B",
+            "Ascend910",
+            "Ascend-cann-910b-ops",
+            "Ascend-cann-A3-ops",
+            "Ascend-cann-950-ops",
+            "a2)",
+            "a3)",
+            "a5)",
+        ):
+            self.assertNotIn(device_specific_token, content)
         self.assertNotIn("opp-tbe-kernel-0-7", content)
         self.assertNotIn("opp-tbe-impl-0-7", content)
         self.assertNotIn("COPY --from=builder /tmp/opp /usr/local/Ascend/cann-${CANN_VERSION}/opp", content)
@@ -1471,6 +1483,8 @@ class TestBuildScript(unittest.TestCase):
 
         with open(requirement_file("ascend-infer.txt"), encoding="utf-8") as f:
             infer_requirements = f.read()
+        with open(os.path.join(_PROJECT_ROOT, "config", "requirements", "common", "exclude.txt"), encoding="utf-8") as f:
+            common_excludes = f.read()
         with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "9-ascend-infer.dockerfile"), encoding="utf-8") as f:
             infer_dockerfile = f.read()
 
@@ -1765,11 +1779,16 @@ class TestBuildScript(unittest.TestCase):
         """测试 cp313 推理层不安装缺少 cp313 wheel 的 memfabric 包"""
         with open(requirement_file("ascend-infer.txt"), encoding="utf-8") as f:
             infer_requirements = f.read()
+        with open(os.path.join(_PROJECT_ROOT, "config", "requirements", "common", "exclude.txt"), encoding="utf-8") as f:
+            common_excludes = f.read()
         with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "9-ascend-infer.dockerfile"), encoding="utf-8") as f:
             infer_dockerfile = f.read()
 
         self.assertIn("# memfabric-zbal==1.1.0", infer_requirements)
         self.assertNotIn("memfabric-hybrid", infer_requirements)
+        self.assertIn("ml-dtypes", infer_requirements)
+        self.assertIn("outlines-core==0.2.11", infer_requirements)
+        self.assertIn("outlines-core", common_excludes)
         with open(os.path.join(_PROJECT_ROOT, "config", "artifacts", "9-ascend-infer", "build", "vllm_ascend.sh"), encoding="utf-8") as f:
             vllm_ascend_script = f.read()
         self.assertIn("s/^memfabric_hybrid$/memfabric-zbal==1.1.0/", vllm_ascend_script)
@@ -1805,6 +1824,14 @@ class TestBuildScript(unittest.TestCase):
         self.assertIn("rustup", context.prepare_steps("1"))
         self.assertIn("COPY tmp/rustup/${RUSTUP_VERSION}/${TARGETARCH}/rust/ /usr/share/rust/", content)
         self.assertIn("CARGO_HOME=/usr/share/rust/cargo", content)
+        self.assertIn("CARGO_REGISTRIES_CRATES_IO_PROTOCOL=sparse", content)
+        self.assertIn('[source.crates-io]', content)
+        self.assertIn("replace-with = 'mirror'", content)
+        self.assertIn('[source.mirror]', content)
+        self.assertIn('registry = "sparse+https://mirrors.tuna.tsinghua.edu.cn/crates.io-index/"', content)
+        self.assertIn('[registries.mirror]', content)
+        self.assertIn('index = "sparse+https://mirrors.tuna.tsinghua.edu.cn/crates.io-index/"', content)
+        self.assertIn('> "${CARGO_HOME}/config.toml"', content)
         self.assertIn("PATH=$PATH:/usr/share/node-linux-${TARGETARCH}/bin:/usr/share/rust/bin", content)
         self.assertNotIn("rustup-init.sh", content)
 
@@ -2322,21 +2349,31 @@ class TestBuildScript(unittest.TestCase):
         self.assertIn('--target="${WORKSPACE}/mindstudio_service_profiler"', infer_dockerfile)
         self.assertIn('--target="${WORKSPACE}/sgl-kernel-npu"', infer_dockerfile)
 
-        workspace_install_block = infer_dockerfile.split('uv pip install "${vllm_wheel}[audio]" "${exclude_args[@]}"', 1)[0]
+        first_env_install = 'uv pip install "${vllm_wheel}[audio]" --exclude "${exclude_file}"'
+        workspace_install_block = infer_dockerfile.split(first_env_install, 1)[0]
         self.assertIn('uv pip install "${vllm_wheel}[audio]" --no-deps', workspace_install_block)
         self.assertIn("uv pip install /tmp/vllm_ascend-*.whl --no-deps", workspace_install_block)
         self.assertIn('uv pip install "${sglang_wheel}" --no-deps', workspace_install_block)
         self.assertIn("uv pip install /tmp/mindstudio_service_profiler/*.whl --no-deps", workspace_install_block)
 
-        env_install_block = infer_dockerfile.split('uv pip install "${vllm_wheel}[audio]" "${exclude_args[@]}"', 1)[1]
+        env_install_block = infer_dockerfile.split(first_env_install, 1)[1]
         env_install_block = env_install_block.split("rm -f /tmp/sglang-*.whl", 1)[0]
         self.assertNotIn("--no-deps", env_install_block)
-        self.assertIn('uv pip install "${vllm_wheel}[audio]" "${exclude_args[@]}" --no-cache-dir', infer_dockerfile)
-        self.assertIn('uv pip install /tmp/vllm_ascend-*.whl "${exclude_args[@]}" --no-cache-dir', infer_dockerfile)
-        self.assertIn('uv pip install "${sglang_wheel}" "${exclude_args[@]}" --no-cache-dir', infer_dockerfile)
-        self.assertIn('uv pip install /tmp/mindstudio_service_profiler/*.whl "${exclude_args[@]}" --no-cache-dir', infer_dockerfile)
-        self.assertIn('uv pip install /tmp/deep_ep*.whl /tmp/sgl_kernel_npu*.whl "${exclude_args[@]}" --no-cache-dir', infer_dockerfile)
-        self.assertEqual(1, infer_dockerfile.count("mapfile -t exclude_packages"))
+        self.assertIn('uv pip install "${vllm_wheel}[audio]" --exclude "${exclude_file}" --no-cache-dir', infer_dockerfile)
+        self.assertIn('uv pip install /tmp/vllm_ascend-*.whl --exclude "${exclude_file}" --no-cache-dir', infer_dockerfile)
+        self.assertIn('uv pip install "${sglang_wheel}" --exclude "${exclude_file}" --no-cache-dir', infer_dockerfile)
+        self.assertIn('uv pip install /tmp/mindstudio_service_profiler/*.whl --exclude "${exclude_file}" --no-cache-dir', infer_dockerfile)
+        self.assertIn('uv pip install /tmp/deep_ep*.whl /tmp/sgl_kernel_npu*.whl --exclude "${exclude_file}" --no-cache-dir', infer_dockerfile)
+        self.assertIn('exclude_file="${REQUIREMENTS_DIR}/exclude.txt"', infer_dockerfile)
+        self.assertIn("export CARGO_REGISTRIES_CRATES_IO_PROTOCOL=sparse", infer_dockerfile)
+        self.assertIn("export CARGO_HTTP_TIMEOUT=120", infer_dockerfile)
+        self.assertNotIn('cargo_home_dir="$(mktemp -d /tmp/cargo-home.XXXXXX)"', infer_dockerfile)
+        self.assertNotIn('> "$cargo_home_dir/config.toml"', infer_dockerfile)
+        self.assertNotIn('export CARGO_HOME="$cargo_home_dir"', infer_dockerfile)
+        self.assertNotIn('rm -rf "$cargo_home_dir"', infer_dockerfile)
+        self.assertNotIn('rm -rf "${CARGO_HOME}"', infer_dockerfile)
+        self.assertNotIn("mapfile -t exclude_packages", infer_dockerfile)
+        self.assertNotIn("exclude_args", infer_dockerfile)
         self.assertEqual(1, infer_dockerfile.count("Source-built inference wheels are prepared"))
         self.assertIn("python -m pip check", infer_dockerfile)
         self.assertIn("which is not installed", infer_dockerfile)

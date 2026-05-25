@@ -92,3 +92,8 @@ transformers
 
 # Diffusers is installed explicitly where needed and should not be upgraded implicitly by editable source installs.
 diffusers
+
+# outlines-core is installed explicitly in the infer layer from a cp313
+# wheel-backed release. SGLang 0.5.11 otherwise resolves an older sdist that
+# forces Docker-time Rust/Cargo builds.
+outlines-core
