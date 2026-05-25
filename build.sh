@@ -30,7 +30,7 @@ print_help() {
     echo "  -d, --device {a2,a3,a5,all}  指定设备类型，默认为 all（同时构建 a2、a3 和 a5）"
     echo "  -p, --parallel               启用并行构建模式（默认启用）"
     echo "  --no-parallel                禁用并行构建模式，使用串行构建"
-    echo "  -w, --workers WORKERS        并行构建的最大工作线程数，默认为1"
+    echo "  -w, --workers WORKERS        并行构建的最大工作线程数，默认为2；全设备发布构建建议设置为4"
     echo "  --dry-run                    只输出构建计划，不下载依赖且不执行 docker build"
     echo "  --force                      即使目标镜像已存在也强制重新构建"
     echo "  -h, --help                   显示帮助信息并退出"

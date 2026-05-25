@@ -111,8 +111,8 @@ def parse_args():
         "-w",
         "--workers",
         type=int,
-        default=1,
-        help="并行构建的最大工作线程数，默认为1",
+        default=2,
+        help="并行构建的最大工作线程数，默认为2；全设备发布构建建议设置为4",
     )
     parser.add_argument(
         "--dry-run",

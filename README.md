@@ -203,7 +203,7 @@ cd ascend-docker
 | `-d, --device` | 设备类型 | a2, a3, a5, all |
 | `-p, --parallel` | 并行构建 | - |
 | `--no-parallel` | 串行构建 | - |
-| `-w, --workers` | 并行工作线程数 | 默认 1 |
+| `-w, --workers` | 并行工作线程数 | 默认 2；`--device all` 发布构建建议 4 |
 | `--dry-run` | 仅输出构建计划，不下载依赖、不执行 Docker 构建 | - |
 | `--force` | 目标镜像已存在时仍强制重新构建 | - |
 

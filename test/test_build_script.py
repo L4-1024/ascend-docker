@@ -182,12 +182,12 @@ class TestBuildScript(unittest.TestCase):
 
         self.assertEqual(args.device, "a5")
 
-    def test_default_workers_is_conservative(self):
-        """测试默认并发数适配 8C/16G 构建宿主"""
+    def test_default_workers_balances_dual_arch_builds(self):
+        """测试默认并发数适配 amd64/arm64 双机器构建"""
         with patch.object(sys, "argv", ["build.py", "npu"]):
             args = parse_args()
 
-        self.assertEqual(args.workers, 1)
+        self.assertEqual(args.workers, 2)
 
     def test_parallel_build_failure_exits_nonzero(self):
         """测试并行构建失败时 CLI 返回非零退出码"""
@@ -1228,6 +1228,27 @@ class TestBuildScript(unittest.TestCase):
         self.assertIn("tmp/cann_device_ops/${CANN_VERSION}/${TARGETARCH}/${DEVICE}/${CANN_OPS_PACKAGE}_*.run", device_layer)
         self.assertIn('bash "${ops_run}" --install --force --nox11 --quiet --install-for-all', device_layer)
         self.assertNotIn("Ascend-cann-*-ops_", torch_layer)
+
+    def test_device_layer_reconstructs_full_cann_tree_in_split_layers(self):
+        """测试设备 ops 层完整承接安装树，并拆分大目录控制 COPY 层大小"""
+        with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "8-ascend-device.dockerfile"), encoding="utf-8") as f:
+            content = f.read()
+
+        self.assertIn('move_contents "${cann_root}/opp" "${split_root}/opp-rest"', content)
+        self.assertIn('move_contents "${cann_root}/tools" "${split_root}/tools"', content)
+        self.assertIn('rmdir "${src_dir}"', content)
+        self.assertIn("COPY --from=builder /usr/local/Ascend/cann-${CANN_VERSION}/ /usr/local/Ascend/cann-${CANN_VERSION}/", content)
+        self.assertIn('move_legacy_partition "${src_dir}/ops_legacy" "${device_kernel}"', content)
+        self.assertIn('move_device_kernel_contents "${device_kernel_dir}"', content)
+        self.assertIn("COPY --from=builder /tmp/cann-layer-split/opp-tbe-kernel-device-rest/", content)
+        self.assertIn("COPY --from=builder /tmp/cann-layer-split/opp-tbe-kernel-legacy-a-m/", content)
+        self.assertIn("COPY --from=builder /tmp/cann-layer-split/opp-tbe-kernel-legacy-n-z/", content)
+        self.assertNotIn("opp-tbe-kernel-common", content)
+        self.assertNotIn("opp-tbe-impl", content)
+        self.assertNotIn("ascend910b", content)
+        self.assertNotIn("opp-tbe-kernel-0-7", content)
+        self.assertNotIn("opp-tbe-impl-0-7", content)
+        self.assertNotIn("COPY --from=builder /tmp/opp /usr/local/Ascend/cann-${CANN_VERSION}/opp", content)
 
     def test_device_layer_receives_cann_ops_package_from_device_manifest(self):
         """测试 CANN ops 包名前缀从 devices manifest 注入 Docker build args"""

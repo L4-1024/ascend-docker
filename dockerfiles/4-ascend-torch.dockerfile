@@ -58,8 +58,20 @@ RUN set -eux; \
     install_run "Ascend-cann-nnal_${CANN_VERSION}_linux-${TARGETARCH}.run"; \
     rm -rf /tmp/cann
 
-RUN mv /usr/local/Ascend/cann-${CANN_VERSION}/opp /tmp/ && \
-    mv /usr/local/Ascend/cann-${CANN_VERSION}/tools /tmp/
+# Keep the installed CANN tree structurally intact in the final image while copying
+# large payload directories as separate layers. Toolkit/ops uninstall scripts derive
+# paths from cann-${CANN_VERSION}, ascend-toolkit/latest, and the package scripts.
+RUN set -eux; \
+    cann_root="/usr/local/Ascend/cann-${CANN_VERSION}"; \
+    split_root="/tmp/cann-layer-split"; \
+    mkdir -p "${split_root}/opp" "${split_root}/tools"; \
+    find "${cann_root}/opp" -mindepth 1 -maxdepth 1 -print0 | while IFS= read -r -d '' path; do \
+      mv "${path}" "${split_root}/opp/"; \
+    done; \
+    find "${cann_root}/tools" -mindepth 1 -maxdepth 1 -print0 | while IFS= read -r -d '' path; do \
+      mv "${path}" "${split_root}/tools/"; \
+    done; \
+    rmdir "${cann_root}/opp" "${cann_root}/tools"
 
 # 安装Python依赖
 ENV REQUIREMENTS_DIR=/tmp/requirements
@@ -164,8 +176,8 @@ RUN mkdir -p /usr/local/Ascend/ascend-toolkit /usr/local/Ascend/cann-${CANN_VERS
 
 COPY --from=builder /usr/local/Ascend/ascend-toolkit /usr/local/Ascend/ascend-toolkit
 COPY --from=builder /usr/local/Ascend/cann-${CANN_VERSION}/ /usr/local/Ascend/cann-${CANN_VERSION}/
-COPY --from=builder /tmp/tools /usr/local/Ascend/cann-${CANN_VERSION}/tools
-COPY --from=builder /tmp/opp /usr/local/Ascend/cann-${CANN_VERSION}/opp
+COPY --from=builder /tmp/cann-layer-split/tools /usr/local/Ascend/cann-${CANN_VERSION}/tools
+COPY --from=builder /tmp/cann-layer-split/opp /usr/local/Ascend/cann-${CANN_VERSION}/opp
 COPY --from=builder /usr/local/Ascend/nnal /usr/local/Ascend/nnal
 COPY --from=builder /etc/Ascend /etc/Ascend
 

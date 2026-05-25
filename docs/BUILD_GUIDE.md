@@ -95,7 +95,7 @@ options:
   -d, --device {a2,a3,a5,all}  指定设备类型，默认为 all（同时构建 a2、a3 和 a5），特殊情况可指定单个设备类型
   -p, --parallel            启用并行构建模式（默认启用），使用 --no-parallel 禁用
   --no-parallel             禁用并行构建模式，使用串行构建
-  -w, --workers WORKERS     并行构建的最大工作线程数，默认为1
+  -w, --workers WORKERS     并行构建的最大工作线程数，默认为2；全设备发布构建建议设置为4
   --dry-run                 只输出构建计划和本地依赖准备项，不下载依赖且不执行 docker build
   --force                   即使目标镜像已存在也强制重新构建
   -h, --help                显示帮助信息并退出
@@ -310,7 +310,7 @@ swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a5-ubuntu:{tag}
 ### 7.1 提高构建速度
 
 - **使用并行构建**：启用 `--parallel` 参数
-- **增加工作线程**：通过 `-w` 参数增加并行工作线程数
+- **调整工作线程**：默认 `-w 2` 适合双架构常规构建；`--device all` 发布构建建议使用 `-w 4`
 - **使用缓存**：确保 Docker Buildx 缓存正常工作
 
 ### 7.2 减小镜像大小
