@@ -189,7 +189,7 @@ These notes capture practical fixes from the recent `CANN_VERSION=9.0.0`, `DOCKE
 
 ### Layer 9: `9-ascend-infer.dockerfile`
 
-- Refresh requirements in the layer with `COPY config/requirements/9-ascend-infer/* /` before installing `ascend-infer.txt`; otherwise the layer may use stale `/tmp/requirements` inherited from the base image.
+- Refresh requirements in the layer with `COPY config/requirements/common/* ${REQUIREMENTS_DIR}/` and `COPY config/requirements/9-ascend-infer/* ${REQUIREMENTS_DIR}/` before installing `ascend-infer.txt`; otherwise the layer may use stale `/tmp/requirements` inherited from the base image.
 - Gate cp313-incompatible wheels in `config/requirements/9-ascend-infer/ascend-infer.txt` when needed. Observed blockers include `triton-ascend==3.2.0`, `memfabric-hybrid`, and `memcache-hybrid`.
 - SGLang `outlines-core` may require a modern Rust/Cargo toolchain. Ubuntu 24.04 apt Cargo 1.75 can fail with `feature edition2024 is required`; use rustup stable. If `openssl-sys` fails, add `libssl-dev` along with `pkg-config` and build tools.
 - For `sgl-kernel-npu` on CANN 9.0.0, if DeepEP build fails with missing `moe_distribute_comm_ctx.h`, build the repository's DeepEP2 path instead: `bash build.sh -a deepep2`, then `bash build.sh -a kernels`, then install `output/deep_ep*.whl` and `output/sgl_kernel_npu*.whl`.

@@ -99,16 +99,16 @@ Artifact 到 Dockerfile 层的归属由 `config/artifacts/<layer>/download.json`
 
 ### 2.3 依赖管理
 
-- **requirements/npu.txt**：NPU 共享依赖安装入口，仅聚合下面的 NPU 分组文件
-- **requirements/npu-core.txt**：PyTorch / Python 运行时核心依赖；构建前按包拆成 `torch`、`torchvision`、`torchaudio`、`diffusers` 等显式 wheel artifact，路径为 `tmp/{artifact}/{arch}/`
-- **requirements/npu-media.txt**：多模态、视频、音频、图片处理依赖
-- **requirements/npu-modeling.txt**：模型训练、推理基础、分布式运行依赖
-- **requirements/npu-data-tools.txt**：数据、服务、云客户端和通用运行工具
-- **requirements/npu-dev-tools.txt**：评估、迁移、性能分析、构建和集成工具
-- **requirements/ascend-infer.txt**：推理环境依赖
-- **requirements/latest.txt**：最终发布层的轻量补丁依赖入口
+- **config/requirements/4-ascend-torch/npu.txt**：NPU 共享依赖安装入口，仅聚合下面的 NPU 分组文件
+- **config/requirements/4-ascend-torch/npu-core.txt**：PyTorch / Python 运行时核心依赖；构建前按包拆成 `torch`、`torchvision`、`torchaudio`、`diffusers` 等显式 wheel artifact，路径为 `tmp/{artifact}/{arch}/`
+- **config/requirements/4-ascend-torch/npu-media.txt**：多模态、视频、音频、图片处理依赖
+- **config/requirements/4-ascend-torch/npu-modeling.txt**：模型训练、推理基础、分布式运行依赖
+- **config/requirements/4-ascend-torch/npu-data-tools.txt**：数据、服务、云客户端和通用运行工具
+- **config/requirements/4-ascend-torch/npu-dev-tools.txt**：评估、迁移、性能分析、构建和集成工具
+- **config/requirements/9-ascend-infer/ascend-infer.txt**：推理环境依赖
+- **config/requirements/10-ascend-latest/latest.txt**：最终发布层的轻量补丁依赖入口
 - **/opt/requirements/*.txt**：镜像内从当前 pip 环境导出的依赖快照；第 4 层导出 `ascend-torch.txt`，后续运行时/推理/latest 层继续导出各自环境快照
-- **requirements/exclude.txt**：排除依赖
+- **config/requirements/common/exclude.txt**：跨 NPU 层复用的排除依赖
 
 ### 2.4 源码 wheel 产物缓存
 
@@ -195,7 +195,7 @@ Artifact 到 Dockerfile 层的归属由 `config/artifacts/<layer>/download.json`
 1. 在 `config/artifacts/<layer>/download.json` 添加直接下载元数据，或在 `config/artifacts/<layer>/build.json` 添加源码构建元数据；全局构建基准镜像等公共配置放在 `global-config.json`
 2. 在对应分支的 `config/layers/common.json`、`config/layers/gpu.json` 或 `config/layers/npu.json` 中通过 `prepare` 声明所属构建层
 3. 创建或更新对应的 Dockerfile 消费 `tmp/` 中的准备产物
-4. 在 `requirements` 目录中添加依赖文件
+4. 在对应的 `config/requirements/<layer>/` 目录中添加依赖文件
 
 ### 6.2 新增设备类型
 

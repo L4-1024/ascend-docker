@@ -29,6 +29,11 @@ def requirement_file(filename):
         raise AssertionError(f"expected one requirement file named {filename}, found {matches}")
     return matches[0]
 
+def requirement_file_exists(filename):
+    """Return whether any config/requirements layer owns a file name."""
+    return bool(glob.glob(os.path.join(_REQUIREMENTS_ROOT, "*", filename)))
+
+
 def read_requirement_closure(filename, seen=None):
     """Read a requirements file and recursively expand local -r includes."""
     seen = seen or set()
@@ -1335,8 +1340,8 @@ class TestBuildScript(unittest.TestCase):
         with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "4-ascend-torch.dockerfile"), encoding="utf-8") as f:
             dockerfile = f.read()
 
-        self.assertFalse(os.path.exists(requirement_file("amd64.txt")))
-        self.assertFalse(os.path.exists(requirement_file("arm64.txt")))
+        self.assertFalse(requirement_file_exists("amd64.txt"))
+        self.assertFalse(requirement_file_exists("arm64.txt"))
         self.assertIn("COPY tmp/torchcodec/${TORCHCODEC_VERSION}/${TARGETARCH}/torchcodec-*.whl /tmp/", dockerfile)
         self.assertIn("decord2==3.3.0", common_requirements)
         self.assertNotIn("decord==0.6.0", common_requirements)
@@ -2256,6 +2261,28 @@ class TestBuildScript(unittest.TestCase):
         ):
             self.assertTrue(os.path.exists(requirement_file(grouped_file)))
 
+    def test_requirements_are_grouped_under_config_by_layer(self):
+        """测试 Python requirements 配置按镜像层归档在 config 下。"""
+        self.assertFalse(os.path.exists(os.path.join(_PROJECT_ROOT, "requirements")))
+        expected_files = {
+            "common": {"exclude.txt"},
+            "3-cuda-torch": {"cuda.txt"},
+            "4-ascend-torch": {
+                "npu.txt",
+                "npu-core.txt",
+                "npu-media.txt",
+                "npu-modeling.txt",
+                "npu-data-tools.txt",
+                "npu-dev-tools.txt",
+            },
+            "7-ascend-runtime-base": {"multi-version.txt"},
+            "9-ascend-infer": {"ascend-infer.txt"},
+            "10-ascend-latest": {"latest.txt"},
+        }
+        for layer, filenames in expected_files.items():
+            layer_dir = os.path.join(_REQUIREMENTS_ROOT, layer)
+            self.assertEqual(filenames, set(os.listdir(layer_dir)), layer)
+
     def test_npu_runtime_requirements_are_removed(self):
         """测试上层 clone 环境不再安装 npu-runtime 覆盖依赖"""
         common_requirements = read_requirement_closure("npu.txt")
@@ -2264,8 +2291,8 @@ class TestBuildScript(unittest.TestCase):
         with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "9-ascend-infer.dockerfile"), encoding="utf-8") as f:
             infer_dockerfile = f.read()
 
-        self.assertFalse(os.path.exists(requirement_file("npu-runtime.txt")))
-        self.assertFalse(os.path.exists(requirement_file("ascend-mind.txt")))
+        self.assertFalse(requirement_file_exists("npu-runtime.txt"))
+        self.assertFalse(requirement_file_exists("ascend-mind.txt"))
         self.assertNotIn("npu-runtime.txt", mind_dockerfile)
         self.assertNotIn("npu-runtime.txt", infer_dockerfile)
         self.assertNotIn("uv pip install -r ${REQUIREMENTS_DIR}/${MAMBA_MIND}.txt", mind_dockerfile)
