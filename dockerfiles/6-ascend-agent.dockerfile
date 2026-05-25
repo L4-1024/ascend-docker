@@ -17,6 +17,7 @@ RUN PATH=/opt/mamba/envs/ascend-torch/bin:${PATH} && \
     sed -i 's/\$UV_CMD sync --extra all --locked/$UV_CMD sync --locked/' /tmp/hermes_install.sh && \
     sed -i 's/install_tier "all" "\.\[all\]"/install_tier "core only (no extras)" "."/' /tmp/hermes_install.sh && \
     bash /tmp/hermes_install.sh --no-venv --skip-browser && \
+    uv cache clean && \
     rm -f /tmp/hermes_install.sh
 
 ## http-proxy-agent最新版本8.0.0出现不兼容问题，指定版本7.0.2解决
@@ -28,21 +29,32 @@ RUN echo "registry=https://registry.npmmirror.com" > ~/.npmrc && \
     sed -i 's/"https-proxy-agent":.*"/"https-proxy-agent": "^7.0.2"/' package.json && \
     npm install --omit=optional --ignore-scripts && \
     # 清理npm缓存
-    npm cache clean --force
+    npm cache clean --force && \
+    rm -rf /root/.npm
 
 ## 替代systemctl做进管理
-RUN npm install -g pm2
+RUN npm install -g pm2 && \
+    npm cache clean --force && \
+    rm -rf /root/.npm
 
 ## codex
-RUN npm i -g @openai/codex
-RUN npm i -g oh-my-codex && omx setup --scope user --install-mode legacy
+RUN npm i -g @openai/codex && \
+    npm cache clean --force && \
+    rm -rf /root/.npm
+RUN npm i -g oh-my-codex && omx setup --scope user --install-mode legacy && \
+    npm cache clean --force && \
+    rm -rf /root/.npm
 RUN mkdir -p ~/.codex/skills && git clone https://gitcode.com/GitHub_Trending/su/superpowers.git ~/.codex/skills/superpowers
 
 ## claude code
-RUN npm install -g @anthropic-ai/claude-code && npm install -g @musistudio/claude-code-router
+RUN npm install -g @anthropic-ai/claude-code && npm install -g @musistudio/claude-code-router && \
+    npm cache clean --force && \
+    rm -rf /root/.npm
 
 ## opencode
-RUN npm i -g opencode-ai
+RUN npm i -g opencode-ai && \
+    npm cache clean --force && \
+    rm -rf /root/.npm
 
 RUN find /usr/share/node-linux-${TARGETARCH}/bin -maxdepth 1 -mindepth 1 \( -type f -o -type l \) | \
     while read -r tool; do ln -sf "${tool}" "/usr/local/bin/$(basename "${tool}")"; done

@@ -59,7 +59,8 @@ RUN set -eux; \
         uv pip install "$requirement" \
             --target="${WORKSPACE_STAGE}/pypi-multi-version/${package}-${version}" \
             --no-cache-dir; \
-    done < "${REQUIREMENTS_DIR}/multi-version.txt"
+    done < "${REQUIREMENTS_DIR}/multi-version.txt" && \
+    uv cache clean
 
 RUN rm -rf "${WORKSPACE}" && mkdir -p "${WORKSPACE}" && cp -a "${WORKSPACE_STAGE}/." "${WORKSPACE}/" && rm -rf "${WORKSPACE_STAGE}"
 

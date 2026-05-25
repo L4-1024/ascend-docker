@@ -48,5 +48,6 @@ tmp/**
 !tmp/**/uv
 !tmp/**/uvx
 !tmp/**/rust/
+tmp/**/rust/share/doc/**
 !tmp/**/node*/
 !tmp/**/sii

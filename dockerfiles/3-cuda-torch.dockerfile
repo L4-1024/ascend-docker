@@ -24,7 +24,7 @@ COPY config/requirements/3-cuda-torch/* ${REQUIREMENTS_DIR}/
 
 RUN uv pip install torch==2.10.0 torchvision==0.25.0 torchaudio==2.10.0 --index-url https://download.pytorch.org/whl/cu130 --extra-index-url https://pypi.tuna.tsinghua.edu.cn/simple && \
     uv pip install -r ${REQUIREMENTS_DIR}/cuda.txt && \
-    uv pip cache purge && \
+    uv cache clean && \
     echo "conda activate torch" >> ~/.bashrc && \
     echo "export PATH=/usr/local/cuda-13.0/bin:$PATH" >> ~/.bashrc && \
     echo "export LD_LIBRARY_PATH=/usr/local/cuda-13.0/lib64:$LD_LIBRARY_PATH" >> ~/.bashrc

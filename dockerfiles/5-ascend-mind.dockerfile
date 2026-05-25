@@ -27,6 +27,7 @@ RUN export LD_LIBRARY_PATH=/usr/local/Ascend/driver/:$LD_LIBRARY_PATH && \
       --no-deps \
       --no-cache-dir && \
     uv pip install portalocker==2.8.2 rich==13.7.1 xlsxwriter==3.2.0 openpyxl==3.1.5 --no-cache-dir && \
+    uv cache clean && \
     rm -f /tmp/mindspeed-*.whl /tmp/mindspeed_mm-*.whl /tmp/mindiesd-*.whl
 RUN chmod 640 /opt/mamba/envs/ascend-mind/lib/python${PYTHON_VERSION}/site-packages/mindiesd/plugin/libPTAExtensionOPS.so
 

@@ -41,6 +41,7 @@ COPY tmp/mindstudio_service_profiler/${MINDSTUDIO_SERVICE_PROFILER_VERSION}/${TA
 
 RUN uv pip install /tmp/triton_ascend-*.whl --no-cache-dir && \
     uv pip install -r ${REQUIREMENTS_DIR}/${MAMBA_INFER}.txt && \
+    uv cache clean && \
     rm -f /tmp/triton_ascend-*.whl
 
 # Source-built inference wheels are prepared by the host cache step and consumed in one layer.

@@ -87,31 +87,36 @@ RUN echo "[python-deps] installing npu-core.txt" && \
     uv pip install -r ${REQUIREMENTS_DIR}/npu-core.txt \
       --find-links /tmp/pip \
       --prerelease=allow \
-      --no-cache-dir
+      --no-cache-dir && \
+    uv cache clean
 
 RUN echo "[python-deps] installing npu-media.txt" && \
     uv pip install -r ${REQUIREMENTS_DIR}/npu-media.txt \
       --exclude ${REQUIREMENTS_DIR}/exclude.txt \
       --prerelease=allow \
-      --no-cache-dir
+      --no-cache-dir && \
+    uv cache clean
 
 RUN echo "[python-deps] installing npu-modeling.txt" && \
     uv pip install -r ${REQUIREMENTS_DIR}/npu-modeling.txt \
       --exclude ${REQUIREMENTS_DIR}/exclude.txt \
       --prerelease=allow \
-      --no-cache-dir
+      --no-cache-dir && \
+    uv cache clean
 
 RUN echo "[python-deps] installing npu-data-tools.txt" && \
     uv pip install -r ${REQUIREMENTS_DIR}/npu-data-tools.txt \
       --exclude ${REQUIREMENTS_DIR}/exclude.txt \
       --prerelease=allow \
-      --no-cache-dir
+      --no-cache-dir && \
+    uv cache clean
 
 RUN echo "[python-deps] installing npu-dev-tools.txt" && \
     uv pip install -r ${REQUIREMENTS_DIR}/npu-dev-tools.txt \
       --exclude ${REQUIREMENTS_DIR}/exclude.txt \
       --prerelease=allow \
-      --no-cache-dir
+      --no-cache-dir && \
+    uv cache clean
 
 RUN echo "[python-deps] cleaning uv cache after base NPU dependencies" && \
     uv cache clean
