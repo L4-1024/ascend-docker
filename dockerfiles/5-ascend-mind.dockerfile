@@ -54,9 +54,5 @@ ARG DEST_IMAGE=place_holder \
 COPY --from=builder ${MAMBA_INSTALL_PATH}/envs/${MAMBA_MIND} ${MAMBA_INSTALL_PATH}/envs/${MAMBA_MIND}
 COPY --from=builder /pkgs/ ${MAMBA_INSTALL_PATH}/pkgs/
 
-### 把当前的pip软件导出存档
-RUN mkdir -p /opt/requirements && /opt/mamba/envs/${MAMBA_MIND}/bin/pip freeze > /opt/requirements/${MAMBA_MIND}.txt
-
-COPY tmp/ascend_install.md /opt/ascend_install.md
 LABEL name="${DEST_IMAGE}" \
       authors="${AUTHOR}"

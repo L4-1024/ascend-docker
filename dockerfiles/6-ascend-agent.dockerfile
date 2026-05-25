@@ -3,8 +3,6 @@
 ARG BASE_IMAGE=place_holder
 FROM ${BASE_IMAGE} AS builder
 
-COPY tmp/image.info /etc/Ascend/image.info
-
 ARG MAMBA_ENV=place_holder
 ARG TARGETARCH
 ARG SII_VERSION=latest
@@ -46,9 +44,11 @@ RUN npm install -g @anthropic-ai/claude-code && npm install -g @musistudio/claud
 ## opencode
 RUN npm i -g opencode-ai
 
+RUN find /usr/share/node-linux-${TARGETARCH}/bin -maxdepth 1 -mindepth 1 \( -type f -o -type l \) | \
+    while read -r tool; do ln -sf "${tool}" "/usr/local/bin/$(basename "${tool}")"; done
+
 ## sii客户端
 COPY tmp/sii/${SII_VERSION}/sii /usr/local/bin/
 
-COPY tmp/ascend_install.md /opt/ascend_install.md
 LABEL name="${DEST_IMAGE}" \
       authors="${AUTHOR}"

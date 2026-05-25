@@ -44,7 +44,7 @@ RUN uv pip install /tmp/triton_ascend-*.whl --no-cache-dir && \
 RUN sglang_wheel=$(find /tmp -maxdepth 1 -name 'sglang-*.whl' | head -n 1) && \
     vllm_wheel=$(find /tmp -maxdepth 1 -name 'vllm-*.whl' | head -n 1) && \
     uv pip install "${vllm_wheel}[audio]" --no-deps --no-cache-dir --target=/$WORKSPACE/vllm && \
-    uv pip install /tmp/vllm_ascend-*.whl --no-deps --no-cache-dir --target=/$WORKSPACE/vllm_ascend && \
+    uv pip install /tmp/vllm_ascend-*.whl --no-deps --no-cache-dir --target=/$WORKSPACE/vllm-ascend && \
     uv pip install "${sglang_wheel}" --no-deps --no-cache-dir --target=/$WORKSPACE/sglang && \
     uv pip install /tmp/mindstudio_service_profiler/*.whl --no-deps --no-cache-dir --target=/$WORKSPACE/mindstudio_service_profiler && \
     uv pip install "${vllm_wheel}[audio]" /tmp/vllm_ascend-*.whl "${sglang_wheel}" /tmp/mindstudio_service_profiler/*.whl \
@@ -93,10 +93,5 @@ COPY --from=builder ${MAMBA_INSTALL_PATH}/envs/${MAMBA_INFER} ${MAMBA_INSTALL_PA
 COPY --from=builder /torch/ /opt/mamba/envs/${MAMBA_INFER}/lib/python${PYTHON_VERSION}/site-packages/torch/
 COPY --from=builder /pkgs/ ${MAMBA_INSTALL_PATH}/pkgs/
 
-### 把当前的pip软件导出存档
-RUN mkdir -p /opt/requirements && \
-    /opt/mamba/envs/${MAMBA_INFER}/bin/pip freeze > /opt/requirements/${MAMBA_INFER}.txt
-
-COPY tmp/ascend_install.md /opt/ascend_install.md
 LABEL name="${DEST_IMAGE}" \
       authors="${AUTHOR}"

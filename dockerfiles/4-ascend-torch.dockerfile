@@ -216,14 +216,10 @@ COPY --from=builder /root/.conda/environments.txt /root/.conda/environments.txt
 COPY --from=builder /pkgs/ ${MAMBA_INSTALL_PATH}/pkgs/
 COPY --from=builder ${MAMBA_INSTALL_PATH}/envs/${MAMBA_ENV} ${MAMBA_INSTALL_PATH}/envs/${MAMBA_ENV}
 
-### 把当前的pip软件导出存档
-RUN mkdir -p /opt/requirements && /opt/mamba/envs/${MAMBA_ENV}/bin/pip freeze > /opt/requirements/${MAMBA_ENV}.txt
-
 # 设置 REQUIREMENTS_DIR 环境变量并复制 requirements 目录
 ENV REQUIREMENTS_DIR=/tmp/requirements
 RUN mkdir -p ${REQUIREMENTS_DIR}
 COPY requirements/* ${REQUIREMENTS_DIR}/
 
-COPY tmp/ascend_install.md /opt/ascend_install.md
 LABEL name="${DEST_IMAGE}" \
       authors="${AUTHOR}"

@@ -3,8 +3,6 @@
 ARG BASE_IMAGE=place_holder
 FROM ${BASE_IMAGE} AS builder
 
-COPY tmp/image.info /etc/Ascend/image.info
-
 ARG MAMBA_ENV=place_holder
 ARG TARGETARCH
 ARG WORKSPACE_STAGE=/opt/ascend-workspace-stage
@@ -17,11 +15,11 @@ COPY requirements/* ${REQUIREMENTS_DIR}/
 ## 配套模型验证运行环境
 ## TODO(cache-phase): move these reusable repository checkouts into config/artifacts/7-ascend-runtime-base
 ## download/source artifacts so the cache phase owns network access and Docker consumes local tmp/ payloads.
-RUN rm -rf "${WORKSPACE_STAGE}" && mkdir -p "${WORKSPACE_STAGE}/Ascend-SACT" && cd "${WORKSPACE_STAGE}/Ascend-SACT" && git clone https://gitcode.com/Ascend-SACT/ascend-test.git && cd ascend-test && \
-    cd "${WORKSPACE_STAGE}/Ascend-SACT/" && git clone https://gitcode.com/Ascend-SACT/efficient-ai-infrastructure.git && \
-    cd "${WORKSPACE_STAGE}/Ascend-SACT/" && git clone https://gitcode.com/Ascend-SACT/ascend-registry.git && \
-    cd "${WORKSPACE_STAGE}/Ascend-SACT/" && git clone https://gitcode.com/Ascend-SACT/ascend-inference.git && \
-    cd "${WORKSPACE_STAGE}/Ascend-SACT/" && git clone https://gitcode.com/Ascend-SACT/npu-adapter.git
+RUN rm -rf "${WORKSPACE_STAGE}" && mkdir -p "${WORKSPACE_STAGE}/ascend-sact" && cd "${WORKSPACE_STAGE}/ascend-sact" && git clone https://gitcode.com/Ascend-SACT/ascend-test.git && cd ascend-test && \
+    cd "${WORKSPACE_STAGE}/ascend-sact/" && git clone https://gitcode.com/Ascend-SACT/efficient-ai-infrastructure.git && \
+    cd "${WORKSPACE_STAGE}/ascend-sact/" && git clone https://gitcode.com/Ascend-SACT/ascend-registry.git && \
+    cd "${WORKSPACE_STAGE}/ascend-sact/" && git clone https://gitcode.com/Ascend-SACT/ascend-inference.git && \
+    cd "${WORKSPACE_STAGE}/ascend-sact/" && git clone https://gitcode.com/Ascend-SACT/npu-adapter.git
 
 ## 三方$WORKSPACE/thirdparty软件安装
 ## TODO(cache-phase): move reusable third-party model/tool repositories into config/artifacts/7-ascend-runtime-base
@@ -65,16 +63,9 @@ RUN set -eux; \
 
 RUN rm -rf "${WORKSPACE}" && mkdir -p "${WORKSPACE}" && cp -a "${WORKSPACE_STAGE}/." "${WORKSPACE}/" && rm -rf "${WORKSPACE_STAGE}"
 
-RUN uv pip install -e "${WORKSPACE}/Ascend-SACT/ascend-test" && \
-    uv pip install -e "${WORKSPACE}/Ascend-SACT/efficient-ai-infrastructure" && \
-    uv pip install -e "${WORKSPACE}/Ascend-SACT/npu-adapter" --no-deps
+RUN uv pip install -e "${WORKSPACE}/ascend-sact/ascend-test" && \
+    uv pip install -e "${WORKSPACE}/ascend-sact/efficient-ai-infrastructure" && \
+    uv pip install -e "${WORKSPACE}/ascend-sact/npu-adapter" --no-deps
 
-### 把当前的pip软件导出存档
-RUN mkdir -p /opt/requirements && \
-    for env in ascend-torch ascend-mind; do \
-        /opt/mamba/envs/${env}/bin/pip freeze > /opt/requirements/${env}.txt; \
-    done
-
-COPY tmp/ascend_install.md /opt/ascend_install.md
 LABEL name="${DEST_IMAGE}" \
       authors="${AUTHOR}"

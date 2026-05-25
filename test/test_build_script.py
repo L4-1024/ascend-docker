@@ -1756,7 +1756,8 @@ class TestBuildScript(unittest.TestCase):
         self.assertIn("PATH=$PATH:/usr/share/node-linux-${TARGETARCH}/bin:/usr/share/rust/bin", ubuntu)
         self.assertNotIn("COPY tmp/nodejs/${NODEJS_VERSION}/${TARGETARCH}", agent)
         self.assertIn("export PATH=\\$PATH:/usr/share/node-linux-\\${TARGETARCH}/bin:/usr/share/rust/bin", ubuntu)
-        self.assertNotIn("node-linux-\\${TARGETARCH}/bin", agent)
+        self.assertIn('ln -sf "${tool}" "/usr/local/bin/$(basename "${tool}")"', ubuntu)
+        self.assertIn('ln -sf "${tool}" "/usr/local/bin/$(basename "${tool}")"', agent)
 
     def test_python_layer_does_not_write_unused_cpu_arch_marker(self):
         """测试 python 层不再写未使用的架构标记文件"""
@@ -1812,10 +1813,7 @@ class TestBuildScript(unittest.TestCase):
             self.assertNotIn("--default-index", content)
             self.assertNotIn("--index-strategy", content)
             self.assertNotIn("uv pip install -r ${REQUIREMENTS_DIR}/npu.txt --exclude /tmp/exclude.txt", content)
-        self.assertIn(
-            "/opt/mamba/envs/${MAMBA_ENV}/bin/pip freeze > /opt/requirements/${MAMBA_ENV}.txt",
-            torch_layer,
-        )
+        self.assertNotIn("pip freeze", torch_layer)
 
     def test_uv_global_config_includes_cpu_torch_index(self):
         """测试全局 uv 配置包含 PyTorch CPU 源"""
@@ -1872,15 +1870,16 @@ class TestBuildScript(unittest.TestCase):
                     normalized = content.replace("uv pip install", "")
                     self.assertIsNone(bare_pip_install.search(normalized), path)
 
-    def test_dynamic_image_metadata_is_last_in_runtime_dockerfiles(self):
-        """测试动态镜像元信息放在 Dockerfile 最后，避免破坏重层缓存"""
+    def test_dynamic_image_metadata_is_only_refreshed_in_latest_layer(self):
+        """测试动态镜像元信息只在最终发布层刷新，避免破坏重层缓存"""
         metadata_tail = (
+            'COPY tmp/image.info /etc/Ascend/image.info\n'
             'COPY tmp/ascend_install.md /opt/ascend_install.md\n'
             'LABEL name="${DEST_IMAGE}" \\\n'
             '      authors="${AUTHOR}"'
         )
 
-        for filename in (
+        lower_layers = (
             "1-ubuntu.dockerfile",
             "2-python.dockerfile",
             "3-cuda-torch.dockerfile",
@@ -1889,15 +1888,63 @@ class TestBuildScript(unittest.TestCase):
             "6-ascend-agent.dockerfile",
             "7-ascend-runtime-base.dockerfile",
             "8-ascend-infer.dockerfile",
-            "9-ascend-latest.dockerfile",
-        ):
+        )
+        for filename in lower_layers:
             with open(os.path.join(_PROJECT_ROOT, "dockerfiles", filename), encoding="utf-8") as f:
                 content = f.read().rstrip()
 
-            self.assertTrue(content.endswith(metadata_tail) or content.endswith(metadata_tail.replace(
-                'LABEL name="${DEST_IMAGE}" \\\n',
-                'LABEL name="${DEST_IMAGE}" \\\n      description="${DEST_DESCRIPTION}" \\\n',
-            )), filename)
+            self.assertNotIn("COPY tmp/ascend_install.md /opt/ascend_install.md", content, filename)
+            self.assertNotIn("COPY tmp/image.info /etc/Ascend/image.info", content, filename)
+
+        with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "9-ascend-latest.dockerfile"), encoding="utf-8") as f:
+            latest = f.read().rstrip()
+
+        self.assertTrue(latest.endswith(metadata_tail), "9-ascend-latest.dockerfile")
+
+    def test_python_requirement_snapshots_are_exported_only_in_latest_layer(self):
+        """测试三个 Python 环境的 requirements 快照只在第 9 层集中导出"""
+        for filename in (
+            "4-ascend-torch.dockerfile",
+            "5-ascend-mind.dockerfile",
+            "7-ascend-runtime-base.dockerfile",
+            "8-ascend-infer.dockerfile",
+        ):
+            with open(os.path.join(_PROJECT_ROOT, "dockerfiles", filename), encoding="utf-8") as f:
+                content = f.read()
+            self.assertNotIn("pip freeze", content, filename)
+
+        with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "9-ascend-latest.dockerfile"), encoding="utf-8") as f:
+            latest = f.read()
+
+        self.assertIn("for env in ascend-torch ascend-mind ${MAMBA_INFER}; do", latest)
+        self.assertIn("/opt/mamba/envs/${env}/bin/pip freeze > /opt/requirements/${env}-base.txt", latest)
+        self.assertIn("/opt/mamba/envs/${env}/bin/pip freeze > /opt/requirements/${env}.txt", latest)
+        self.assertLess(
+            latest.index("pip freeze > /opt/requirements/${env}-base.txt"),
+            latest.index('uv pip install --python "/opt/mamba/envs/${env}/bin/python"'),
+        )
+        self.assertLess(
+            latest.index('uv pip install --python "/opt/mamba/envs/${env}/bin/python"'),
+            latest.rindex("pip freeze > /opt/requirements/${env}.txt"),
+        )
+        self.assertNotIn("${MAMBA_INFER}-latest.txt", latest)
+
+    def test_latest_requirements_can_target_each_python_environment(self):
+        """测试 latest.txt 支持按 Python 环境分段安装"""
+        with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "9-ascend-latest.dockerfile"), encoding="utf-8") as f:
+            latest = f.read()
+        with open(os.path.join(_PROJECT_ROOT, "requirements", "latest.txt"), encoding="utf-8") as f:
+            latest_requirements = f.read()
+
+        self.assertIn("envs=\"ascend-torch ascend-mind ${MAMBA_INFER}\"", latest)
+        self.assertIn("current = \"all\"", latest)
+        self.assertIn('if (current == "all") valid = 1', latest)
+        self.assertIn('unknown latest.txt environment section', latest)
+        self.assertIn('uv pip install --python "/opt/mamba/envs/${env}/bin/python"', latest)
+        self.assertIn("[ascend-torch]", latest_requirements)
+        self.assertIn("[ascend-mind]", latest_requirements)
+        self.assertIn("[ascend-infer]", latest_requirements)
+        self.assertIn("[all]", latest_requirements)
 
     def test_ascend_install_metadata_contains_image_and_artifacts(self):
         """测试镜像内安装说明包含镜像坐标和分层 artifact 软件信息"""
@@ -1915,6 +1962,34 @@ class TestBuildScript(unittest.TestCase):
         self.assertIn("| torch | download | pip_wheel | arch_bound | 2.11.0 | torch==2.11.0 |", content)
         self.assertIn("| torch_npu | download | url | arch_bound | 2.11.0rc3 |", content)
         self.assertIn("| onnxruntime_cann | source_wheel | source_wheel | arch_bound | 1.24.4 |", content)
+
+    def test_latest_metadata_covers_full_npu_layer_chain(self):
+        """测试第 9 层安装说明覆盖当前 NPU 镜像链的全部层"""
+        from build_runner import write_ascend_install_md
+
+        context = BuildContext(_PROJECT_ROOT)
+        write_ascend_install_md(
+            context,
+            dest_image="swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.0",
+            build_params=context.get_device_build_params("9", "a2"),
+            targets=context.expand_target_final_layers(["9"]),
+            device="a2",
+        )
+        metadata_path = os.path.join(_PROJECT_ROOT, "tmp", "ascend_install.md")
+        with open(metadata_path, encoding="utf-8") as f:
+            content = f.read()
+
+        for layer in (
+            "1-ubuntu",
+            "2-python",
+            "4-ascend-torch",
+            "5-ascend-mind",
+            "6-ascend-agent",
+            "7-ascend-runtime-base",
+            "8-ascend-infer",
+            "9-ascend-latest",
+        ):
+            self.assertIn(layer, content)
 
     def test_late_npu_layers_do_not_install_apt_packages(self):
         """测试后续 NPU 层不再安装通用 apt 包"""
@@ -2135,7 +2210,7 @@ class TestBuildScript(unittest.TestCase):
             latest_dockerfile = f.read()
 
         self.assertIn("COPY requirements/latest.txt ${REQUIREMENTS_DIR}/latest.txt", latest_dockerfile)
-        self.assertIn("uv pip install -r", latest_dockerfile)
+        self.assertIn("uv pip install --python", latest_dockerfile)
         self.assertNotIn("git clone", latest_dockerfile)
         self.assertNotIn("COPY tmp/cann", latest_dockerfile)
         self.assertNotIn("COPY tmp/triton_ascend", latest_dockerfile)

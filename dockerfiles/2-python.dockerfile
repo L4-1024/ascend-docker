@@ -68,6 +68,5 @@ url = "https://mirrors.aliyun.com/pypi/simple/"
 url = "https://download.pytorch.org/whl/cpu/"
 EOF
 
-COPY tmp/ascend_install.md /opt/ascend_install.md
 LABEL name="${DEST_IMAGE}" \
       authors="${AUTHOR}"

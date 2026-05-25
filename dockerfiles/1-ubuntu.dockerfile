@@ -172,6 +172,5 @@ RUN echo "source /usr/local/Ascend/ascend-toolkit/set_env.sh" >> /home/ma-user/.
 ENTRYPOINT ["/usr/local/bin/start.sh"]
 CMD ["/bin/bash"]
 
-COPY tmp/ascend_install.md /opt/ascend_install.md
 LABEL name="${DEST_IMAGE}" \
       authors="${AUTHOR}"
