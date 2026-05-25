@@ -8,7 +8,7 @@ Build reproducible Ascend Docker images for A2, A3, and A5 devices with a layere
 
 The build system is intentionally two-phase and must be evaluated globally, not layer-by-layer in isolation:
 
-1. Host-side software cache preparation: `cache.sh` and the build preflight call `scripts/artifacts.py`, which reads `config/artifacts/<layer>/download.json` and `build.json`, then downloads binary packages or prebuilds source wheels into normalized `tmp/<artifact>/<version>/<TARGETARCH>/...` directories. This phase is where most network access, fragile source builds, and multi-task download acceleration belong. It must skip valid existing files, validate cached wheels/runfiles where possible, and fan out across architectures/devices only when the artifact `cache_reuse` requires it.
+1. Host-side software cache preparation: `cache.sh` and the build preflight call `build_system/artifacts/manager.py`, which reads `config/artifacts/<layer>/download.json` and `build.json`, then downloads binary packages or prebuilds source wheels into normalized `tmp/<artifact>/<version>/<TARGETARCH>/...` directories. This phase is where most network access, fragile source builds, and multi-task download acceleration belong. It must skip valid existing files, validate cached wheels/runfiles where possible, and fan out across architectures/devices only when the artifact `cache_reuse` requires it.
 2. Docker image construction from the prepared software cache: Dockerfiles consume the prepared cache with `COPY tmp/...` paths and use the same artifact version metadata as Docker build args. Image builds should not repeat heavyweight downloads, git clones, or source builds when a reusable artifact can be prepared first. Multi-arch and multi-device builds should maximize reuse of the same prepared artifact versions and the same shared image layers.
 
 The intended optimization direction is: move complex, slow, or network-heavy software acquisition/build work into the cache phase first; keep Docker layers focused on deterministic installation from local cache; reuse architecture-bound artifacts across A2/A3/A5; restrict device-bound artifacts to packages that truly differ by device; and preserve the same version source of truth between cache preparation and image construction. End-to-end build speed and stable multi-device reuse matter more than local simplifications inside one Dockerfile.
@@ -24,7 +24,7 @@ Current layer targets:
 7. `7-ascend-runtime-base`: shared runtime/validation layer. Owns model validation/runtime repositories, `npu-adapter`, temporary side-by-side package exports such as `transformers==4.57.6` and `numpy==1.26.4`, third-party model assets/tools, msmodelslim, and shared frozen requirement snapshots.
 8. `8-ascend-device`: thin device-specific CANN ops layer. Owns only normalized device-bound ops installation from `tmp/cann_device_ops/${CANN_VERSION}/${TARGETARCH}/${DEVICE}/ops.run`.
 9. `9-ascend-infer`: device-specific inference engine baseline. Owns vLLM Ascend, SGLang, triton-ascend from the prepared local cp313 wheel, infer-specific requirements, and SOC-specific runtime fixes. It should stay reusable and should not publish the final `latest` tag.
-10. `10-ascend-latest`: thin device-specific release patch layer. Owns day-to-day latest dependency fixes from `requirements/latest.txt` and publishes `ascend-{device}-ubuntu:{tag}` plus `latest` without rebuilding the heavy infer stack.
+10. `10-ascend-latest`: thin device-specific release patch layer. Owns day-to-day latest dependency fixes from `config/requirements/10-ascend-latest/latest.txt` and publishes `ascend-{device}-ubuntu:{tag}` plus `latest` without rebuilding the heavy infer stack.
 
 Keep changes focused on faster builds, smaller images, and maximum Docker layer reuse across devices.
 
@@ -37,12 +37,12 @@ Keep changes focused on faster builds, smaller images, and maximum Docker layer 
 - PyTorch in Ascend/NPU images is the CPU build. Keep the PyTorch CPU index in the uv configuration and do not switch NPU images to CUDA wheels.
 - Install `torch_npu` separately from the prepared offline wheel under `tmp/torch_npu/${TARGETARCH}/torch_npu-*.whl`.
 - Keep architecture-specific package selection in preparation scripts when possible; Dockerfiles should consume architecture-bound cache directories with valid original wheel filenames.
-- Keep architecture conversion centralized in `scripts/artifacts.py`; do not reintroduce scattered `x86_64 -> amd64`, `aarch64 -> arm64`, or Node architecture conditionals.
+- Keep architecture conversion centralized in `build_system/artifacts/manager.py`; do not reintroduce scattered `x86_64 -> amd64`, `aarch64 -> arm64`, or Node architecture conditionals.
 - Avoid adding new dependencies unless explicitly requested.
 
 ## PyTorch And NPU Rules
 
-- `requirements/npu.txt` owns the PyTorch package pins for NPU images.
+- `config/requirements/4-ascend-torch/npu.txt` owns the PyTorch package pins for NPU images.
 - PyTorch packages must resolve from `https://download.pytorch.org/whl/cpu/` for Ascend/NPU images.
 - Keep `https://pypi.org/simple` as a fallback index in Python/uv configuration unless there is a concrete reason to remove it.
 - `torch`, `torchvision`, and `torchaudio` are CPU wheels in NPU images.
@@ -59,13 +59,13 @@ Keep changes focused on faster builds, smaller images, and maximum Docker layer 
     - A2: `Ascend-cann-910b-ops_<version>_linux-<arch>.run`
     - A3: `Ascend-cann-A3-ops_<version>_linux-<arch>.run`
     - A5: `Ascend-cann-950-ops_<version>_linux-<arch>.run`
-- `scripts/artifacts.py` is the preferred place for package download, validation, source-wheel prebuilds, and normalized copy paths.
+- `build_system/artifacts/manager.py` is the preferred place for package download, validation, source-wheel prebuilds, and normalized copy paths.
 - Dockerfiles should fail fast if the expected local runfile is absent.
 - Do not reintroduce `apt-get install ascend-cann-*` or `apt-get download ascend-cann-*` in NPU layers.
 
 ## Local Package Cache
 
-- `scripts/artifacts.py` owns local package preparation under `tmp/`; `cache.sh` is the operator entry point for warming, listing, or relocating that cache.
+- `build_system/artifacts/manager.py` owns local package preparation under `tmp/`; `cache.sh` is the operator entry point for warming, listing, or relocating that cache.
 - Cache phase should prepare heavyweight or fragile inputs first: CANN runfiles, uv/rustup/Node/Miniforge, CPU PyTorch wheels, `torch_npu`, MindStudio JupyterLab, triton-ascend, and source-built wheels such as onnxruntime-cann, torchvision_npu, torchcodec, yunchang, MindIE/MindSpeed, SGLang, vLLM, vLLM Ascend, and sgl-kernel-npu.
 - Treat `config/artifacts/<layer>/download.json` and `build.json` as the software/version source of truth. Docker build args such as `CANN_VERSION`, `TORCH_VERSION`, `TRITON_ASCEND_VERSION`, and source-wheel versions should be derived from artifact metadata instead of duplicated manually in layer JSON.
 - Artifact metadata `cache_reuse` controls fanout: `project_bound` once per project/version, `arch_bound` once per CPU/container architecture, and `device_bound` once per architecture/device. Do not make shared heavy artifacts device-bound without evidence; doing so multiplies work across A2/A3/A5 and breaks the cache-reuse goal.
@@ -77,9 +77,9 @@ Keep changes focused on faster builds, smaller images, and maximum Docker layer 
   - `tmp/triton_ascend/${TARGETARCH}/triton_ascend-*.whl` for triton-ascend.
   - `tmp/cann_common/${CANN_VERSION}/${TARGETARCH}/` for shared CANN toolkit/NNAL runfiles.
   - `tmp/cann_device_ops/${CANN_VERSION}/${TARGETARCH}/${DEVICE}/ops.run` for device-specific CANN ops.
-- Do not put shell architecture branches in Dockerfiles when an architecture-bound cache path can be prepared by `scripts/artifacts.py`.
+- Do not put shell architecture branches in Dockerfiles when an architecture-bound cache path can be prepared by `build_system/artifacts/manager.py`.
 - For `TARGETARCH`, Dockerfile paths use Docker names: `amd64` and `arm64`.
-- For package download URLs and wheel names, use the central mapping helpers in `scripts/artifacts.py` for CPU names such as `x86_64` and `aarch64`.
+- For package download URLs and wheel names, use the central mapping helpers in `build_system/artifacts/manager.py` for CPU names such as `x86_64` and `aarch64`.
 - If a Dockerfile needs a complex upstream repository, generated wheel, or model/tool archive, first consider declaring it as `download_artifacts` or `source_wheel_artifacts` and consuming it from `tmp/`; leave direct `git clone`, `wget`, or heavyweight `uv pip install` in Dockerfiles only when the content is intentionally image-local and cannot be reused as a cache artifact. Any remaining Docker-time network clone for reusable content must carry a `TODO(cache-phase)` comment that names the target artifact directory for later migration.
 
 ## Layer Reuse Guidance
@@ -92,31 +92,31 @@ Keep changes focused on faster builds, smaller images, and maximum Docker layer 
 - Layers 4, 5, 6, and 7 are shared across A2/A3/A5. Put reusable torch/framework/CLI/runtime dependencies before the thin device-bound layer.
 - Only layer 10 should set `release_image`/`release_latest` for the published `ascend-{device}-ubuntu` image; layer 9 is the reusable infer baseline.
 - Avoid copying broad package directories when a normalized file path is enough.
-- Avoid rebuilding or reinstalling `requirements/npu.txt` in later layers unless the behavior is explicitly needed.
-- When changing `device_variant` behavior, check the split config files under `config/`, `scripts/dependency_manager.py`, `scripts/image_planner.py`, and the multi-device tests together.
+- Avoid rebuilding or reinstalling `config/requirements/4-ascend-torch/npu.txt` in later layers unless the behavior is explicitly needed.
+- When changing `device_variant` behavior, check the split config files under `config/`, `build_system/planning/dependencies.py`, `build_system/planning/image.py`, and the multi-device tests together.
 - Keep `dockerfiles/1-ubuntu.dockerfile` responsible for base system packages, rustup stable, prepared uv binaries, and a real `start.sh` entrypoint. Later NPU layers should not add general apt packages without explicit justification.
 
 ## Dependency Notes
 
-- `requirements/npu.txt` is the shared NPU install manifest and should only include grouped NPU files. Put actual shared package pins in `npu-core.txt`, `npu-media.txt`, `npu-modeling.txt`, `npu-data-tools.txt`, or `npu-dev-tools.txt`.
-- Keep one-off build helpers such as `setuptools-scm` and `nanobind` in `requirements/npu-dev-tools.txt`; avoid ad hoc installs for these in later Dockerfiles.
+- `config/requirements/4-ascend-torch/npu.txt` is the shared NPU install manifest and should only include grouped NPU files. Put actual shared package pins in `npu-core.txt`, `npu-media.txt`, `npu-modeling.txt`, `npu-data-tools.txt`, or `npu-dev-tools.txt`.
+- Keep one-off build helpers such as `setuptools-scm` and `nanobind` in `config/requirements/4-ascend-torch/npu-dev-tools.txt`; avoid ad hoc installs for these in later Dockerfiles.
 - Avoid empty architecture-specific requirements files; use them only when an architecture has real package ownership that cannot be normalized through prepared wheels.
-- TorchCodec is installed from the prepared local wheel because arm64 has no matching published wheel for this stack; shared video packages such as `decord2==3.3.0` belong under `requirements/npu-media.txt`.
-- `requirements/ascend-infer.txt` uses `memfabric-zbal==1.1.0`; do not reintroduce `memfabric-hybrid`.
+- TorchCodec is installed from the prepared local wheel because arm64 has no matching published wheel for this stack; shared video packages such as `decord2==3.3.0` belong under `config/requirements/4-ascend-torch/npu-media.txt`.
+- `config/requirements/9-ascend-infer/ascend-infer.txt` uses `memfabric-zbal==1.1.0`; do not reintroduce `memfabric-hybrid`.
 - `triton-ascend` for Python 3.13 is installed from the prepared local cp313 wheel before `ascend-infer.txt`, not from the old PyPI pin.
 
 ## Build System Map
 
-- `scripts/build.py`: CLI entry point.
-- `scripts/build_runner.py`: pre-download and Docker build execution.
-- `scripts/image_planner.py`: image names, build args, base image resolution, Docker command generation.
-- `scripts/dependency_manager.py`: dependency graph and device-specific classification.
-- `scripts/artifacts.py`: local package preparation, source-wheel prebuilds, normalization, and artifact metadata loading.
+- `build_system/cli/build.py`: CLI entry point.
+- `build_system/execution/runner.py`: pre-download and Docker build execution.
+- `build_system/planning/image.py`: image names, build args, base image resolution, Docker command generation.
+- `build_system/planning/dependencies.py`: dependency graph and device-specific classification.
+- `build_system/artifacts/manager.py`: local package preparation, source-wheel prebuilds, normalization, and artifact metadata loading.
 - `config/layers/common.json`, `config/layers/gpu.json`, `config/layers/npu.json`: common/GPU/NPU image chains and build args.
 - `config/manifests/devices.json`: NPU device metadata, CANN ops packages, SOC versions, release suffixes, and enabled flags.
 - `config/manifests/architecture.json`: shared architecture mapping between Docker `TARGETARCH` names and CPU package names.
 - `config/artifacts/global-config.json`: project_bound artifact defaults and software coordinates; per-layer artifact metadata lives under `config/artifacts/<index>-<name>/`.
-- `requirements/*.txt`: Python dependency surfaces.
+- `config/requirements/<layer>/*.txt`: Python dependency surfaces.
 - `dockerfiles/*.dockerfile`: image layer definitions.
 
 ## Testing And Verification
@@ -125,7 +125,7 @@ For build-system changes, prefer targeted tests first:
 
 ```bash
 python test/test_build_script.py
-python -m py_compile scripts/artifacts.py scripts/build_runner.py scripts/image_planner.py scripts/build.py
+python -m py_compile build_system/artifacts/manager.py build_system/execution/runner.py build_system/planning/image.py build_system/cli/build.py
 ```
 
 If `pytest` is unavailable, use the repository's direct `unittest` style tests instead of adding pytest as an environment dependency.
@@ -137,7 +137,7 @@ For Dockerfile behavior changes, add or update tests that inspect the Dockerfile
 - `torch_npu` is copied from the normalized target-arch wheel path.
 - `mindstudio_jupyter`, `triton_ascend`, and uv are copied from normalized target-arch paths.
 - Late NPU layers do not install general apt packages unless explicitly justified.
-- Architecture mapping remains centralized in `scripts/artifacts.py`.
+- Architecture mapping remains centralized in `build_system/artifacts/manager.py`.
 
 ## Learned Build Recovery Notes: CANN 9.0.0 Multi-Arch NPU Images
 
@@ -189,8 +189,8 @@ These notes capture practical fixes from the recent `CANN_VERSION=9.0.0`, `DOCKE
 
 ### Layer 9: `9-ascend-infer.dockerfile`
 
-- Refresh requirements in the layer with `COPY requirements/* ${REQUIREMENTS_DIR}/` before installing `ascend-infer.txt`; otherwise the layer may use stale `/tmp/requirements` inherited from the base image.
-- Gate cp313-incompatible wheels in `requirements/ascend-infer.txt` when needed. Observed blockers include `triton-ascend==3.2.0`, `memfabric-hybrid`, and `memcache-hybrid`.
+- Refresh requirements in the layer with `COPY config/requirements/9-ascend-infer/* /` before installing `ascend-infer.txt`; otherwise the layer may use stale `/tmp/requirements` inherited from the base image.
+- Gate cp313-incompatible wheels in `config/requirements/9-ascend-infer/ascend-infer.txt` when needed. Observed blockers include `triton-ascend==3.2.0`, `memfabric-hybrid`, and `memcache-hybrid`.
 - SGLang `outlines-core` may require a modern Rust/Cargo toolchain. Ubuntu 24.04 apt Cargo 1.75 can fail with `feature edition2024 is required`; use rustup stable. If `openssl-sys` fails, add `libssl-dev` along with `pkg-config` and build tools.
 - For `sgl-kernel-npu` on CANN 9.0.0, if DeepEP build fails with missing `moe_distribute_comm_ctx.h`, build the repository's DeepEP2 path instead: `bash build.sh -a deepep2`, then `bash build.sh -a kernels`, then install `output/deep_ep*.whl` and `output/sgl_kernel_npu*.whl`.
 - For `vllm-ascend` on Python 3.13, avoid build isolation when the base image already contains the intended torch/torch_npu stack:

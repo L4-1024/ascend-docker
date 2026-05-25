@@ -9,17 +9,18 @@ from unittest.mock import patch
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
-sys.path.insert(0, os.path.join(PROJECT_ROOT, "scripts"))
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
 
-from dependency_manager import (
+from build_system.planning.dependencies import (
     classify_images_by_device,
     get_device_variant_indices,
     get_npu_targets,
     set_project_root,
     has_device_variant,
 )
-from build_context import BuildContext
-from multi_device_builder import build_multi_device_parallel
+from build_system.core.context import BuildContext
+from build_system.execution.multi_device import build_multi_device_parallel
 
 set_project_root(PROJECT_ROOT)
 CONTEXT = BuildContext(PROJECT_ROOT)
@@ -69,12 +70,13 @@ def test_parallel_benefit():
         "1": 10,  # ubuntu
         "2": 15,  # python
         "3": 20,  # cuda-torch
-        "4": 30,  # ascend-torch，设备相关构建起点
+        "4": 30,  # ascend-torch，共享 torch/CANN 基础
         "5": 25,  # ascend-mind
         "6": 15,  # ascend-agent
         "7": 20,  # ascend-runtime-base
-        "8": 20,  # ascend-infer
-        "9": 3,  # ascend-latest，轻量补丁发布层
+        "8": 5,  # ascend-device，设备算子层
+        "9": 20,  # ascend-infer
+        "10": 3,  # ascend-latest，轻量补丁发布层
     }
     
     npu_targets = get_npu_targets()
@@ -120,12 +122,13 @@ def test_buildkit_cache_benefit():
     cache_hit_rates = {
         "1": 0.9,  # 基础镜像，缓存命中率很高
         "2": 0.8,  # python环境，缓存命中率高
-        "4": 0.7,  # ascend-torch，设备相关构建起点
+        "4": 0.7,  # ascend-torch，共享 torch/CANN 基础
         "5": 0.6,  # ascend-mind，缓存命中率中等
         "6": 0.7,  # ascend-agent
         "7": 0.7,  # ascend-runtime-base
-        "8": 0.5,  # ascend-infer，设备差异层
-        "9": 0.9,  # ascend-latest，轻量补丁发布层
+        "8": 0.5,  # ascend-device，设备差异层
+        "9": 0.5,  # ascend-infer，设备差异层
+        "10": 0.9,  # ascend-latest，轻量补丁发布层
     }
     
     # 原始构建时间
@@ -136,8 +139,9 @@ def test_buildkit_cache_benefit():
         "5": 25,
         "6": 20,
         "7": 15,
-        "8": 20,
-        "9": 3,
+        "8": 5,
+        "9": 20,
+        "10": 3,
     }
     
     # 计算缓存后的构建时间
@@ -168,17 +172,27 @@ def test_multi_device_force_and_worker_allocation():
 
     calls = []
 
-    def fake_build_parallel(targets, arch, device, max_workers, build_func, context, force, before_level_func=None):
-        del build_func, context, before_level_func
+    def fake_build_parallel(
+        targets,
+        arch,
+        device,
+        max_workers,
+        build_func,
+        context,
+        force,
+        before_level_func=None,
+        prepare_in_build=None,
+    ):
+        del build_func, context, before_level_func, prepare_in_build
         calls.append((list(targets), arch, device, max_workers, force))
         return {target: True for target in targets}
 
     with patch(
-        "multi_device_builder.classify_images_by_device",
-        return_value=(["1", "2"], {"a2": ["4", "8"], "a3": ["4", "8"], "a5": ["4", "8"]}),
-    ), patch("multi_device_builder.build_parallel_with_dependencies", side_effect=fake_build_parallel):
+        "build_system.execution.multi_device.classify_images_by_device",
+        return_value=(["1", "2", "4", "5", "6", "7"], {"a2": ["8", "9", "10"], "a3": ["8", "9", "10"], "a5": ["8", "9", "10"]}),
+    ), patch("build_system.execution.multi_device.build_parallel_with_dependencies", side_effect=fake_build_parallel):
         results = build_multi_device_parallel(
-            ["1", "2", "4", "8"],
+            ["1", "2", "4", "5", "6", "7", "8", "9", "10"],
             "amd64",
             ["a2", "a3", "a5"],
             4,
@@ -187,15 +201,15 @@ def test_multi_device_force_and_worker_allocation():
             force=True,
         )
 
-    assert calls[0] == (["1", "2"], "amd64", "a2", 4, True), "共用层 force 或 worker 透传错误"
+    assert calls[0] == (["1", "2", "4", "5", "6", "7"], "amd64", "a2", 4, True), "共用层 force 或 worker 透传错误"
     device_calls = sorted(calls[1:], key=lambda item: item[2])
     assert len(device_calls) == 3, "应该为每个设备提交一组专用层构建"
     for targets, arch, device, max_workers, force in device_calls:
-        assert targets == ["4", "8"], f"{device} 设备目标错误"
+        assert targets == ["8", "9", "10"], f"{device} 设备目标错误"
         assert arch == "amd64", f"{device} 架构透传错误"
         assert max_workers == 2, f"{device} 每设备 worker 分配错误"
         assert force is True, f"{device} force 未透传"
-    assert results["1"] is True and results["8-a5"] is True, "多设备结果汇总错误"
+    assert results["1"] is True and results["10-a5"] is True, "多设备结果汇总错误"
 
     print("✓ 多设备 force 透传和 worker 分配验证通过")
 
@@ -219,8 +233,8 @@ if __name__ == "__main__":
         print("2. ✓ 默认启用最大限度的并发构建")
         print("3. ✓ 实现了a2/a3之间的内容复用优化")
         print("\n并发构建策略:")
-        print("  - 共用镜像（1,2）只构建一次")
-        print("  - 设备专用镜像（4,5,6,7,8,9）并发构建")
+        print("  - 共用镜像（1,2,4,5,6,7）只构建一次")
+        print("  - 设备专用镜像（8,9,10）并发构建")
         print("  - BuildKit缓存自动处理层级复用")
         print("\n使用示例:")
         print("  # 默认并发构建（推荐）")

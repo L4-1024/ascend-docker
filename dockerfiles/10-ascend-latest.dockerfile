@@ -6,8 +6,9 @@ ARG DEST_IMAGE=place_holder \
     MAMBA_INFER=ascend-infer
 
 # Refresh only the small patch manifest from the current build context.
-# Layer 9 is intentionally a thin release patch layer over the existing Python environments.
-COPY requirements/latest.txt ${REQUIREMENTS_DIR}/latest.txt
+# Layer 10 is intentionally a thin release patch layer over the existing Python environments.
+COPY config/requirements/common/* ${REQUIREMENTS_DIR}/
+COPY config/requirements/10-ascend-latest/latest.txt ${REQUIREMENTS_DIR}/latest.txt
 
 SHELL ["mamba","run","-n","ascend-infer","/bin/bash", "-c"]
 

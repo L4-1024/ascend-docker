@@ -4,7 +4,8 @@ set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$SCRIPT_DIR"
-PYTHON_SCRIPT="$PROJECT_ROOT/scripts/build.py"
+PYTHON_MODULE="build_system.cli.build"
+cd "$PROJECT_ROOT"
 
 print_help() {
     echo "Docker 镜像批量构建脚本"
@@ -42,8 +43,8 @@ check_dependencies() {
         exit 1
     fi
     
-    if [ ! -f "$PYTHON_SCRIPT" ]; then
-        echo "错误: Python构建脚本不存在: $PYTHON_SCRIPT"
+    if ! python3 -c "import importlib; importlib.import_module('$PYTHON_MODULE')" &> /dev/null; then
+        echo "错误: Python构建模块不可导入: $PYTHON_MODULE"
         exit 1
     fi
     
@@ -102,4 +103,4 @@ if [ "$uses_arch_build" = true ]; then
     docker buildx use default >/dev/null
 fi
 
-exec python3 "$PYTHON_SCRIPT" "$@"
+exec python3 -m "$PYTHON_MODULE" "$@"

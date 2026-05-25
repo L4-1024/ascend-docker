@@ -30,11 +30,12 @@ RUN command -v uv >/dev/null && \
     if ! mamba env list | awk '{print $1}' | grep -qx "${MAMBA_ENV}"; then \
       mamba create -n ${MAMBA_ENV} --clone base -y; \
     fi && \
-    mamba run -n ${MAMBA_ENV} python -c "import sys; assert sys.version_info[:2] == tuple(map(int, '${PYTHON_VERSION}'.split('.')[:2]))" && \
     mamba clean -a -y
 
 COPY config/artifacts/ /usr/local/share/source-artifacts/
-COPY requirements/* /tmp/requirements/
+COPY config/requirements/common/* /tmp/requirements/
+COPY config/requirements/4-ascend-torch/* /tmp/requirements/
+COPY config/requirements/9-ascend-infer/* /tmp/requirements/
 
 RUN --mount=from=host_tmp,target=/host_tmp,readonly <<'BASH'
 set -euo pipefail

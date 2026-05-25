@@ -11,8 +11,8 @@ import re
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Union
 
-from build_context import BASE_UBUNTU_IMAGE, BuildContext
-from artifacts import resolve_env_var
+from build_system.core.context import BASE_UBUNTU_IMAGE, BuildContext
+from build_system.artifacts.manager import resolve_env_var
 
 logger = logging.getLogger(__name__)
 

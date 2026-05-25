@@ -24,8 +24,8 @@ import tempfile
 from pathlib import Path
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-from cache import artifact_cache as _cache
-from config_loader import load_config_data as _load_config_data
+from build_system.artifacts import cache as _cache
+from build_system.config.loader import load_config_data as _load_config_data
 
 __all__ = [
     "CACHE_REUSE_MODES",

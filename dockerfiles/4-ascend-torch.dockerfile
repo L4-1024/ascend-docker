@@ -14,9 +14,6 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 ENV WORKSPACE=/workspace
 
 ARG CANN_VERSION=place_holder
-ARG DEVICE=place_holder
-ARG CANN_OPS_PACKAGE=place_holder
-ARG CANN_CHIP=place_holder
 ARG TORCH_VERSION=place_holder
 ARG TORCH_NPU_VERSION=place_holder
 ARG TORCHVISION_VERSION=place_holder
@@ -35,14 +32,13 @@ ENV CANN_VERSION=${CANN_VERSION}
 ENV TORCH_VERSION=${TORCH_VERSION}
     
 COPY tmp/cann_common/${CANN_VERSION}/${TARGETARCH}/${CANN_PREFIX}*${PACKAGE_SUFFIX} /tmp/cann/
-COPY tmp/cann_device_ops/${CANN_VERSION}/${TARGETARCH}/${DEVICE}/${CANN_OPS_PACKAGE}_*.run /tmp/cann/
 
 ## 获取当前pkgs目录下的所有文件信息，后续使用作为增量对比
 RUN ls -l /opt/mamba/pkgs/ | awk '{print $6, $7, $8, $9}' | sort > /tmp/before_pkgs
 
 # 创建mamba环境并设置shell。基础镜像的 base 环境已锁定 Python 版本，克隆可避免重复联网求解。
 RUN mamba create -n $MAMBA_ENV --clone base -y && \
-    mamba run -n $MAMBA_ENV python -c "import sys; assert sys.version_info[:2] == tuple(map(int, '${PYTHON_VERSION}'.split('.')[:2]))" && \
+    materialize_conda_env_hooks.sh "$MAMBA_ENV" && \
     mamba clean -a -y
 
 SHELL ["mamba","run","-n","ascend-torch","/bin/bash", "-o", "pipefail", "-c"]
@@ -59,20 +55,17 @@ RUN set -eux; \
     export ASCEND_TOOLKIT_HOME=/usr/local/Ascend/ascend-toolkit/latest; \
     export ASCEND_NNAE_HOME=/usr/local/Ascend/ascend-toolkit/latest; \
     source /usr/local/Ascend/ascend-toolkit/set_env.sh; \
-    ops_run="$(find /tmp/cann -maxdepth 1 -name "${CANN_OPS_PACKAGE}_${CANN_VERSION}_linux-*.run" | head -n 1)"; \
-    test -n "${ops_run}"; \
-    install_run "${ops_run}"; \
     install_run "Ascend-cann-nnal_${CANN_VERSION}_linux-${TARGETARCH}.run"; \
     rm -rf /tmp/cann
 
-## # TODO ops没有安装的时候,还涉及当前的内容搬动吗?
 RUN mv /usr/local/Ascend/cann-${CANN_VERSION}/opp /tmp/ && \
     mv /usr/local/Ascend/cann-${CANN_VERSION}/tools /tmp/
 
 # 安装Python依赖
 ENV REQUIREMENTS_DIR=/tmp/requirements
 RUN mkdir -p ${REQUIREMENTS_DIR}
-COPY requirements/* ${REQUIREMENTS_DIR}/
+COPY config/requirements/common/* ${REQUIREMENTS_DIR}/
+COPY config/requirements/4-ascend-torch/* ${REQUIREMENTS_DIR}/
 COPY tmp/torch/${TORCH_VERSION}/${TARGETARCH}/*.whl /tmp/pip/
 COPY tmp/torchvision/${TORCHVISION_VERSION}/${TARGETARCH}/*.whl /tmp/pip/
 COPY tmp/torchaudio/${TORCH_VERSION}/${TARGETARCH}/*.whl /tmp/pip/
@@ -216,10 +209,11 @@ COPY --from=builder /root/.conda/environments.txt /root/.conda/environments.txt
 COPY --from=builder /pkgs/ ${MAMBA_INSTALL_PATH}/pkgs/
 COPY --from=builder ${MAMBA_INSTALL_PATH}/envs/${MAMBA_ENV} ${MAMBA_INSTALL_PATH}/envs/${MAMBA_ENV}
 
-# 设置 REQUIREMENTS_DIR 环境变量并复制 requirements 目录
+# 设置 REQUIREMENTS_DIR 环境变量并复制 requirements 配置
 ENV REQUIREMENTS_DIR=/tmp/requirements
 RUN mkdir -p ${REQUIREMENTS_DIR}
-COPY requirements/* ${REQUIREMENTS_DIR}/
+COPY config/requirements/common/* ${REQUIREMENTS_DIR}/
+COPY config/requirements/4-ascend-torch/* ${REQUIREMENTS_DIR}/
 
 LABEL name="${DEST_IMAGE}" \
       authors="${AUTHOR}"

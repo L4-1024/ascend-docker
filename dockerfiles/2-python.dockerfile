@@ -35,6 +35,7 @@ ENV PATH=${MAMBA_INSTALL_PATH}/bin:${PATH} \
 RUN echo "export PATH=/opt/mamba/bin:${PATH}" >> /etc/profile.d/myenv.sh
 
 COPY --from=builder ${MAMBA_INSTALL_PATH} ${MAMBA_INSTALL_PATH}
+COPY config/scripts/materialize_conda_env_hooks.sh /usr/local/bin/materialize_conda_env_hooks.sh
 
 RUN echo 'always_copy: false' > ~/.condarc && \
     echo 'allow_softlinks: true' >> ~/.condarc && \
@@ -49,6 +50,7 @@ RUN echo 'always_copy: false' > ~/.condarc && \
     conda config --prepend channels https://mirrors.tuna.tsinghua.edu.cn/anaconda/cloud/conda-forge/ && \
     conda config --add channels https://mirrors.tuna.tsinghua.edu.cn/anaconda/pkgs/main/ && \
     conda config --add channels https://mirrors.tuna.tsinghua.edu.cn/anaconda/pkgs/r/ && \
+    chmod +x /usr/local/bin/materialize_conda_env_hooks.sh && \
     pip3 config set global.index https://mirrors.huaweicloud.com/repository/pypi && \
     pip3 config set global.index-url https://mirrors.huaweicloud.com/repository/pypi/simple && \
     pip3 config set global.trusted-host mirrors.huaweicloud.com

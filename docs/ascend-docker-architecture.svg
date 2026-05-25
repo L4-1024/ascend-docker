@@ -35,7 +35,7 @@
   <rect class="panel" x="30" y="30" width="410" height="355"/>
   <text class="panelTitle" x="55" y="65">发起端: ascend-docker 工作区</text>
   <rect class="box" x="55" y="90" width="170" height="64"/>
-  <text class="label" x="75" y="118">scripts/build.py</text>
+  <text class="label" x="75" y="118">build_system/cli/build.py</text>
   <text class="tiny" x="75" y="139">CLI 目标、架构、设备</text>
   <rect class="box" x="245" y="90" width="170" height="64"/>
   <text class="label" x="265" y="118">BuildContext</text>

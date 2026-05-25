@@ -106,39 +106,39 @@ options:
 #### 3.2.1 本地构建 amd64 架构的单个镜像层
 
 ```bash
-python scripts/build.py --arch amd64 4
+python -m build_system.cli.build --arch amd64 4
 ```
 
 #### 3.2.2 构建双架构（x86/arm64）镜像并推送
 
 ```bash
-python scripts/build.py npu
+python -m build_system.cli.build npu
 ```
 
 #### 3.2.3 构建特定设备类型的镜像
 
 ```bash
 # 构建 a2 设备的镜像
-python scripts/build.py --device a2 npu
+python -m build_system.cli.build --device a2 npu
 
 # 构建 a3 设备的镜像
-python scripts/build.py --device a3 npu
+python -m build_system.cli.build --device a3 npu
 
 # 构建 a5 设备的镜像
-python scripts/build.py --device a5 npu
+python -m build_system.cli.build --device a5 npu
 ```
 
 #### 3.2.4 构建指定版本的镜像
 
 ```bash
 # 构建 NPU 序列所有镜像层
-python scripts/build.py npu
+python -m build_system.cli.build npu
 
 # 构建特定版本的镜像
-python scripts/build.py 4 5 6
+python -m build_system.cli.build 4 5 6
 
 # 只查看构建计划、镜像名、Dockerfile、prepare步骤和buildx命令
-python scripts/build.py --dry-run --device a2 --arch amd64 npu
+python -m build_system.cli.build --dry-run --device a2 --arch amd64 npu
 ```
 
 ## 4. 构建流程详解
@@ -175,7 +175,7 @@ python scripts/build.py --dry-run --device a2 --arch amd64 npu
 默认命令：
 
 ```bash
-python scripts/build.py npu
+python -m build_system.cli.build npu
 ```
 
 会生成多架构构建：
@@ -187,8 +187,8 @@ docker buildx build --platform linux/amd64,linux/arm64 --push ...
 如果传入单架构：
 
 ```bash
-python scripts/build.py --arch amd64 npu
-python scripts/build.py --arch arm64 npu
+python -m build_system.cli.build --arch amd64 npu
+python -m build_system.cli.build --arch arm64 npu
 ```
 
 则生成单平台 `--load` 构建，适合本地调试。

@@ -8,8 +8,8 @@ import logging
 import os
 from typing import Any, Dict, List, Optional
 
-from config_loader import load_build_config
-from config_loader import load_config_data
+from build_system.config.loader import load_build_config
+from build_system.config.loader import load_config_data
 
 logger = logging.getLogger(__name__)
 

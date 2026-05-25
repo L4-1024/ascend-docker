@@ -10,7 +10,7 @@ ARG WORKSPACE_STAGE=/opt/ascend-workspace-stage
 SHELL ["mamba","run","-n","ascend-torch","/bin/bash", "-c"]
 ENV PATH=/opt/mamba/envs/ascend-torch/bin:${PATH}
 
-COPY requirements/* ${REQUIREMENTS_DIR}/
+COPY config/requirements/7-ascend-runtime-base/* ${REQUIREMENTS_DIR}/
 
 ## 配套模型验证运行环境
 ## TODO(cache-phase): move these reusable repository checkouts into config/artifacts/7-ascend-runtime-base
@@ -37,11 +37,11 @@ RUN mkdir -p "${WORKSPACE_STAGE}/thirdparty" && cd "${WORKSPACE_STAGE}/thirdpart
 
 
 ### 多版本的transformers安装
-# PYTHONPATH=/workspace/pipy-multi-version/transformers-4.57.6的使用
+# PYTHONPATH=/workspace/pypi-multi-version/transformers-4.57.6的使用
 ### 多版本的numpy安装
-# PYTHONPATH=/workspace/pipy-multi-version/numpy-1.26.4的使用
+# PYTHONPATH=/workspace/pypi-multi-version/numpy-1.26.4的使用
 RUN set -eux; \
-    mkdir -p "${WORKSPACE_STAGE}/pipy-multi-version"; \
+    mkdir -p "${WORKSPACE_STAGE}/pypi-multi-version"; \
     while IFS= read -r requirement; do \
         requirement="${requirement%%#*}"; \
         requirement="$(echo "$requirement" | xargs)"; \
@@ -57,7 +57,7 @@ RUN set -eux; \
                 ;; \
         esac; \
         uv pip install "$requirement" \
-            --target="${WORKSPACE_STAGE}/pipy-multi-version/${package}-${version}" \
+            --target="${WORKSPACE_STAGE}/pypi-multi-version/${package}-${version}" \
             --no-cache-dir; \
     done < "${REQUIREMENTS_DIR}/multi-version.txt"
 

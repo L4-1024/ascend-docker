@@ -8,10 +8,11 @@ import sys
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
-sys.path.insert(0, os.path.join(PROJECT_ROOT, "scripts"))
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
 
-from build_context import BuildContext
-from image_planner import log_filename
+from build_system.core.context import BuildContext
+from build_system.planning.image import log_filename
 
 def test_log_filename_generation():
     """测试日志文件名生成"""
@@ -44,10 +45,9 @@ def test_log_separation_benefit():
     print("  logs/")
     print("    - 1.log (共用镜像，不区分设备）")
     print("    - 2.log (共用 Python 基础层）")
-    print("    - 4-a2.log (a2 ascend-torch 设备层）")
-    print("    - 4-a3.log (a3 ascend-torch 设备层）")
-    print("    - 8-a2.log (a2 设备分叉层）")
-    print("    - 8-a3.log (a3 设备分叉层）")
+    print("    - 4.log (ascend-torch 共享层）")
+    print("    - 8-a2.log (a2 设备算子层）")
+    print("    - 8-a3.log (a3 设备算子层）")
     print("    - 9-a2.log (a2 推理基线层）")
     print("    - 9-a3.log (a3 推理基线层）")
     
@@ -76,12 +76,13 @@ if __name__ == "__main__":
         print("\n日志文件示例:")
         print("  - 1.log (ubuntu基础镜像）")
         print("  - 2.log (python环境）")
-        print("  - 4-a2.log (a2设备的ascend-torch）")
-        print("  - 4-a3.log (a3设备的ascend-torch）")
-        print("  - 8-a2.log (a2设备的ascend-infer）")
-        print("  - 8-a3.log (a3设备的ascend-infer）")
-        print("  - 9-a2.log (a2设备的ascend-latest）")
-        print("  - 9-a3.log (a3设备的ascend-latest）")
+        print("  - 4.log (ascend-torch共享层）")
+        print("  - 8-a2.log (a2设备的ascend-device）")
+        print("  - 8-a3.log (a3设备的ascend-device）")
+        print("  - 9-a2.log (a2设备的ascend-infer）")
+        print("  - 9-a3.log (a3设备的ascend-infer）")
+        print("  - 10-a2.log (a2设备的ascend-latest）")
+        print("  - 10-a3.log (a3设备的ascend-latest）")
         
     except AssertionError as e:
         print(f"\n✗ 测试失败: {e}")

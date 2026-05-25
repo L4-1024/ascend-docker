@@ -13,7 +13,7 @@
             "index": 2,
             "tag": "${DOCKER_TAG:-}"
         },
-        "device_variant": true
+        "device_variant": false
     },
     {
         "index": 5,
@@ -29,7 +29,7 @@
             "index": 4,
             "tag": "${DOCKER_TAG:-}"
         },
-        "device_variant": true
+        "device_variant": false
     },
     {
         "index": 6,
@@ -44,7 +44,7 @@
             "index": 5,
             "tag": "${DOCKER_TAG:-}"
         },
-        "device_variant": true
+        "device_variant": false
     },
     {
         "index": 7,
@@ -59,10 +59,22 @@
             "index": 6,
             "tag": "${DOCKER_TAG:-}"
         },
-        "device_variant": true
+        "device_variant": false
     },
     {
         "index": 8,
+        "name": "ascend-device",
+        "type": "npu",
+        "release_image": false,
+        "tag": "${DOCKER_TAG:-}",
+        "base": {
+            "index": 7,
+            "tag": "${DOCKER_TAG:-}"
+        },
+        "device_variant": true
+    },
+    {
+        "index": 9,
         "name": "ascend-infer",
         "type": "npu",
         "release_image": false,
@@ -72,13 +84,13 @@
             "PYTHON_VERSION": "${PYTHON_VERSION:-3.13}"
         },
         "base": {
-            "index": 7,
+            "index": 8,
             "tag": "${DOCKER_TAG:-}"
         },
         "device_variant": true
     },
     {
-        "index": 9,
+        "index": 10,
         "name": "ascend-latest",
         "type": "npu",
         "release_image": true,
@@ -98,7 +110,7 @@
             "PYTHON_VERSION": "${PYTHON_VERSION:-3.13}"
         },
         "base": {
-            "index": 8,
+            "index": 9,
             "tag": "${DOCKER_TAG:-}"
         },
         "device_variant": true

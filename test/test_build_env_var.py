@@ -6,11 +6,12 @@ import sys
 import json
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys.path.insert(0, os.path.join(PROJECT_ROOT, 'scripts'))
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
 
-from build_context import BuildContext
-from image_planner import get_build_args, get_dest_image
-from artifacts import resolve_env_var
+from build_system.core.context import BuildContext
+from build_system.planning.image import get_build_args, get_dest_image
+from build_system.artifacts.manager import resolve_env_var
 
 print("测试构建脚本中的环境变量解析功能:")
 print("=" * 70)

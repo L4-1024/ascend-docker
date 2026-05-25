@@ -11,7 +11,8 @@ ARG MINDSPEED_CORE_VERSION=26.0.0_core_r0.12.1
 ARG MINDIE_VERSION=place_holder
 
 RUN ls -l /opt/mamba/pkgs/ | awk '{print $6, $7, $8, $9}' | sort > /tmp/before_pkgs
-RUN conda create -n $MAMBA_MIND --clone $MAMBA_ENV
+RUN conda create -n $MAMBA_MIND --clone $MAMBA_ENV && \
+    materialize_conda_env_hooks.sh "$MAMBA_MIND"
 SHELL ["mamba", "run", "-n", "ascend-mind", "/bin/bash", "-c"]
 
 COPY tmp/mindie_sd/${MINDIE_VERSION}/${TARGETARCH}/mindiesd-*.whl /tmp/

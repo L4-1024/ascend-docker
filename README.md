@@ -220,25 +220,27 @@ cd ascend-docker
 | `5` | ascend-mind 环境 |
 | `6` | ascend-agent 基础工具层 |
 | `7` | ascend runtime 基础层 |
-| `8` | ascend-infer 推理基线层 |
-| `9` | latest 增量补丁和最终发布层 |
-| `npu` | 全部 npu 镜像 (1,2,4,5,6,7,8,9) |
+| `8` | ascend-device 设备算子层 |
+| `9` | ascend-infer 推理基线层 |
+| `10` | latest 增量补丁和最终发布层 |
+| `npu` | 全部 npu 镜像 (1,2,4,5,6,7,8,9,10) |
 
-构建图按场景从 `config/layers/common.json`、`gpu.json`、`npu.json` 组合生成，`gpu` / `npu` 公共目标最终层由对应场景的发布层或最高层推导；完整依赖链由各层的 `base.index` 推导。设备和架构元数据集中在 `config/manifests/`。NPU 链路从第 4 层开始按设备分叉。下载元数据和源码产物缓存元数据按 Dockerfile 层拆分在 `config/artifacts/<layer>/download.json` 与 `build.json`，每层需要提前缓存的软件列表也从这两份元数据自动推导；全局配置在 `config/artifacts/global-config.json`。架构映射由 `config/manifests/architecture.json` 提供。第 9 层基于第 8 层做轻量 latest patch，用于快速落入日常遗漏的软件依赖。
+构建图按场景从 `config/layers/common.json`、`gpu.json`、`npu.json` 组合生成，`gpu` / `npu` 公共目标最终层由对应场景的发布层或最高层推导；完整依赖链由各层的 `base.index` 推导。设备和架构元数据集中在 `config/manifests/`。NPU 链路中第 4-7 层保持设备无关，第 8 层开始按设备分叉安装 CANN ops。下载元数据和源码产物缓存元数据按 Dockerfile 层拆分在 `config/artifacts/<layer>/download.json` 与 `build.json`，每层需要提前缓存的软件列表也从这两份元数据自动推导；全局配置在 `config/artifacts/global-config.json`。架构映射由 `config/manifests/architecture.json` 提供。第 10 层基于第 9 层做轻量 latest patch，用于快速落入日常遗漏的软件依赖。
 
-当前 artifact 到 1-9 层的映射如下，来源是 `config/artifacts/<layer>/download.json` 和 `build.json`：
+当前 artifact 到 1-10 层的映射如下，来源是 `config/artifacts/<layer>/download.json` 和 `build.json`：
 
 | 层 | Dockerfile | prepare artifacts |
 | --- | --- | --- |
 | 1 | `1-ubuntu.dockerfile` | `uv`, `rustup`, `nodejs` |
 | 2 | `2-python.dockerfile` | `miniforge` |
 | 3 | `3-cuda-torch.dockerfile` | 无 |
-| 4 | `4-ascend-torch.dockerfile` | `cann_common`, `cann_device_ops`, `torch`, `torchvision`, `torchaudio`, `diffusers`, `mindstudio_jupyter`, `torch_npu`, `onnxruntime_cann`, `torchvision_npu`, `torchcodec`, `yunchang` |
+| 4 | `4-ascend-torch.dockerfile` | `cann_common`, `torch`, `torchvision`, `torchaudio`, `diffusers`, `mindstudio_jupyter`, `torch_npu`, `onnxruntime_cann`, `torchvision_npu`, `torchcodec`, `yunchang` |
 | 5 | `5-ascend-mind.dockerfile` | `mindie_sd`, `mindspeed`, `mindspeed_mm` |
 | 6 | `6-ascend-agent.dockerfile` | `sii` |
 | 7 | `7-ascend-runtime-base.dockerfile` | 无 |
-| 8 | `8-ascend-infer.dockerfile` | `triton_ascend`, `sgl_kernel_npu`, `sglang`, `vllm`, `vllm_ascend`, `mindstudio_service_profiler` |
-| 9 | `9-ascend-latest.dockerfile` | 无 |
+| 8 | `8-ascend-device.dockerfile` | `cann_device_ops` |
+| 9 | `9-ascend-infer.dockerfile` | `triton_ascend`, `sgl_kernel_npu`, `sglang`, `vllm`, `vllm_ascend`, `mindstudio_service_profiler` |
+| 10 | `10-ascend-latest.dockerfile` | 无 |
 
 ## 目录结构
 
@@ -261,8 +263,9 @@ ascend-docker/
 │       │   ├── download/
 │       │   └── build/
 │       ├── ...
-│       ├── 8-ascend-infer/
-│       └── 9-ascend-latest/
+│       ├── 8-ascend-device/
+│       ├── 9-ascend-infer/
+│       └── 10-ascend-latest/
 ├── dockerfiles/               # Dockerfile
 │   ├── 1-ubuntu.dockerfile
 │   ├── 2-python.dockerfile
@@ -271,16 +274,17 @@ ascend-docker/
 │   ├── 5-ascend-mind.dockerfile
 │   ├── 6-ascend-agent.dockerfile
 │   ├── 7-ascend-runtime-base.dockerfile
-│   ├── 8-ascend-infer.dockerfile
-│   └── 9-ascend-latest.dockerfile
-├── scripts/                   # 构建脚本
-│   ├── build.py              # 主构建脚本
-│   ├── artifacts.py           # 构建前产物准备：二进制下载、源码 wheel 构建、缓存归一化
-│   ├── parallel_builder.py   # 并行构建
-│   ├── multi_device_builder.py
-│   ├── dependency_manager.py
-│   └── config_manager.py
-├── requirements/              # 依赖文件
+│   ├── 8-ascend-device.dockerfile
+│   ├── 9-ascend-infer.dockerfile
+│   └── 10-ascend-latest.dockerfile
+├── build_system/              # 镜像构建与软件缓存业务代码
+│   ├── cli/                  # CLI 入口和目标调度
+│   ├── core/                 # BuildContext 等核心上下文
+│   ├── config/               # 配置加载、校验和管理
+│   ├── artifacts/            # 软件缓存、下载和源码 wheel 预构建
+│   ├── planning/             # 依赖图、镜像命名和 buildx 命令规划
+│   └── execution/            # Docker 构建执行、多设备和并行调度
+├── config/requirements/       # 按镜像层划分的 Python 依赖配置
 ├── test/                      # 测试用例
 └── assets/                    # 资源文件
 ```

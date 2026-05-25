@@ -5,10 +5,10 @@ import os
 import re
 import json
 
-from config_loader import load_config_data as _load_config_data
-from config_loader import deep_merge_json_objects as _deep_merge_json_objects
-from config_loader import load_json_file as _load_json_file
-from config_loader import load_json_object_with_includes as _load_json_object_with_includes
+from build_system.config.loader import load_config_data as _load_config_data
+from build_system.config.loader import deep_merge_json_objects as _deep_merge_json_objects
+from build_system.config.loader import load_json_file as _load_json_file
+from build_system.config.loader import load_json_object_with_includes as _load_json_object_with_includes
 
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))

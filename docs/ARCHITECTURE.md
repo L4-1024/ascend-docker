@@ -33,7 +33,7 @@ ascend-docker 项目采用模块化、分层的架构设计，围绕昇腾硬件
 - **架构维度**：Docker `TARGETARCH` 使用 `amd64` 和 `arm64`；工具层通过 `config/manifests/architecture.json` 映射到 CPU 名称 `x86_64` / `aarch64`。Node 归档名、Rust target 等软件专属架构命名归属到对应下载脚本。
 - **设备维度**：`config/manifests/devices.json` 定义 `a2`、`a3`、`a5` 的 CANN ops 包名、SOC 版本、发布后缀和启用状态。
 
-默认不指定 `--arch` 时，`scripts/image_planner.py` 生成：
+默认不指定 `--arch` 时，`build_system/planning/image.py` 生成：
 
 ```bash
 docker buildx build --platform linux/amd64,linux/arm64 --push ...
@@ -53,8 +53,8 @@ docker buildx build --platform linux/amd64,linux/arm64 --push ...
 
 关键数据流如下：
 
-1. `scripts/build.py` 加载配置，`scripts/artifacts.py` 按 `prepare` 把 CANN、uv、rustup、Node、torch_npu、triton-ascend、源码构建 wheel 等产物准备到发起端 `tmp/`。
-2. `scripts/image_planner.py` 生成 `docker buildx build` 命令，构建上下文为项目根目录。
+1. `build_system/cli/build.py` 加载配置，`build_system/artifacts/manager.py` 按 `prepare` 把 CANN、uv、rustup、Node、torch_npu、triton-ascend、源码构建 wheel 等产物准备到发起端 `tmp/`。
+2. `build_system/planning/image.py` 生成 `docker buildx build` 命令，构建上下文为项目根目录。
 3. BuildKit 根据 Dockerfile、`.dockerignore` 和上下文内容获取 `COPY` 所需文件。
 4. `RUN` 在目标平台对应的 BuildKit 节点执行；`COPY tmp/...` 从传给 BuildKit 的 build context / content store 取文件并写入该节点的构建快照。
 5. 多架构构建时，amd64 和 arm64 子构建分别消费 `tmp/<artifact>/amd64/` 和 `tmp/<artifact>/arm64/`。
@@ -66,15 +66,15 @@ docker buildx build --platform linux/amd64,linux/arm64 --push ...
 
 ### 2.1 构建系统
 
-- **build.py**：CLI 入口层，负责参数解析、目标展开和构建策略选择
-- **build_context.py**：构建上下文层，集中管理项目路径、配置文件、软件清单缓存和由配置推导的目标组
-- **image_planner.py**：镜像规划层，负责镜像命名、基础镜像解析、构建参数和 Docker 命令生成
-- **build_runner.py**：构建执行层，负责依赖预下载、构建元信息输出、Docker 命令执行和日志落盘
-- **parallel_builder.py**：支持并行构建，提高构建效率
-- **multi_device_builder.py**：支持多设备类型的构建
-- **config_manager.py**：管理配置文件和环境变量
-- **dependency_manager.py**：管理构建依赖和设备专用分类，优先消费 `BuildContext`，旧入口仅作为薄适配层
-- **artifacts.py**：提供构建前的二进制下载、源码 wheel 构建、宿主机缓存和归一化路径能力；`artifacts.py` 承载具体实现
+- **build_system/cli/build.py**：CLI 入口层，负责参数解析、目标展开和构建策略选择
+- **build_system/core/context.py**：构建上下文层，集中管理项目路径、配置文件、软件清单缓存和由配置推导的目标组
+- **build_system/planning/image.py**：镜像规划层，负责镜像命名、基础镜像解析、构建参数和 Docker 命令生成
+- **build_system/execution/runner.py**：构建执行层，负责依赖预下载、构建元信息输出、Docker 命令执行和日志落盘
+- **build_system/execution/parallel.py**：支持并行构建，提高构建效率
+- **build_system/execution/multi_device.py**：支持多设备类型的构建
+- **build_system/config/manager.py**：管理配置文件和环境变量
+- **build_system/planning/dependencies.py**：管理构建依赖和设备专用分类，优先消费 `BuildContext`
+- **build_system/artifacts/manager.py**：提供构建前的二进制下载、源码 wheel 构建、宿主机缓存和归一化路径能力
 
 ### 2.2 配置系统
 
@@ -114,7 +114,7 @@ Artifact 到 Dockerfile 层的归属由 `config/artifacts/<layer>/download.json`
 
 - **dockerfiles/build-source-artifact.dockerfile**：工程级源码 wheel 构建器，负责在目标基础镜像、目标架构、目标 Python/CANN 环境中编译无法直接从 pip 稳定安装的 wheel。
 - **tmp/<artifact>/<version>/<arch>/<wheel>.whl**：源码构建产物的宿主机缓存路径。`arch` 使用 Docker `TARGETARCH` 值 `amd64` / `arm64`。设备专属源码 wheel 使用 `tmp/<artifact>/<version>/<arch>/<device>/<wheel>.whl`。
-- **prepare 中的 source artifact 步骤**：由配置层声明需要预构建的源码 wheel，`scripts/artifacts.py` 统一处理缓存命中、版本 wheel 复用和 Docker buildx 导出。新增源码构建产物应扩展通用表，而不是新增专用 Dockerfile。
+- **prepare 中的 source artifact 步骤**：由配置层声明需要预构建的源码 wheel，`build_system/artifacts/manager.py` 统一处理缓存命中、版本 wheel 复用和 Docker buildx 导出。新增源码构建产物应扩展通用表，而不是新增专用 Dockerfile。
 - **多架构构建约束**：x86/arm 的 wheel 都需要回写到发起构建的宿主机 `tmp` 目录，确保后续 build context 同时包含两个架构的缓存产物。
 
 ### 2.5 离线缓存命名规范

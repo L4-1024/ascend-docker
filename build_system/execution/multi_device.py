@@ -9,8 +9,8 @@ import os
 from typing import List, Callable, Dict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-from dependency_manager import classify_images_by_device
-from parallel_builder import build_parallel_with_dependencies
+from build_system.planning.dependencies import classify_images_by_device
+from build_system.execution.parallel import build_parallel_with_dependencies
 
 logger = logging.getLogger(__name__)
 

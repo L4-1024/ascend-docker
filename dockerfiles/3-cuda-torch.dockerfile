@@ -20,7 +20,7 @@ RUN wget https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86
 
 ENV REQUIREMENTS_DIR=/tmp/requirements
 RUN mkdir -p ${REQUIREMENTS_DIR}
-COPY requirements/* ${REQUIREMENTS_DIR}/
+COPY config/requirements/3-cuda-torch/* ${REQUIREMENTS_DIR}/
 
 RUN uv pip install torch==2.10.0 torchvision==0.25.0 torchaudio==2.10.0 --index-url https://download.pytorch.org/whl/cu130 --extra-index-url https://pypi.tuna.tsinghua.edu.cn/simple && \
     uv pip install -r ${REQUIREMENTS_DIR}/cuda.txt && \

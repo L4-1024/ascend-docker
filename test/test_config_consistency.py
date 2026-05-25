@@ -5,15 +5,14 @@ import os
 import re
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-sys_path = os.path.join(PROJECT_ROOT, "scripts")
 import sys
-if sys_path not in sys.path:
-    sys.path.insert(0, sys_path)
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
 
-from config_loader import load_config_data
-from build_context import BuildContext
-from artifacts import artifact_image_coordinates
-from artifacts import supported_prepare_steps
+from build_system.config.loader import load_config_data
+from build_system.core.context import BuildContext
+from build_system.artifacts.manager import artifact_image_coordinates
+from build_system.artifacts.manager import supported_prepare_steps
 
 config_dir = os.path.join(PROJECT_ROOT, 'config')
 
@@ -125,15 +124,15 @@ def check_layer_contracts():
         if config.get("device_variant", False)
     ]
 
-    if release_indices == ["9"]:
-        print("  ✓ 最终发布层唯一且为 index 9")
+    if release_indices == ["10"]:
+        print("  ✓ 最终发布层唯一且为 index 10")
     else:
-        print(f"  ✗ 最终发布层应唯一为 ['9']，当前为 {release_indices}")
+        print(f"  ✗ 最终发布层应唯一为 ['10']，当前为 {release_indices}")
         all_good = False
 
-    expected_device_variant_indices = ["4", "5", "6", "7", "8", "9"]
+    expected_device_variant_indices = ["8", "9", "10"]
     if device_variant_indices == expected_device_variant_indices:
-        print("  ✓ NPU 设备差异层为 index 4、5、6、7、8 和 9")
+        print("  ✓ NPU 设备差异层为 index 8、9 和 10")
     else:
         print(f"  ✗ 设备差异层应为 {expected_device_variant_indices}，当前为 {device_variant_indices}")
         all_good = False

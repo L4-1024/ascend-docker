@@ -9,7 +9,7 @@ import os
 from typing import List, Callable, Dict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
-from dependency_manager import topological_sort_with_levels
+from build_system.planning.dependencies import topological_sort_with_levels
 
 logger = logging.getLogger(__name__)
 

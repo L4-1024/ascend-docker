@@ -12,15 +12,15 @@ import time
 from contextlib import contextmanager
 from typing import Any, Dict, Iterable, Optional
 
-from build_context import BuildContext
-from image_planner import get_base_image
-from image_planner import extract_default_version
-from image_planner import get_dest_image
-from image_planner import ImageBuildPlan, create_image_build_plan
-from image_planner import MULTI_ARCH_PLATFORMS
-from artifacts import layer_artifact_report_rows
-from artifacts import prepare_build_dependencies
-from artifacts import resolve_env_var
+from build_system.core.context import BuildContext
+from build_system.planning.image import get_base_image
+from build_system.planning.image import extract_default_version
+from build_system.planning.image import get_dest_image
+from build_system.planning.image import ImageBuildPlan, create_image_build_plan
+from build_system.planning.image import MULTI_ARCH_PLATFORMS
+from build_system.artifacts.manager import layer_artifact_report_rows
+from build_system.artifacts.manager import prepare_build_dependencies
+from build_system.artifacts.manager import resolve_env_var
 
 logger = logging.getLogger(__name__)
 

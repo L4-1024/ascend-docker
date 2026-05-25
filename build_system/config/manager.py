@@ -10,9 +10,9 @@ import copy
 import logging
 from typing import Dict, List, Union
 
-from config_loader import load_build_config, load_config_data, load_json_file, replace_env_variables
-from config_validator import validate_build_config
-from artifacts import artifact_image_coordinates
+from build_system.config.loader import load_build_config, load_config_data, load_json_file, replace_env_variables
+from build_system.config.validator import validate_build_config
+from build_system.artifacts.manager import artifact_image_coordinates
 
 logger = logging.getLogger(__name__)
 

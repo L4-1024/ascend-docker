@@ -11,13 +11,13 @@ import os
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Union
 
-from config_loader import load_build_config
-from config_loader import load_config_data
-from config_validator import validate_build_config
-from artifacts import artifact_image_coordinates
-from artifacts import layer_artifact_build_args
-from artifacts import prepare_steps_for_layer
-from artifacts import resolve_env_var
+from build_system.config.loader import load_build_config
+from build_system.config.loader import load_config_data
+from build_system.config.validator import validate_build_config
+from build_system.artifacts.manager import artifact_image_coordinates
+from build_system.artifacts.manager import layer_artifact_build_args
+from build_system.artifacts.manager import prepare_steps_for_layer
+from build_system.artifacts.manager import resolve_env_var
 
 
 DEFAULT_REGISTRY = "swr.cn-north-4.myhuaweicloud.com/ascend-sact"

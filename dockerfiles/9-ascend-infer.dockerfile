@@ -24,11 +24,13 @@ ARG WORKSPACE=/workspace
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 ## 获取当前pkgs目录下的所有文件信息，后续使用作为增量对比
 RUN ls -l /opt/mamba/pkgs/ | awk '{print $6, $7, $8, $9}' | sort > /tmp/before_pkgs
-RUN conda create -p /opt/mamba/envs/${MAMBA_INFER} --clone /opt/mamba/envs/${MAMBA_ENV}
+RUN conda create -p /opt/mamba/envs/${MAMBA_INFER} --clone /opt/mamba/envs/${MAMBA_ENV} && \
+    materialize_conda_env_hooks.sh "/opt/mamba/envs/${MAMBA_INFER}"
 SHELL ["mamba","run","-n","ascend-infer","/bin/bash", "-c"]
 
-# Refresh requirements from current build context; base image may contain stale /tmp/requirements.
-COPY requirements/* ${REQUIREMENTS_DIR}/
+# Refresh infer requirements from current build context; base image may contain stale /tmp/requirements.
+COPY config/requirements/common/* ${REQUIREMENTS_DIR}/
+COPY config/requirements/9-ascend-infer/* ${REQUIREMENTS_DIR}/
 COPY tmp/triton_ascend/${TRITON_ASCEND_VERSION}/${TARGETARCH}/triton_ascend-*.whl /tmp/
 COPY tmp/sgl_kernel_npu/${SGL_KERNEL_NPU_VERSION}/${TARGETARCH}/deep_ep*.whl /tmp/
 COPY tmp/sgl_kernel_npu/${SGL_KERNEL_NPU_VERSION}/${TARGETARCH}/sgl_kernel_npu*.whl /tmp/
@@ -41,22 +43,38 @@ RUN uv pip install /tmp/triton_ascend-*.whl --no-cache-dir && \
     uv pip install -r ${REQUIREMENTS_DIR}/${MAMBA_INFER}.txt && \
     rm -f /tmp/triton_ascend-*.whl
 
-RUN sglang_wheel=$(find /tmp -maxdepth 1 -name 'sglang-*.whl' | head -n 1) && \
-    vllm_wheel=$(find /tmp -maxdepth 1 -name 'vllm-*.whl' | head -n 1) && \
-    uv pip install "${vllm_wheel}[audio]" --no-deps --no-cache-dir --target=/$WORKSPACE/vllm && \
-    uv pip install /tmp/vllm_ascend-*.whl --no-deps --no-cache-dir --target=/$WORKSPACE/vllm-ascend && \
-    uv pip install "${sglang_wheel}" --no-deps --no-cache-dir --target=/$WORKSPACE/sglang && \
-    uv pip install /tmp/mindstudio_service_profiler/*.whl --no-deps --no-cache-dir --target=/$WORKSPACE/mindstudio_service_profiler && \
-    uv pip install "${vllm_wheel}[audio]" /tmp/vllm_ascend-*.whl "${sglang_wheel}" /tmp/mindstudio_service_profiler/*.whl \
-        --exclude ${REQUIREMENTS_DIR}/exclude.txt \
-        --no-cache-dir && \
-    rm -f /tmp/sglang-*.whl /tmp/vllm-*.whl /tmp/vllm_ascend-*.whl /tmp/mindstudio_service_profiler/*.whl
+# Source-built inference wheels are prepared by the host cache step and consumed in one layer.
+RUN set -eux; \
+    mapfile -t exclude_packages < <(sed 's/#.*//' "${REQUIREMENTS_DIR}/exclude.txt" | xargs -r -n1 printf '%s\n'); \
+    exclude_args=(); \
+    for package in "${exclude_packages[@]}"; do exclude_args+=(--exclude "${package}"); done; \
+    sglang_wheel=$(find /tmp -maxdepth 1 -name 'sglang-*.whl' | head -n 1); \
+    vllm_wheel=$(find /tmp -maxdepth 1 -name 'vllm-*.whl' | head -n 1); \
+    test -n "${sglang_wheel}"; \
+    test -n "${vllm_wheel}"; \
+    uv pip install "${vllm_wheel}[audio]" --no-deps --no-cache-dir --target="${WORKSPACE}/vllm"; \
+    uv pip install /tmp/vllm_ascend-*.whl --no-deps --no-cache-dir --target="${WORKSPACE}/vllm-ascend"; \
+    uv pip install "${sglang_wheel}" --no-deps --no-cache-dir --target="${WORKSPACE}/sglang"; \
+    uv pip install /tmp/mindstudio_service_profiler/*.whl --no-deps --no-cache-dir --target="${WORKSPACE}/mindstudio_service_profiler"; \
+    uv pip install /tmp/deep_ep*.whl /tmp/sgl_kernel_npu*.whl --no-deps --no-cache-dir --target="${WORKSPACE}/sgl-kernel-npu"; \
+    uv pip install "${vllm_wheel}[audio]" "${exclude_args[@]}" --no-cache-dir; \
+    uv pip install /tmp/vllm_ascend-*.whl "${exclude_args[@]}" --no-cache-dir; \
+    uv pip install "${sglang_wheel}" "${exclude_args[@]}" --no-cache-dir; \
+    uv pip install /tmp/mindstudio_service_profiler/*.whl "${exclude_args[@]}" --no-cache-dir; \
+    uv pip install /tmp/deep_ep*.whl /tmp/sgl_kernel_npu*.whl "${exclude_args[@]}" --no-cache-dir; \
+    rm -f /tmp/sglang-*.whl /tmp/vllm-*.whl /tmp/vllm_ascend-*.whl /tmp/mindstudio_service_profiler/*.whl /tmp/deep_ep*.whl /tmp/sgl_kernel_npu*.whl && \
+    cd "$(python -m pip show deep-ep | grep -E '^Location:' | awk '{print $2}')" && ln -s deep_ep/deep_ep_cpp*.so
 
-# sgl-kernel-npu wheels are built by the host prepare step and cached under tmp for reuse.
-RUN uv pip install /tmp/deep_ep*.whl /tmp/sgl_kernel_npu*.whl --no-deps --no-cache-dir --target=/$WORKSPACE/sgl-kernel-npu && \
-    uv pip install /tmp/deep_ep*.whl --no-deps --no-cache-dir --exclude ${REQUIREMENTS_DIR}/exclude.txt  && \
-    rm -f /tmp/deep_ep*.whl /tmp/sgl_kernel_npu*.whl && \
-    cd "$(pip show deep-ep | grep -E '^Location:' | awk '{print $2}')" && ln -s deep_ep/deep_ep_cpp*.so
+RUN set -eux; \
+    python -m pip check > /tmp/ascend-infer-pip-check.log 2>&1 || true; \
+    cat /tmp/ascend-infer-pip-check.log; \
+    missing_requirements=$(grep 'which is not installed' /tmp/ascend-infer-pip-check.log | \
+        grep -v '^vllm-ascend .* requires memfabric-zbal, which is not installed\.$' || true); \
+    if [ -n "${missing_requirements}" ]; then \
+        echo "ascend-infer has missing Python dependencies:" >&2; \
+        echo "${missing_requirements}" >&2; \
+        exit 1; \
+    fi
 
 RUN mv /opt/mamba/envs/${MAMBA_INFER}/lib/python${PYTHON_VERSION}/site-packages/torch /torch
 
@@ -85,8 +103,6 @@ COPY --from=builder $WORKSPACE/sgl-kernel-npu $WORKSPACE/sgl-kernel-npu
 COPY --from=builder $WORKSPACE/vllm $WORKSPACE/vllm
 COPY --from=builder $WORKSPACE/vllm-ascend $WORKSPACE/vllm-ascend
 COPY --from=builder $WORKSPACE/mindstudio_service_profiler $WORKSPACE/mindstudio_service_profiler
-
-
 
 ##拷贝mamba的ascend-infer环境
 COPY --from=builder ${MAMBA_INSTALL_PATH}/envs/${MAMBA_INFER} ${MAMBA_INSTALL_PATH}/envs/${MAMBA_INFER}

@@ -93,15 +93,14 @@ import os
 import sys
 
 project_root, arch, device, list_only, *targets = sys.argv[1:]
-scripts_dir = os.path.join(project_root, "scripts")
-if scripts_dir not in sys.path:
-    sys.path.insert(0, scripts_dir)
+if project_root not in sys.path:
+    sys.path.insert(0, project_root)
 
-from build_context import BuildContext
-from build_runner import write_ascend_install_md
-from build import artifact_prepare_tasks
-from build import prepare_artifacts
-from artifacts import list_prepare_artifacts
+from build_system.core.context import BuildContext
+from build_system.execution.runner import write_ascend_install_md
+from build_system.cli.build import artifact_prepare_tasks
+from build_system.cli.build import prepare_artifacts
+from build_system.artifacts.manager import list_prepare_artifacts
 
 context = BuildContext(project_root)
 if not targets:

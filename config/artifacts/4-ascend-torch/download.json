@@ -13,19 +13,6 @@
             "url_template": "{download_base_url}/{package}"
         }
     },
-    "cann_device_ops": {
-        "method": "url",
-        "version": "${CANN_VERSION:-9.0.0}",
-        "cache_reuse": "device_bound",
-        "download_script": "4-ascend-torch/download/cann_device_ops.sh",
-        "required_globs": [
-            "{device_cann_ops_package}_{version}_linux-{cpu_arch}.run"
-        ],
-        "source": {
-            "base_url": "${CANN_DOWNLOAD_BASE_URL:-https://ascend-repo.obs.cn-east-2.myhuaweicloud.com/CANN/CANN%20{version}}",
-            "url_template": "{download_base_url}/{package}"
-        }
-    },
     "mindstudio_jupyter": {
         "method": "url",
         "version": "${MINDSTUDIO_JUPYTER_VERSION:-8.2.1}",

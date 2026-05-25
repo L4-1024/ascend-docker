@@ -14,28 +14,26 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import contextmanager
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
-PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
-if SCRIPT_DIR not in sys.path:
-    sys.path.insert(0, SCRIPT_DIR)
+PROJECT_ROOT = os.path.dirname(os.path.dirname(SCRIPT_DIR))
 
-from build_context import BuildContext
-from build_runner import build_single_image as run_single_image
-from dependency_manager import set_project_root
-from dependency_manager import topological_sort_with_levels
-from image_planner import extract_default_version
-from image_planner import create_image_build_plan
-from multi_device_builder import build_multi_device_parallel
-from parallel_builder import build_parallel_with_dependencies
-from artifacts import prepare_build_dependencies
-from artifacts import build_source_wheel_artifacts
-from artifacts import DEFAULT_SOURCE_ARTIFACT_BASE_IMAGE
-from artifacts import container_to_cpu_arch
-from artifacts import is_source_artifact_prepare_step
-from artifacts import resolve_env_var
-from artifacts import source_artifact_cache_reuse
-from artifacts import supported_cpu_arches
-from artifacts import DOWNLOAD_ARTIFACTS
-from artifacts import SOURCE_WHEEL_ARTIFACTS
+from build_system.core.context import BuildContext
+from build_system.execution.runner import build_single_image as run_single_image
+from build_system.planning.dependencies import set_project_root
+from build_system.planning.dependencies import topological_sort_with_levels
+from build_system.planning.image import extract_default_version
+from build_system.planning.image import create_image_build_plan
+from build_system.execution.multi_device import build_multi_device_parallel
+from build_system.execution.parallel import build_parallel_with_dependencies
+from build_system.artifacts.manager import prepare_build_dependencies
+from build_system.artifacts.manager import build_source_wheel_artifacts
+from build_system.artifacts.manager import DEFAULT_SOURCE_ARTIFACT_BASE_IMAGE
+from build_system.artifacts.manager import container_to_cpu_arch
+from build_system.artifacts.manager import is_source_artifact_prepare_step
+from build_system.artifacts.manager import resolve_env_var
+from build_system.artifacts.manager import source_artifact_cache_reuse
+from build_system.artifacts.manager import supported_cpu_arches
+from build_system.artifacts.manager import DOWNLOAD_ARTIFACTS
+from build_system.artifacts.manager import SOURCE_WHEEL_ARTIFACTS
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)

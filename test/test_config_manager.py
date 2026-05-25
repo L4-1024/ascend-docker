@@ -9,11 +9,10 @@ import unittest
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
-scripts_path = os.path.join(PROJECT_ROOT, "scripts")
-if scripts_path not in sys.path:
-    sys.path.insert(0, scripts_path)
+if PROJECT_ROOT not in sys.path:
+    sys.path.insert(0, PROJECT_ROOT)
 
-from config_manager import ConfigManager
+from build_system.config.manager import ConfigManager
 
 class TestConfigManager(unittest.TestCase):
     """测试配置管理器"""
@@ -40,9 +39,9 @@ class TestConfigManager(unittest.TestCase):
         self.assertEqual(self.config_manager.valid_index_types, set(self.config_manager.get_all_indices()))
         self.assertEqual(self.config_manager.get_public_targets(), ["gpu", "npu"])
         self.assertEqual(self.config_manager.get_public_target_indices("gpu"), ["1", "2", "3"])
-        self.assertEqual(self.config_manager.get_npu_targets(), ["1", "2", "4", "5", "6", "7", "8", "9"])
-        self.assertEqual(self.config_manager.get_device_variant_indices(), ["4", "5", "6", "7", "8", "9"])
-        self.assertEqual(self.config_manager.get_release_indices(), ["9"])
+        self.assertEqual(self.config_manager.get_npu_targets(), ["1", "2", "4", "5", "6", "7", "8", "9", "10"])
+        self.assertEqual(self.config_manager.get_device_variant_indices(), ["8", "9", "10"])
+        self.assertEqual(self.config_manager.get_release_indices(), ["10"])
     
     def test_get_software_info(self):
         """测试获取软件信息"""
