@@ -1787,6 +1787,14 @@ class TestBuildScript(unittest.TestCase):
         self.assertIn("PATH=$PATH:/usr/share/node-linux-${TARGETARCH}/bin:/usr/share/rust/bin", content)
         self.assertNotIn("rustup-init.sh", content)
 
+    def test_dockerignore_excludes_prepared_rust_docs(self):
+        """测试构建上下文不携带预制 Rust 文档目录"""
+        with open(os.path.join(_PROJECT_ROOT, ".dockerignore"), encoding="utf-8") as f:
+            content = f.read()
+
+        self.assertIn("!tmp/**/rust/", content)
+        self.assertIn("tmp/**/rust/share/doc/**", content)
+
     def test_node_runtime_is_prepared_in_ubuntu_layer(self):
         """测试 Node.js 运行时前移到 ubuntu 基础层"""
         with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "1-ubuntu.dockerfile"), encoding="utf-8") as f:
@@ -1871,6 +1879,72 @@ class TestBuildScript(unittest.TestCase):
             infer_content = f.read()
         self.assertNotIn("UV_HTTP_TIMEOUT=120", infer_content)
 
+    def test_image_info_is_only_copied_into_release_layer(self):
+        """测试镜像身份文件只写入最终 release 层"""
+        dockerfile_paths = sorted(glob.glob(os.path.join(_PROJECT_ROOT, "dockerfiles", "*.dockerfile")))
+        release_path = os.path.join(_PROJECT_ROOT, "dockerfiles", "9-ascend-latest.dockerfile")
+
+        with open(release_path, encoding="utf-8") as f:
+            release_content = f.read()
+        self.assertIn("COPY tmp/image.info /etc/Ascend/image.info", release_content)
+
+        for path in dockerfile_paths:
+            if path == release_path:
+                continue
+            with open(path, encoding="utf-8") as f:
+                content = f.read()
+            self.assertNotIn("COPY tmp/image.info /etc/Ascend/image.info", content, path)
+
+    def test_release_layer_exports_all_environment_freezes_after_activation(self):
+        """测试最终 release 层激活环境后统一导出依赖快照"""
+        with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "9-ascend-latest.dockerfile"), encoding="utf-8") as f:
+            content = f.read()
+
+        self.assertNotIn("ascend-infer-latest.txt", content)
+        self.assertNotIn("${MAMBA_INFER}-latest.txt", content)
+        self.assertIn("source /opt/mamba/bin/activate ${MAMBA_ENV}", content)
+        self.assertIn("source /opt/mamba/bin/activate ${MAMBA_MIND}", content)
+        self.assertIn("source /opt/mamba/bin/activate ${MAMBA_INFER}", content)
+        self.assertIn("uv pip list --format=freeze > /opt/requirements/${MAMBA_ENV}.txt", content)
+        self.assertIn("uv pip list --format=freeze > /opt/requirements/${MAMBA_MIND}.txt", content)
+        self.assertIn("uv pip list --format=freeze > /opt/requirements/${MAMBA_INFER}.txt", content)
+
+    def test_intermediate_npu_layers_do_not_export_environment_freezes(self):
+        """测试 NPU 中间层不写 /opt/requirements 依赖快照"""
+        for filename in (
+            "4-ascend-torch.dockerfile",
+            "5-ascend-mind.dockerfile",
+            "7-ascend-runtime-base.dockerfile",
+            "8-ascend-infer.dockerfile",
+        ):
+            with open(os.path.join(_PROJECT_ROOT, "dockerfiles", filename), encoding="utf-8") as f:
+                content = f.read()
+            self.assertNotIn("pip freeze", content, filename)
+            self.assertNotIn("/opt/requirements", content, filename)
+
+    def test_uv_install_run_blocks_clean_uv_cache(self):
+        """测试每个 uv pip install RUN 块都清理 uv 缓存"""
+        for path in sorted(glob.glob(os.path.join(_PROJECT_ROOT, "dockerfiles", "*.dockerfile"))):
+            with open(path, encoding="utf-8") as f:
+                content = f.read()
+
+            for block in re.findall(r"(?ms)^RUN .*?(?=^RUN |^COPY |^ARG |^ENV |^FROM |^LABEL |^SHELL |\\Z)", content):
+                if "uv pip install" not in block:
+                    continue
+                self.assertIn("uv cache clean", block, path)
+
+    def test_npm_install_run_blocks_clean_root_npm_cache(self):
+        """测试每个 npm install RUN 块都清理 /root/.npm 缓存"""
+        for path in sorted(glob.glob(os.path.join(_PROJECT_ROOT, "dockerfiles", "*.dockerfile"))):
+            with open(path, encoding="utf-8") as f:
+                content = f.read()
+
+            for block in re.findall(r"(?ms)^RUN .*?(?=^RUN |^COPY |^ARG |^ENV |^FROM |^LABEL |^SHELL |\\Z)", content):
+                if not re.search(r"\bnpm\s+(?:i|install)\b", block):
+                    continue
+                self.assertIn("npm cache clean --force", block, path)
+                self.assertIn("rm -rf /root/.npm", block, path)
+
     def test_pip_config_has_official_pypi_fallback(self):
         """测试 pip 配置保留官方 PyPI 兜底源"""
         with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "2-python.dockerfile"), encoding="utf-8") as f:
@@ -1916,6 +1990,19 @@ class TestBuildScript(unittest.TestCase):
         metadata_tail = (
             'COPY tmp/image.info /etc/Ascend/image.info\n'
             'COPY tmp/ascend_install.md /opt/ascend_install.md\n'
+            'LABEL name="${DEST_IMAGE}" \\\n'
+            '      authors="${AUTHOR}"'
+        )
+        release_metadata_tail = (
+            'COPY tmp/ascend_install.md /opt/ascend_install.md\n'
+            'COPY tmp/image.info /etc/Ascend/image.info\n\n'
+            'RUN mkdir -p /opt/requirements && \\\n'
+            '    source /opt/mamba/bin/activate ${MAMBA_ENV} && \\\n'
+            '    uv pip list --format=freeze > /opt/requirements/${MAMBA_ENV}.txt && \\\n'
+            '    source /opt/mamba/bin/activate ${MAMBA_MIND} && \\\n'
+            '    uv pip list --format=freeze > /opt/requirements/${MAMBA_MIND}.txt && \\\n'
+            '    source /opt/mamba/bin/activate ${MAMBA_INFER} && \\\n'
+            '    uv pip list --format=freeze > /opt/requirements/${MAMBA_INFER}.txt\n\n'
             'LABEL name="${DEST_IMAGE}" \\\n'
             '      authors="${AUTHOR}"'
         )
