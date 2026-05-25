@@ -16,8 +16,5 @@ peft
 # Audio loading and feature extraction utilities.
 librosa
 
-# Descript audio processing toolkit installed from source to avoid the old PyPI protobuf constraint.
-git+https://github.com/descriptinc/audiotools
-
 # Sequence/context parallel training helper used by diffusion or transformer workloads.
 yunchang

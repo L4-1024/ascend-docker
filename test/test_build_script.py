@@ -137,7 +137,7 @@ class TestBuildScript(unittest.TestCase):
             for config in context.config_data:
                 index = config.get("index")
 
-                expected_args = config.get("arg", {})
+                expected_args = context.get_device_build_params(index, "a2").get("arg", {})
                 plan = create_image_build_plan(context, index, arch="amd64", device="a2")
                 build_arg_values = [
                     plan.docker_cmd[i + 1]
@@ -212,7 +212,6 @@ class TestBuildScript(unittest.TestCase):
         self.assertEqual(
             plan["plans"][0]["prepare"],
             [
-                "triton_ascend",
                 "sgl_kernel_npu",
                 "sglang",
                 "vllm",
@@ -261,10 +260,12 @@ class TestBuildScript(unittest.TestCase):
             for task in tasks
             if task["cache_reuse"] == "project_bound"
         ]
+        self.assertIn(("x86_64", "audiotools"), project_bound_keys)
         self.assertIn(("x86_64", "mindspeed"), project_bound_keys)
         self.assertIn(("x86_64", "mindspeed_mm"), project_bound_keys)
         self.assertIn(("x86_64", "sglang"), project_bound_keys)
         self.assertIn(("x86_64", "vllm"), project_bound_keys)
+        self.assertNotIn(("aarch64", "audiotools"), project_bound_keys)
         self.assertNotIn(("aarch64", "mindspeed"), project_bound_keys)
         self.assertNotIn(("aarch64", "mindspeed_mm"), project_bound_keys)
         self.assertNotIn(("aarch64", "sglang"), project_bound_keys)
@@ -640,7 +641,7 @@ class TestBuildScript(unittest.TestCase):
         self.assertEqual(
             calls[:2],
             [
-                (("onnxruntime_cann", "torchvision_npu", "yunchang"), "x86_64", "a2"),
+                (("onnxruntime_cann", "torchvision_npu", "yunchang", "audiotools"), "x86_64", "a2"),
                 (("onnxruntime_cann", "torchvision_npu"), "aarch64", "a2"),
             ],
         )
@@ -999,6 +1000,7 @@ class TestBuildScript(unittest.TestCase):
 
         self.assertEqual(context.prepare_steps("1"), ["uv", "rustup", "nodejs"])
         self.assertEqual(context.prepare_steps("2"), ["miniforge"])
+        self.assertEqual(context.prepare_steps("3"), ["audiotools"])
         self.assertEqual(
             context.prepare_steps("4"),
             [
@@ -1010,9 +1012,11 @@ class TestBuildScript(unittest.TestCase):
                 "torchaudio",
                 "torchcodec",
                 "diffusers",
+                "triton_ascend",
                 "onnxruntime_cann",
                 "torchvision_npu",
                 "yunchang",
+                "audiotools",
             ],
         )
         self.assertEqual(context.prepare_steps("5"), ["mindie_sd", "mindspeed", "mindspeed_mm"])
@@ -1021,7 +1025,6 @@ class TestBuildScript(unittest.TestCase):
         self.assertEqual(
             context.prepare_steps("9"),
             [
-                "triton_ascend",
                 "sgl_kernel_npu",
                 "sglang",
                 "vllm",
@@ -1485,6 +1488,8 @@ class TestBuildScript(unittest.TestCase):
             infer_requirements = f.read()
         with open(os.path.join(_PROJECT_ROOT, "config", "requirements", "common", "exclude.txt"), encoding="utf-8") as f:
             common_excludes = f.read()
+        with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "4-ascend-torch.dockerfile"), encoding="utf-8") as f:
+            torch_dockerfile = f.read()
         with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "9-ascend-infer.dockerfile"), encoding="utf-8") as f:
             infer_dockerfile = f.read()
 
@@ -1492,7 +1497,7 @@ class TestBuildScript(unittest.TestCase):
         self.assertEqual(artifact["type"], "url")
         self.assertEqual(artifact["version"], "${TRITON_ASCEND_VERSION:-3.2.1}")
         self.assertEqual(artifact["cache_reuse"], "arch_bound")
-        self.assertEqual(artifact["download_script"], "9-ascend-infer/download/triton_ascend.sh")
+        self.assertEqual(artifact["download_script"], "4-ascend-torch/download/triton_ascend.sh")
         self.assertIn("mirrors.huaweicloud.com/ascend/repos/pypi/triton-ascend", artifact["download_url_template"])
         self.assertIn("manylinux_2_27_{cpu_arch}.manylinux_2_28_{cpu_arch}.whl", artifact["download_url_template"])
         self.assertEqual(
@@ -1500,8 +1505,11 @@ class TestBuildScript(unittest.TestCase):
             ["triton_ascend-{version}-cp313-cp313-manylinux_2_27_{cpu_arch}.manylinux_2_28_{cpu_arch}.whl"],
         )
         self.assertNotIn("triton-ascend==3.2.0", infer_requirements)
-        self.assertIn("COPY tmp/triton_ascend/${TRITON_ASCEND_VERSION}/${TARGETARCH}/triton_ascend-*.whl", infer_dockerfile)
-        self.assertIn("uv pip install /tmp/triton_ascend-*.whl", infer_dockerfile)
+        self.assertIn("COPY tmp/triton_ascend/${TRITON_ASCEND_VERSION}/${TARGETARCH}/triton_ascend-*.whl", torch_dockerfile)
+        self.assertIn("/tmp/triton_ascend-*.whl", torch_dockerfile)
+        self.assertIn("--exclude ${REQUIREMENTS_DIR}/exclude.txt --no-cache-dir", torch_dockerfile)
+        self.assertNotIn("COPY tmp/triton_ascend", infer_dockerfile)
+        self.assertNotIn("uv pip install /tmp/triton_ascend-*.whl", infer_dockerfile)
 
     def test_onnxruntime_cann_prepare_reuses_cached_wheel(self):
         """测试 onnxruntime-cann 源码构建产物缓存到宿主机 tmp 后复用"""
@@ -2169,6 +2177,7 @@ class TestBuildScript(unittest.TestCase):
         self.assertIn("| torch | download | pip_wheel | arch_bound | 2.11.0 | torch==2.11.0 |", content)
         self.assertIn("| torch_npu | download | url | arch_bound | 2.11.0rc3 |", content)
         self.assertIn("| onnxruntime_cann | source_wheel | source_wheel | arch_bound | 1.24.4 |", content)
+        self.assertIn("| audiotools | source_wheel | source_wheel | project_bound | latest | https://github.com/descriptinc/audiotools.git |", content)
 
     def test_latest_metadata_covers_full_npu_layer_chain(self):
         """测试第 10 层安装说明覆盖当前 NPU 镜像链的全部层"""
@@ -2328,6 +2337,7 @@ class TestBuildScript(unittest.TestCase):
         self.assertIn('"git", "clone"', source_build_dockerfile)
         self.assertIn("/usr/local/share/source-artifacts", source_build_dockerfile)
         self.assertIn("[source-artifact:{artifact}] failed during", source_build_dockerfile)
+        self.assertIn('"GIT_LFS_SKIP_SMUDGE", "1"', source_build_dockerfile)
         self.assertNotIn("INSTALL_CANN", source_build_dockerfile)
         self.assertNotIn("Ascend-cann-toolkit_", source_build_dockerfile)
         self.assertNotIn("Ascend-cann-nnal_", source_build_dockerfile)
@@ -2397,8 +2407,10 @@ class TestBuildScript(unittest.TestCase):
         self.assertIn("link_site_package vllm_ascend \"${WORKSPACE}/vllm-ascend\"", infer_dockerfile)
         self.assertIn("link_site_package sglang \"${WORKSPACE}/sglang\"", infer_dockerfile)
         self.assertIn("link_site_package ms_service_profiler \"${WORKSPACE}/mindstudio_service_profiler\"", infer_dockerfile)
+        self.assertIn('mkdir -p "${WORKSPACE}" "${WORKSPACE}/sgl-kernel-npu"', infer_dockerfile)
         self.assertIn("link_site_package deep_ep \"${WORKSPACE}/sgl-kernel-npu/deep_ep\"", infer_dockerfile)
         self.assertIn("link_site_package sgl_kernel_npu \"${WORKSPACE}/sgl-kernel-npu/sgl_kernel_npu\"", infer_dockerfile)
+        self.assertNotIn("link_site_package sgl-kernel-npu \"${WORKSPACE}/sgl-kernel-npu\"", infer_dockerfile)
         self.assertIn('exclude_file="${REQUIREMENTS_DIR}/exclude.txt"', infer_dockerfile)
         self.assertIn("export CARGO_REGISTRIES_CRATES_IO_PROTOCOL=sparse", infer_dockerfile)
         self.assertIn("export CARGO_HTTP_TIMEOUT=120", infer_dockerfile)
@@ -2497,12 +2509,29 @@ class TestBuildScript(unittest.TestCase):
         npu_requirements = read_requirement_closure("npu.txt")
 
         self.assertIn("uv pip install -r ${REQUIREMENTS_DIR}/cuda.txt", cuda_dockerfile)
-        self.assertIn("git+https://github.com/descriptinc/audiotools", cuda_requirements)
-        self.assertIn("git+https://github.com/descriptinc/audiotools", npu_requirements)
+        self.assertIn("COPY tmp/audiotools/${AUDIOTOOLS_VERSION}/descript_audiotools-*.whl /tmp/", cuda_dockerfile)
+        self.assertIn("uv pip install /tmp/descript_audiotools-*.whl --no-cache-dir", cuda_dockerfile)
+        self.assertNotIn("git+https://github.com/descriptinc/audiotools", cuda_requirements)
+        self.assertNotIn("git+https://github.com/descriptinc/audiotools", npu_requirements)
         self.assertNotIn("audiotool\n", cuda_requirements)
         self.assertNotIn("descript-audiotools==0.7.2", cuda_requirements)
         self.assertNotIn("descript-audiotools==0.7.2", npu_requirements)
         self.assertNotIn("uv pip install diffusers peft librosa audiotool yunchang", cuda_dockerfile)
+
+    def test_audiotools_is_built_from_source_artifact_cache(self):
+        """测试 audiotools 通过源码 wheel 缓存构建，镜像阶段只安装本地 wheel"""
+        artifact = SOURCE_WHEEL_ARTIFACTS["audiotools"]
+        with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "4-ascend-torch.dockerfile"), encoding="utf-8") as f:
+            torch_dockerfile = f.read()
+        with open(os.path.join(_PROJECT_ROOT, "config", "artifacts", "4-ascend-torch", "build", "audiotools.sh"), encoding="utf-8") as f:
+            build_script = f.read()
+
+        self.assertEqual(artifact["cache_reuse"], "project_bound")
+        self.assertEqual(artifact["repo"]["url"], "https://github.com/descriptinc/audiotools.git")
+        self.assertEqual(artifact["required_globs"], ["descript_audiotools-*.whl"])
+        self.assertIn("python -m pip wheel --no-deps -w \"${OUT_DIR}\" .", build_script)
+        self.assertIn("COPY tmp/audiotools/${AUDIOTOOLS_VERSION}/descript_audiotools-*.whl /tmp/", torch_dockerfile)
+        self.assertIn("/tmp/descript_audiotools-*.whl", torch_dockerfile)
 
     def test_agent_temp_exports_are_in_incremental_layer(self):
         """测试 agent 临时导出内容独立到增量层"""

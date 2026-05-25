@@ -11,7 +11,6 @@ ARG DEVICE=place_holder
 ARG VLLM_VERSION=place_holder
 ARG VLLM_ASCEND_VERSION=place_holder
 ARG SGLANG_VERSION=place_holder
-ARG TRITON_ASCEND_VERSION=3.2.1
 ARG SGL_KERNEL_NPU_VERSION=latest
 ARG MINDSTUDIO_SERVICE_PROFILER_VERSION=latest
 
@@ -31,7 +30,6 @@ SHELL ["mamba","run","-n","ascend-infer","/bin/bash", "-c"]
 # Refresh infer requirements from current build context; base image may contain stale /tmp/requirements.
 COPY config/requirements/common/* ${REQUIREMENTS_DIR}/
 COPY config/requirements/9-ascend-infer/* ${REQUIREMENTS_DIR}/
-COPY tmp/triton_ascend/${TRITON_ASCEND_VERSION}/${TARGETARCH}/triton_ascend-*.whl /tmp/
 COPY tmp/sgl_kernel_npu/${SGL_KERNEL_NPU_VERSION}/${TARGETARCH}/deep_ep*.whl /tmp/
 COPY tmp/sgl_kernel_npu/${SGL_KERNEL_NPU_VERSION}/${TARGETARCH}/sgl_kernel_npu*.whl /tmp/
 COPY tmp/sglang/${SGLANG_VERSION}/sglang-*.whl /tmp/
@@ -39,10 +37,8 @@ COPY tmp/vllm/${VLLM_VERSION}/vllm-*.whl /tmp/
 COPY tmp/vllm_ascend/${VLLM_ASCEND_VERSION}/${TARGETARCH}/${DEVICE}/vllm_ascend-*.whl /tmp/
 COPY tmp/mindstudio_service_profiler/${MINDSTUDIO_SERVICE_PROFILER_VERSION}/${TARGETARCH}/*.whl /tmp/mindstudio_service_profiler/
 
-RUN uv pip install /tmp/triton_ascend-*.whl --no-cache-dir --exclude ${REQUIREMENTS_DIR}/exclude.txt && \
-    uv pip install -r ${REQUIREMENTS_DIR}/${MAMBA_INFER}.txt --exclude ${REQUIREMENTS_DIR}/exclude.txt && \
-    uv cache clean && \
-    rm -f /tmp/triton_ascend-*.whl
+RUN uv pip install -r ${REQUIREMENTS_DIR}/${MAMBA_INFER}.txt --exclude ${REQUIREMENTS_DIR}/exclude.txt && \
+    uv cache clean
 
 # Source-built inference wheels are prepared by the host cache step and consumed in one layer.
 RUN set -eux; \

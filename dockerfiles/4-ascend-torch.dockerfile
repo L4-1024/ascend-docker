@@ -22,6 +22,8 @@ ARG MINDSTUDIO_JUPYTER_VERSION=place_holder
 ARG ONNXRUNTIME_CANN_VERSION=place_holder
 ARG TORCHCODEC_VERSION=place_holder
 ARG YUNCHANG_VERSION=latest
+ARG AUDIOTOOLS_VERSION=latest
+ARG TRITON_ASCEND_VERSION=3.2.1
 ARG PYTHON_VERSION=place_holder
 ARG MAMBA_ENV=place_holder
 ARG PACKAGE_SUFFIX=_linux-${TARGETARCH}.run \
@@ -129,8 +131,10 @@ COPY tmp/mindstudio_jupyter/${MINDSTUDIO_JUPYTER_VERSION}/${TARGETARCH}/mindstud
 COPY tmp/torchvision_npu/${TORCHVISION_VERSION}/${TARGETARCH}/torchvision_npu*.whl /tmp/
 COPY tmp/torchcodec/${TORCHCODEC_VERSION}/${TARGETARCH}/torchcodec-*.whl /tmp/
 COPY tmp/yunchang/${YUNCHANG_VERSION}/yunchang-*.whl /tmp/
+COPY tmp/audiotools/${AUDIOTOOLS_VERSION}/descript_audiotools-*.whl /tmp/
+COPY tmp/triton_ascend/${TRITON_ASCEND_VERSION}/${TARGETARCH}/triton_ascend-*.whl /tmp/
 
-RUN uv pip install /tmp/onnxruntime_cann-*.whl /tmp/torch_npu-*.whl /tmp/mindstudio_insight_jupyterlab-*.whl /tmp/torchvision_npu-*.whl /tmp/torchcodec-*.whl /tmp/yunchang-*.whl --no-cache-dir && \
+RUN uv pip install /tmp/onnxruntime_cann-*.whl /tmp/torch_npu-*.whl /tmp/mindstudio_insight_jupyterlab-*.whl /tmp/torchvision_npu-*.whl /tmp/torchcodec-*.whl /tmp/yunchang-*.whl /tmp/descript_audiotools-*.whl /tmp/triton_ascend-*.whl --exclude ${REQUIREMENTS_DIR}/exclude.txt --no-cache-dir && \
     uv cache clean && \
     rm -rf /tmp/*.whl
 

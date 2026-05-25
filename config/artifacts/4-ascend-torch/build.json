@@ -37,5 +37,17 @@
         "required_globs": [
             "yunchang-*.whl"
         ]
+    },
+    "audiotools": {
+        "version": "${AUDIOTOOLS_VERSION:-latest}",
+        "cache_reuse": "project_bound",
+        "repo": {
+            "url": "https://github.com/descriptinc/audiotools.git",
+            "depth": 1
+        },
+        "build_script": "4-ascend-torch/build/audiotools.sh",
+        "required_globs": [
+            "descript_audiotools-*.whl"
+        ]
     }
 }

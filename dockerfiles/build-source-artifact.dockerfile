@@ -101,6 +101,12 @@ def run_checked(args, artifact, phase, env=None):
         raise subprocess.CalledProcessError(result.returncode, args)
 
 
+def source_checkout_env():
+    env = os.environ.copy()
+    env.setdefault("GIT_LFS_SKIP_SMUDGE", "1")
+    return env
+
+
 def write_status(name, status, phase, message=""):
     status_path = os.path.join(status_root, f"{name}.json")
     with open(status_path, "w", encoding="utf-8") as f:
@@ -133,7 +139,7 @@ for item in manifest:
             clone_args.extend(["-b", item["ref"]])
         clone_args.extend([item["repo"], source_dir])
         phase = "clone"
-        run_checked(clone_args, name, phase)
+        run_checked(clone_args, name, phase, env=source_checkout_env())
 
         script = os.path.join(share_root, item["script"])
         phase = "chmod"

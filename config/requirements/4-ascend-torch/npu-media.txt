@@ -33,9 +33,6 @@ torchlibrosa
 # Audio loading, resampling, and feature extraction utilities.
 librosa==0.11.0
 
-# Descript audio processing toolkit installed from source to avoid the old PyPI protobuf constraint.
-# git+https://github.com/descriptinc/audiotools
-
 # Speech feature extraction utilities such as MFCC/filterbank features.
 python_speech_features
 

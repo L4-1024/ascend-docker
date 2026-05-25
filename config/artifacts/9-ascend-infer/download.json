@@ -1,14 +1,1 @@
-{
-    "triton_ascend": {
-        "method": "url",
-        "version": "${TRITON_ASCEND_VERSION:-3.2.1}",
-        "cache_reuse": "arch_bound",
-        "download_script": "9-ascend-infer/download/triton_ascend.sh",
-        "required_globs": [
-            "triton_ascend-{version}-cp313-cp313-manylinux_2_27_{cpu_arch}.manylinux_2_28_{cpu_arch}.whl"
-        ],
-        "source": {
-            "url_template": "https://mirrors.huaweicloud.com/ascend/repos/pypi/triton-ascend/triton_ascend-{version}-cp313-cp313-manylinux_2_27_{cpu_arch}.manylinux_2_28_{cpu_arch}.whl"
-        }
-    }
-}
+{}
