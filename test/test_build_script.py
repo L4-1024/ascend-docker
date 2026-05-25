@@ -1478,8 +1478,8 @@ class TestBuildScript(unittest.TestCase):
         self.assertEqual(artifact["required_globs"], ["torchvision-*.whl"])
 
     def test_triton_ascend_uses_local_cp313_wheel(self):
-        """测试 triton-ascend 通过源码预构建 cp313 wheel，而不是 PyPI 旧版本"""
-        artifact = SOURCE_WHEEL_ARTIFACTS["triton_ascend"]
+        """测试 triton-ascend 通过华为云镜像下载 cp313 wheel，而不是源码构建或 PyPI 旧版本"""
+        artifact = DOWNLOAD_ARTIFACTS["triton_ascend"]
 
         with open(requirement_file("ascend-infer.txt"), encoding="utf-8") as f:
             infer_requirements = f.read()
@@ -1488,13 +1488,17 @@ class TestBuildScript(unittest.TestCase):
         with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "9-ascend-infer.dockerfile"), encoding="utf-8") as f:
             infer_dockerfile = f.read()
 
-        self.assertNotIn("triton_ascend", DOWNLOAD_ARTIFACTS)
+        self.assertNotIn("triton_ascend", SOURCE_WHEEL_ARTIFACTS)
+        self.assertEqual(artifact["type"], "url")
         self.assertEqual(artifact["version"], "${TRITON_ASCEND_VERSION:-3.2.1}")
         self.assertEqual(artifact["cache_reuse"], "arch_bound")
-        self.assertEqual(artifact["source"]["url"], "https://gitcode.com/Ascend/triton-ascend.git")
-        self.assertEqual(artifact["source"]["ref"], "v{version}")
-        self.assertEqual(artifact["build_script"], "9-ascend-infer/build/triton_ascend.sh")
-        self.assertEqual(artifact["required_globs"], ["triton_ascend-*.whl"])
+        self.assertEqual(artifact["download_script"], "9-ascend-infer/download/triton_ascend.sh")
+        self.assertIn("mirrors.huaweicloud.com/ascend/repos/pypi/triton-ascend", artifact["download_url_template"])
+        self.assertIn("manylinux_2_27_{cpu_arch}.manylinux_2_28_{cpu_arch}.whl", artifact["download_url_template"])
+        self.assertEqual(
+            artifact["required_globs"],
+            ["triton_ascend-{version}-cp313-cp313-manylinux_2_27_{cpu_arch}.manylinux_2_28_{cpu_arch}.whl"],
+        )
         self.assertNotIn("triton-ascend==3.2.0", infer_requirements)
         self.assertIn("COPY tmp/triton_ascend/${TRITON_ASCEND_VERSION}/${TARGETARCH}/triton_ascend-*.whl", infer_dockerfile)
         self.assertIn("uv pip install /tmp/triton_ascend-*.whl", infer_dockerfile)

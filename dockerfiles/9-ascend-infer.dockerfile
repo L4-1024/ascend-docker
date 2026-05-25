@@ -39,8 +39,8 @@ COPY tmp/vllm/${VLLM_VERSION}/vllm-*.whl /tmp/
 COPY tmp/vllm_ascend/${VLLM_ASCEND_VERSION}/${TARGETARCH}/${DEVICE}/vllm_ascend-*.whl /tmp/
 COPY tmp/mindstudio_service_profiler/${MINDSTUDIO_SERVICE_PROFILER_VERSION}/${TARGETARCH}/*.whl /tmp/mindstudio_service_profiler/
 
-RUN uv pip install /tmp/triton_ascend-*.whl --no-cache-dir && \
-    uv pip install -r ${REQUIREMENTS_DIR}/${MAMBA_INFER}.txt && \
+RUN uv pip install /tmp/triton_ascend-*.whl --no-cache-dir --exclude ${REQUIREMENTS_DIR}/exclude.txt && \
+    uv pip install -r ${REQUIREMENTS_DIR}/${MAMBA_INFER}.txt --exclude ${REQUIREMENTS_DIR}/exclude.txt && \   
     uv cache clean && \
     rm -f /tmp/triton_ascend-*.whl
 
