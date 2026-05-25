@@ -40,7 +40,7 @@ COPY tmp/vllm_ascend/${VLLM_ASCEND_VERSION}/${TARGETARCH}/${DEVICE}/vllm_ascend-
 COPY tmp/mindstudio_service_profiler/${MINDSTUDIO_SERVICE_PROFILER_VERSION}/${TARGETARCH}/*.whl /tmp/mindstudio_service_profiler/
 
 RUN uv pip install /tmp/triton_ascend-*.whl --no-cache-dir --exclude ${REQUIREMENTS_DIR}/exclude.txt && \
-    uv pip install -r ${REQUIREMENTS_DIR}/${MAMBA_INFER}.txt --exclude ${REQUIREMENTS_DIR}/exclude.txt && \   
+    uv pip install -r ${REQUIREMENTS_DIR}/${MAMBA_INFER}.txt --exclude ${REQUIREMENTS_DIR}/exclude.txt && \
     uv cache clean && \
     rm -f /tmp/triton_ascend-*.whl
 
@@ -53,11 +53,6 @@ RUN set -eux; \
     vllm_wheel=$(find /tmp -maxdepth 1 -name 'vllm-*.whl' | head -n 1); \
     test -n "${sglang_wheel}"; \
     test -n "${vllm_wheel}"; \
-    uv pip install "${vllm_wheel}[audio]" --no-deps --no-cache-dir --target="${WORKSPACE}/vllm"; \
-    uv pip install /tmp/vllm_ascend-*.whl --no-deps --no-cache-dir --target="${WORKSPACE}/vllm-ascend"; \
-    uv pip install "${sglang_wheel}" --no-deps --no-cache-dir --target="${WORKSPACE}/sglang"; \
-    uv pip install /tmp/mindstudio_service_profiler/*.whl --no-deps --no-cache-dir --target="${WORKSPACE}/mindstudio_service_profiler"; \
-    uv pip install /tmp/deep_ep*.whl /tmp/sgl_kernel_npu*.whl --no-deps --no-cache-dir --target="${WORKSPACE}/sgl-kernel-npu"; \
     uv pip install "${vllm_wheel}[audio]" --exclude "${exclude_file}" --no-cache-dir; \
     uv pip install /tmp/vllm_ascend-*.whl --exclude "${exclude_file}" --no-cache-dir; \
     uv pip install "${sglang_wheel}" --exclude "${exclude_file}" --no-cache-dir; \
@@ -65,6 +60,18 @@ RUN set -eux; \
     uv pip install /tmp/deep_ep*.whl /tmp/sgl_kernel_npu*.whl --exclude "${exclude_file}" --no-cache-dir; \
     rm -f /tmp/sglang-*.whl /tmp/vllm-*.whl /tmp/vllm_ascend-*.whl /tmp/mindstudio_service_profiler/*.whl /tmp/deep_ep*.whl /tmp/sgl_kernel_npu*.whl && \
     cd "$(python -m pip show deep-ep | grep -E '^Location:' | awk '{print $2}')" && ln -s deep_ep/deep_ep_cpp*.so
+
+# TODO(remove-after-upstream-fix): vLLM Ascend 0.19.x still references the old
+# triton.language.extra.ascend.libdevice.pow path with triton-ascend 3.2.1.
+# Drop this install-time patch once vllm-ascend publishes the corrected path.
+RUN set -eux; \
+    site_packages="$(python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')"; \
+    pow_files="$(grep -RIl 'triton\.language\.extra\.ascend\.libdevice\.pow' "${site_packages}/vllm_ascend" || true)"; \
+    if [ -z "${pow_files}" ]; then \
+        echo "vllm-ascend pow patch target not found in site-packages install" >&2; \
+        exit 1; \
+    fi; \
+    printf '%s\n' "${pow_files}" | xargs sed -i 's/triton\.language\.extra\.ascend\.libdevice\.pow/triton.language.extra.libdevice.pow/g'
 
 RUN set -eux; \
     python -m pip check > /tmp/ascend-infer-pip-check.log 2>&1 || true; \
@@ -95,20 +102,34 @@ FROM ${BASE_IMAGE}
 
 ARG DEST_IMAGE=place_holder \
     AUTHOR=place_holder \
+    MAMBA_INSTALL_PATH=/opt/mamba \
     MAMBA_INFER=ascend-infer \
-    PYTHON_VERSION=place_holder
-
-## 拷贝ascend-infer三方软件安装包
-COPY --from=builder $WORKSPACE/sglang $WORKSPACE/sglang
-COPY --from=builder $WORKSPACE/sgl-kernel-npu $WORKSPACE/sgl-kernel-npu
-COPY --from=builder $WORKSPACE/vllm $WORKSPACE/vllm
-COPY --from=builder $WORKSPACE/vllm-ascend $WORKSPACE/vllm-ascend
-COPY --from=builder $WORKSPACE/mindstudio_service_profiler $WORKSPACE/mindstudio_service_profiler
+    PYTHON_VERSION=place_holder \
+    WORKSPACE=/workspace
 
 ##拷贝mamba的ascend-infer环境
 COPY --from=builder ${MAMBA_INSTALL_PATH}/envs/${MAMBA_INFER} ${MAMBA_INSTALL_PATH}/envs/${MAMBA_INFER}
 COPY --from=builder /torch/ /opt/mamba/envs/${MAMBA_INFER}/lib/python${PYTHON_VERSION}/site-packages/torch/
 COPY --from=builder /pkgs/ ${MAMBA_INSTALL_PATH}/pkgs/
+
+## 在 workspace 下保留常用推理软件入口，实际包只安装在 ascend-infer 的 site-packages 中
+RUN set -eux; \
+    site_packages="${MAMBA_INSTALL_PATH}/envs/${MAMBA_INFER}/lib/python${PYTHON_VERSION}/site-packages"; \
+    link_site_package() { \
+        package_path="${site_packages}/$1"; \
+        workspace_path="$2"; \
+        test -e "${package_path}"; \
+        rm -rf "${workspace_path}"; \
+        ln -s "${package_path}" "${workspace_path}"; \
+        test "$(readlink "${workspace_path}")" = "${package_path}"; \
+    }; \
+    mkdir -p "${WORKSPACE}" "${WORKSPACE}/sgl-kernel-npu"; \
+    link_site_package vllm "${WORKSPACE}/vllm"; \
+    link_site_package vllm_ascend "${WORKSPACE}/vllm-ascend"; \
+    link_site_package sglang "${WORKSPACE}/sglang"; \
+    link_site_package ms_service_profiler "${WORKSPACE}/mindstudio_service_profiler"; \
+    link_site_package deep_ep "${WORKSPACE}/sgl-kernel-npu/deep_ep"; \
+    link_site_package sgl_kernel_npu "${WORKSPACE}/sgl-kernel-npu/sgl_kernel_npu"
 
 LABEL name="${DEST_IMAGE}" \
       authors="${AUTHOR}"

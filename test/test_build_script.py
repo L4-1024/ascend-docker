@@ -1796,6 +1796,33 @@ class TestBuildScript(unittest.TestCase):
         with open(os.path.join(_PROJECT_ROOT, "config", "artifacts", "9-ascend-infer", "build", "vllm_ascend.sh"), encoding="utf-8") as f:
             vllm_ascend_script = f.read()
         self.assertIn("s/^memfabric_hybrid$/memfabric-zbal==1.1.0/", vllm_ascend_script)
+        self.assertIn("s/^memcache_hybrid$/# skipped for cp313 base image: memcache_hybrid/", vllm_ascend_script)
+
+    def test_vllm_ascend_does_not_patch_triton_libdevice_pow_during_source_build(self):
+        """测试 vllm-ascend 源码构建阶段不修改源码 pow 路径。"""
+        with open(os.path.join(_PROJECT_ROOT, "config", "artifacts", "9-ascend-infer", "build", "vllm_ascend.sh"), encoding="utf-8") as f:
+            vllm_ascend_script = f.read()
+
+        self.assertNotIn("triton\\.language\\.extra\\.ascend\\.libdevice\\.pow", vllm_ascend_script)
+        self.assertNotIn("triton.language.extra.ascend.libdevice.pow", vllm_ascend_script)
+
+    def test_vllm_ascend_patches_triton_libdevice_pow_path_in_site_packages(self):
+        """测试 vllm-ascend 安装到 site-packages 后再修正 triton libdevice pow 路径。"""
+        with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "9-ascend-infer.dockerfile"), encoding="utf-8") as f:
+            infer_dockerfile = f.read()
+
+        self.assertIn("TODO(remove-after-upstream-fix)", infer_dockerfile)
+        self.assertIn("vLLM Ascend 0.19.x", infer_dockerfile)
+        self.assertIn("python -c 'import sysconfig; print(sysconfig.get_path(\"purelib\"))'", infer_dockerfile)
+        self.assertIn('"${site_packages}/vllm_ascend"', infer_dockerfile)
+        self.assertIn("vllm-ascend pow patch target not found in site-packages install", infer_dockerfile)
+        self.assertIn(
+            "s/triton\\.language\\.extra\\.ascend\\.libdevice\\.pow/triton.language.extra.libdevice.pow/g",
+            infer_dockerfile,
+        )
+        install_block = infer_dockerfile.split("# Source-built inference wheels are prepared", 1)[1]
+        install_block = install_block.split("# TODO(remove-after-upstream-fix)", 1)[0]
+        self.assertNotIn("triton\\.language\\.extra\\.ascend\\.libdevice\\.pow", install_block)
 
     def test_ubuntu_uses_prepared_targetarch_uv_without_shell_branch(self):
         """测试 uv 架构选择前移到下载准备阶段"""
@@ -2343,31 +2370,35 @@ class TestBuildScript(unittest.TestCase):
         self.assertNotIn("git clone https://gitcode.com/tt0cool/MindStudio-Service-Profiler_xql.git", infer_dockerfile)
 
     def test_infer_cached_wheels_install_dependencies_in_conda_env(self):
-        """测试推理 wheel 的 workspace 副本无依赖，conda env 安装保留依赖解析。"""
+        """测试推理 wheel 只安装到 conda env，workspace 下保留软链接入口。"""
         with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "9-ascend-infer.dockerfile"), encoding="utf-8") as f:
             infer_dockerfile = f.read()
+        with open(os.path.join(_PROJECT_ROOT, "config", "layers", "npu.json"), encoding="utf-8") as f:
+            npu_layers = json.load(f)
 
-        self.assertIn('--target="${WORKSPACE}/vllm"', infer_dockerfile)
-        self.assertIn('--target="${WORKSPACE}/vllm-ascend"', infer_dockerfile)
-        self.assertIn('--target="${WORKSPACE}/sglang"', infer_dockerfile)
-        self.assertIn('--target="${WORKSPACE}/mindstudio_service_profiler"', infer_dockerfile)
-        self.assertIn('--target="${WORKSPACE}/sgl-kernel-npu"', infer_dockerfile)
-
-        first_env_install = 'uv pip install "${vllm_wheel}[audio]" --exclude "${exclude_file}"'
-        workspace_install_block = infer_dockerfile.split(first_env_install, 1)[0]
-        self.assertIn('uv pip install "${vllm_wheel}[audio]" --no-deps', workspace_install_block)
-        self.assertIn("uv pip install /tmp/vllm_ascend-*.whl --no-deps", workspace_install_block)
-        self.assertIn('uv pip install "${sglang_wheel}" --no-deps', workspace_install_block)
-        self.assertIn("uv pip install /tmp/mindstudio_service_profiler/*.whl --no-deps", workspace_install_block)
-
-        env_install_block = infer_dockerfile.split(first_env_install, 1)[1]
-        env_install_block = env_install_block.split("rm -f /tmp/sglang-*.whl", 1)[0]
-        self.assertNotIn("--no-deps", env_install_block)
+        self.assertNotIn("--target=\"${WORKSPACE}", infer_dockerfile)
+        self.assertNotIn("COPY --from=builder $WORKSPACE", infer_dockerfile)
         self.assertIn('uv pip install "${vllm_wheel}[audio]" --exclude "${exclude_file}" --no-cache-dir', infer_dockerfile)
         self.assertIn('uv pip install /tmp/vllm_ascend-*.whl --exclude "${exclude_file}" --no-cache-dir', infer_dockerfile)
         self.assertIn('uv pip install "${sglang_wheel}" --exclude "${exclude_file}" --no-cache-dir', infer_dockerfile)
         self.assertIn('uv pip install /tmp/mindstudio_service_profiler/*.whl --exclude "${exclude_file}" --no-cache-dir', infer_dockerfile)
         self.assertIn('uv pip install /tmp/deep_ep*.whl /tmp/sgl_kernel_npu*.whl --exclude "${exclude_file}" --no-cache-dir', infer_dockerfile)
+        self.assertIn("MAMBA_INSTALL_PATH=/opt/mamba", infer_dockerfile)
+        self.assertIn("MAMBA_INFER=ascend-infer", infer_dockerfile)
+        self.assertIn(
+            'site_packages="${MAMBA_INSTALL_PATH}/envs/${MAMBA_INFER}/lib/python${PYTHON_VERSION}/site-packages"',
+            infer_dockerfile,
+        )
+        latest_layer = next(layer for layer in npu_layers if layer["name"] == "ascend-latest")
+        self.assertEqual("${MAMBA_INFER:-ascend-infer}", latest_layer["arg"]["MAMBA_INFER"])
+        self.assertEqual("${PYTHON_VERSION:-3.13}", latest_layer["arg"]["PYTHON_VERSION"])
+        self.assertIn('test "$(readlink "${workspace_path}")" = "${package_path}"', infer_dockerfile)
+        self.assertIn("link_site_package vllm \"${WORKSPACE}/vllm\"", infer_dockerfile)
+        self.assertIn("link_site_package vllm_ascend \"${WORKSPACE}/vllm-ascend\"", infer_dockerfile)
+        self.assertIn("link_site_package sglang \"${WORKSPACE}/sglang\"", infer_dockerfile)
+        self.assertIn("link_site_package ms_service_profiler \"${WORKSPACE}/mindstudio_service_profiler\"", infer_dockerfile)
+        self.assertIn("link_site_package deep_ep \"${WORKSPACE}/sgl-kernel-npu/deep_ep\"", infer_dockerfile)
+        self.assertIn("link_site_package sgl_kernel_npu \"${WORKSPACE}/sgl-kernel-npu/sgl_kernel_npu\"", infer_dockerfile)
         self.assertIn('exclude_file="${REQUIREMENTS_DIR}/exclude.txt"', infer_dockerfile)
         self.assertIn("export CARGO_REGISTRIES_CRATES_IO_PROTOCOL=sparse", infer_dockerfile)
         self.assertIn("export CARGO_HTTP_TIMEOUT=120", infer_dockerfile)
@@ -2381,6 +2412,14 @@ class TestBuildScript(unittest.TestCase):
         self.assertEqual(1, infer_dockerfile.count("Source-built inference wheels are prepared"))
         self.assertIn("python -m pip check", infer_dockerfile)
         self.assertIn("which is not installed", infer_dockerfile)
+
+    def test_infer_dockerfile_has_no_trailing_whitespace(self):
+        """测试推理层 Dockerfile 不含会破坏续行的行尾空白。"""
+        with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "9-ascend-infer.dockerfile"), encoding="utf-8") as f:
+            lines = f.read().splitlines()
+
+        trailing = [index for index, line in enumerate(lines, 1) if line.rstrip() != line]
+        self.assertEqual([], trailing)
 
     def test_npu_requirements_are_grouped_by_build_use(self):
         """测试 npu 只作为 NPU 共享依赖入口，实际包按用途拆分"""
