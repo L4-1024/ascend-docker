@@ -97,8 +97,7 @@
         "release": {
             "name": "ascend-{device}-ubuntu",
             "tags": [
-                "${GLOBAL_TAG}",
-                "latest"
+                "${GLOBAL_TAG}"
             ]
         },
         "contract": {
