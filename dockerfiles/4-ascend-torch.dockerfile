@@ -38,8 +38,9 @@ COPY tmp/cann_common/${CANN_VERSION}/${TARGETARCH}/${CANN_PREFIX}*${PACKAGE_SUFF
 ## 获取当前pkgs目录下的所有文件信息，后续使用作为增量对比
 RUN ls -l /opt/mamba/pkgs/ | awk '{print $6, $7, $8, $9}' | sort > /tmp/before_pkgs
 
-# 创建mamba环境并设置shell。基础镜像的 base 环境已锁定 Python 版本，克隆可避免重复联网求解。
-RUN mamba create -n $MAMBA_ENV --clone base -y && \
+# 创建mamba环境并设置shell。不要从 base 克隆；base prefix 是 /opt/mamba，
+# 其 pkgs 目录位于 prefix 内部，clone 时可能把软链接目标映射到 env-local pkgs。
+RUN mamba create -n $MAMBA_ENV python=${PYTHON_VERSION} -y && \
     materialize_conda_env_hooks.sh "$MAMBA_ENV" && \
     mamba clean -a -y
 

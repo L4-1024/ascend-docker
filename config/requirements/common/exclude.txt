@@ -76,11 +76,6 @@ torchvision
 # Torch-NPU is installed from the prepared local wheel and should not be resolved from PyPI dependencies.
 torch-npu
 
-# vLLM Ascend metadata can still require memfabric-zbal, but 1.1.0 only publishes
-# cp311 wheels in this image path. Runtime validation should decide when a cp313
-# compatible memfabric package can be enabled again.
-memfabric-zbal
-
 # Triton is controlled by the inference layer or excluded where incompatible with Ascend.
 triton
 

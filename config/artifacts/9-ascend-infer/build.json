@@ -47,6 +47,18 @@
             "vllm_ascend-*.whl"
         ]
     },
+    "memfabric_zbal": {
+        "version": "${MEMFABRIC_ZBAL_VERSION:-1.1.0}",
+        "cache_reuse": "arch_bound",
+        "repo": {
+            "url": "https://gitcode.com/Ascend/memfabric_hybrid.git",
+            "ref": "release/1.1"
+        },
+        "build_script": "9-ascend-infer/build/memfabric_zbal.sh",
+        "required_globs": [
+            "memfabric_zbal-*.whl"
+        ]
+    },
     "mindstudio_service_profiler": {
         "version": "${MINDSTUDIO_SERVICE_PROFILER_VERSION:-latest}",
         "cache_reuse": "arch_bound",

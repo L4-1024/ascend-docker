@@ -13,6 +13,7 @@ ARG VLLM_ASCEND_VERSION=place_holder
 ARG SGLANG_VERSION=place_holder
 ARG SGL_KERNEL_NPU_VERSION=latest
 ARG MINDSTUDIO_SERVICE_PROFILER_VERSION=latest
+ARG MEMFABRIC_ZBAL_VERSION=1.1.0
 
 
 ARG thirdparty_dir=/usr/local/Ascend/thirdparty
@@ -24,7 +25,8 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 ## 获取当前pkgs目录下的所有文件信息，后续使用作为增量对比
 RUN ls -l /opt/mamba/pkgs/ | awk '{print $6, $7, $8, $9}' | sort > /tmp/before_pkgs
 RUN conda create -p /opt/mamba/envs/${MAMBA_INFER} --clone /opt/mamba/envs/${MAMBA_ENV} && \
-    materialize_conda_env_hooks.sh "/opt/mamba/envs/${MAMBA_INFER}"
+    materialize_conda_env_hooks.sh "/opt/mamba/envs/${MAMBA_INFER}" && \
+    materialize_conda_site_package_symlinks.sh "/opt/mamba/envs/${MAMBA_INFER}"
 SHELL ["mamba","run","-n","ascend-infer","/bin/bash", "-c"]
 
 # Refresh infer requirements from current build context; base image may contain stale /tmp/requirements.
@@ -35,6 +37,7 @@ COPY tmp/sgl_kernel_npu/${SGL_KERNEL_NPU_VERSION}/${TARGETARCH}/sgl_kernel_npu*.
 COPY tmp/sglang/${SGLANG_VERSION}/sglang-*.whl /tmp/
 COPY tmp/vllm/${VLLM_VERSION}/vllm-*.whl /tmp/
 COPY tmp/vllm_ascend/${VLLM_ASCEND_VERSION}/${TARGETARCH}/${DEVICE}/vllm_ascend-*.whl /tmp/
+COPY tmp/memfabric_zbal/${MEMFABRIC_ZBAL_VERSION}/${TARGETARCH}/memfabric_zbal-*.whl /tmp/
 COPY tmp/mindstudio_service_profiler/${MINDSTUDIO_SERVICE_PROFILER_VERSION}/${TARGETARCH}/*.whl /tmp/mindstudio_service_profiler/
 
 RUN uv pip install -r ${REQUIREMENTS_DIR}/${MAMBA_INFER}.txt --exclude ${REQUIREMENTS_DIR}/exclude.txt && \
@@ -50,11 +53,13 @@ RUN set -eux; \
     test -n "${sglang_wheel}"; \
     test -n "${vllm_wheel}"; \
     uv pip install "${vllm_wheel}[audio]" --exclude "${exclude_file}" --no-cache-dir; \
+    uv pip install /tmp/memfabric_zbal-*.whl --exclude "${exclude_file}" --no-cache-dir; \
     uv pip install /tmp/vllm_ascend-*.whl --exclude "${exclude_file}" --no-cache-dir; \
-    uv pip install "${sglang_wheel}" --exclude "${exclude_file}" --no-cache-dir; \
+    uv pip install "${sglang_wheel}[all_npu]" --exclude "${exclude_file}" --no-cache-dir; \
+    python -c 'import cache_dit'; \
     uv pip install /tmp/mindstudio_service_profiler/*.whl --exclude "${exclude_file}" --no-cache-dir; \
     uv pip install /tmp/deep_ep*.whl /tmp/sgl_kernel_npu*.whl --exclude "${exclude_file}" --no-cache-dir; \
-    rm -f /tmp/sglang-*.whl /tmp/vllm-*.whl /tmp/vllm_ascend-*.whl /tmp/mindstudio_service_profiler/*.whl /tmp/deep_ep*.whl /tmp/sgl_kernel_npu*.whl && \
+    rm -f /tmp/sglang-*.whl /tmp/vllm-*.whl /tmp/vllm_ascend-*.whl /tmp/memfabric_zbal-*.whl /tmp/mindstudio_service_profiler/*.whl /tmp/deep_ep*.whl /tmp/sgl_kernel_npu*.whl && \
     cd "$(python -m pip show deep-ep | grep -E '^Location:' | awk '{print $2}')" && ln -s deep_ep/deep_ep_cpp*.so
 
 # TODO(remove-after-upstream-fix): vLLM Ascend 0.19.x still references the old
@@ -73,7 +78,7 @@ RUN set -eux; \
     python -m pip check > /tmp/ascend-infer-pip-check.log 2>&1 || true; \
     cat /tmp/ascend-infer-pip-check.log; \
     missing_requirements=$(grep 'which is not installed' /tmp/ascend-infer-pip-check.log | \
-        grep -Ev '^(vllm-ascend .* requires memfabric-zbal|te .* requires tornado|mindstudio-insight-jupyterlab .* requires (jupyterlab|tornado)|descript-audiotools .* requires (argbind|ffmpy|flatten-dict|julius|markdown2|pyloudnorm|pystoi|randomname|torch-stoi)|triton-ascend .* requires (pytest-xdist|triton)|xgrammar .* requires triton), which is not installed\.$' || true); \
+        grep -Ev '^(te .* requires tornado|mindstudio-insight-jupyterlab .* requires (jupyterlab|tornado)|descript-audiotools .* requires (argbind|ffmpy|flatten-dict|julius|markdown2|pyloudnorm|pystoi|randomname|torch-stoi)|triton-ascend .* requires (pytest-xdist|triton)|xgrammar .* requires triton), which is not installed\.$' || true); \
     if [ -n "${missing_requirements}" ]; then \
         echo "ascend-infer has missing Python dependencies:" >&2; \
         echo "${missing_requirements}" >&2; \

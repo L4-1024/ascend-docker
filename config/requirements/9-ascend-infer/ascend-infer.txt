@@ -13,7 +13,3 @@ outlines-core==0.2.11
 # Required by the Ascend te package in the cloned infer environment. Keep it
 # explicit so pip check catches real missing dependencies without hiding te.
 ml-dtypes
-
-# memfabric-zbal 1.1.0 only publishes cp311 wheels; skip it in the cp313 image path.
-# vLLM Ascend is built from the local patched wheel without the stale memfabric_hybrid pin.
-# memfabric-zbal==1.1.0

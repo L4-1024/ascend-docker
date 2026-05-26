@@ -216,6 +216,7 @@ class TestBuildScript(unittest.TestCase):
                 "sglang",
                 "vllm",
                 "vllm_ascend",
+                "memfabric_zbal",
                 "mindstudio_service_profiler",
             ],
         )
@@ -1029,6 +1030,7 @@ class TestBuildScript(unittest.TestCase):
                 "sglang",
                 "vllm",
                 "vllm_ascend",
+                "memfabric_zbal",
                 "mindstudio_service_profiler",
             ],
         )
@@ -1787,24 +1789,42 @@ class TestBuildScript(unittest.TestCase):
         run_command.assert_not_called()
         self.assertIn("--progress=dot:giga", run_streaming_command.call_args.args[0])
 
-    def test_memfabric_zbal_is_skipped_for_cp313_layer(self):
-        """测试 cp313 推理层不安装缺少 cp313 wheel 的 memfabric 包"""
+    def test_memfabric_zbal_is_source_built_for_cp313_layer(self):
+        """测试 cp313 推理层从源码缓存安装 memfabric-zbal。"""
         with open(requirement_file("ascend-infer.txt"), encoding="utf-8") as f:
             infer_requirements = f.read()
         with open(os.path.join(_PROJECT_ROOT, "config", "requirements", "common", "exclude.txt"), encoding="utf-8") as f:
             common_excludes = f.read()
         with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "9-ascend-infer.dockerfile"), encoding="utf-8") as f:
             infer_dockerfile = f.read()
+        with open(os.path.join(_PROJECT_ROOT, "config", "artifacts", "9-ascend-infer", "build.json"), encoding="utf-8") as f:
+            infer_artifacts = json.load(f)
 
-        self.assertIn("# memfabric-zbal==1.1.0", infer_requirements)
+        self.assertNotIn("# memfabric-zbal==1.1.0", infer_requirements)
         self.assertNotIn("memfabric-hybrid", infer_requirements)
         self.assertIn("ml-dtypes", infer_requirements)
         self.assertIn("outlines-core==0.2.11", infer_requirements)
         self.assertIn("outlines-core", common_excludes)
+        self.assertNotIn("memfabric-zbal", common_excludes)
+        self.assertIn("memfabric_zbal", infer_artifacts)
+        self.assertEqual(infer_artifacts["memfabric_zbal"]["cache_reuse"], "arch_bound")
+        self.assertEqual(infer_artifacts["memfabric_zbal"]["repo"]["url"], "https://gitcode.com/Ascend/memfabric_hybrid.git")
+        self.assertEqual(infer_artifacts["memfabric_zbal"]["repo"]["ref"], "release/1.1")
+        self.assertIn("COPY tmp/memfabric_zbal/${MEMFABRIC_ZBAL_VERSION}/${TARGETARCH}/memfabric_zbal-*.whl /tmp/", infer_dockerfile)
+        self.assertIn('uv pip install /tmp/memfabric_zbal-*.whl --exclude "${exclude_file}" --no-cache-dir', infer_dockerfile)
+        self.assertIn("/tmp/memfabric_zbal-*.whl", infer_dockerfile)
+        self.assertNotIn("vllm-ascend .* requires memfabric-zbal", infer_dockerfile)
         with open(os.path.join(_PROJECT_ROOT, "config", "artifacts", "9-ascend-infer", "build", "vllm_ascend.sh"), encoding="utf-8") as f:
             vllm_ascend_script = f.read()
         self.assertIn("s/^memfabric_hybrid$/memfabric-zbal==1.1.0/", vllm_ascend_script)
         self.assertIn("s/^memcache_hybrid$/# skipped for cp313 base image: memcache_hybrid/", vllm_ascend_script)
+        with open(os.path.join(_PROJECT_ROOT, "config", "artifacts", "9-ascend-infer", "build", "memfabric_zbal.sh"), encoding="utf-8") as f:
+            memfabric_zbal_script = f.read()
+        self.assertIn('cd "${SOURCE_DIR}/app/zbal/src/python"', memfabric_zbal_script)
+        self.assertIn("bfa3dadb40ad2e30d8805c448a70a03c63e813d0", memfabric_zbal_script)
+        self.assertIn("memfabric_zbal source ref drifted", memfabric_zbal_script)
+        self.assertIn("python setup.py bdist_wheel", memfabric_zbal_script)
+        self.assertIn("memfabric_zbal wheel does not match current Python ABI", memfabric_zbal_script)
 
     def test_vllm_ascend_does_not_patch_triton_libdevice_pow_during_source_build(self):
         """测试 vllm-ascend 源码构建阶段不修改源码 pow 路径。"""
@@ -2261,11 +2281,13 @@ class TestBuildScript(unittest.TestCase):
         self.assertIn("COPY config/scripts/materialize_conda_env_hooks.sh /usr/local/bin/materialize_conda_env_hooks.sh", python_dockerfile)
         self.assertIn("chmod +x /usr/local/bin/materialize_conda_env_hooks.sh", python_dockerfile)
 
-        torch_clone_block = torch_dockerfile.split("mamba create -n $MAMBA_ENV --clone base -y", 1)[1].split('SHELL ["mamba"', 1)[0]
+        torch_create_block = torch_dockerfile.split("mamba create -n $MAMBA_ENV python=${PYTHON_VERSION} -y", 1)[1].split('SHELL ["mamba"', 1)[0]
         mind_clone_block = mind_dockerfile.split("conda create -n $MAMBA_MIND --clone $MAMBA_ENV", 1)[1].split('SHELL ["mamba"', 1)[0]
         infer_clone_block = infer_dockerfile.split("conda create -p /opt/mamba/envs/${MAMBA_INFER} --clone /opt/mamba/envs/${MAMBA_ENV}", 1)[1].split('SHELL ["mamba"', 1)[0]
 
-        self.assertIn('materialize_conda_env_hooks.sh "$MAMBA_ENV"', torch_clone_block)
+        self.assertNotIn("--clone base", torch_dockerfile)
+        self.assertIn("python=${PYTHON_VERSION}", torch_dockerfile)
+        self.assertIn('materialize_conda_env_hooks.sh "$MAMBA_ENV"', torch_create_block)
         self.assertIn('materialize_conda_env_hooks.sh "$MAMBA_MIND"', mind_clone_block)
         self.assertIn('materialize_conda_env_hooks.sh "/opt/mamba/envs/${MAMBA_INFER}"', infer_clone_block)
         self.assertNotIn("readlink -f", torch_dockerfile + mind_dockerfile + infer_dockerfile)
@@ -2278,6 +2300,30 @@ class TestBuildScript(unittest.TestCase):
         self.assertIn("conda hook symlink target is missing", hook_script)
         self.assertIn('cp "$target" "$tmp_hook"', hook_script)
         self.assertIn('mv "$tmp_hook" "$hook"', hook_script)
+
+    def test_ascend_infer_materializes_external_site_package_symlinks(self):
+        """测试 ascend-infer 会固化 site-packages 中指向 env 外部的软链接。"""
+        with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "2-python.dockerfile"), encoding="utf-8") as f:
+            python_dockerfile = f.read()
+        with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "9-ascend-infer.dockerfile"), encoding="utf-8") as f:
+            infer_dockerfile = f.read()
+        script = os.path.join(_PROJECT_ROOT, "config", "scripts", "materialize_conda_site_package_symlinks.sh")
+        with open(script, encoding="utf-8") as f:
+            materialize_script = f.read()
+
+        self.assertIn(
+            "COPY config/scripts/materialize_conda_site_package_symlinks.sh /usr/local/bin/materialize_conda_site_package_symlinks.sh",
+            python_dockerfile,
+        )
+        self.assertIn("/usr/local/bin/materialize_conda_site_package_symlinks.sh", python_dockerfile)
+        infer_clone_block = infer_dockerfile.split("conda create -p /opt/mamba/envs/${MAMBA_INFER} --clone /opt/mamba/envs/${MAMBA_ENV}", 1)[1].split('SHELL ["mamba"', 1)[0]
+        self.assertIn('materialize_conda_site_package_symlinks.sh "/opt/mamba/envs/${MAMBA_INFER}"', infer_clone_block)
+
+        self.assertIn('find "$env_path"/lib/python*/site-packages', materialize_script)
+        self.assertIn('case "$target" in', materialize_script)
+        self.assertIn('"$env_path"/*)', materialize_script)
+        self.assertIn('cp -a "$target" "$tmp_path"', materialize_script)
+        self.assertIn("site-packages symlink target is missing", materialize_script)
 
     def test_cloned_conda_envs_do_not_run_redundant_python_version_assertions(self):
         """测试 clone 环境后不再额外启动 Python 做版本断言。"""
@@ -2309,6 +2355,27 @@ class TestBuildScript(unittest.TestCase):
             self.assertFalse(os.path.islink(hook_path))
             with open(hook_path, encoding="utf-8") as f:
                 self.assertEqual(f.read(), "export XML_CATALOG_FILES=/tmp/catalog\n")
+
+    def test_materialize_site_package_symlinks_script_replaces_external_links(self):
+        """测试公共脚本会把 site-packages 外部链接替换为普通文件。"""
+        script = os.path.join(_PROJECT_ROOT, "config", "scripts", "materialize_conda_site_package_symlinks.sh")
+        with tempfile.TemporaryDirectory() as tmpdir:
+            env_path = os.path.join(tmpdir, "envs", "ascend-infer")
+            site_packages = os.path.join(env_path, "lib", "python3.13", "site-packages")
+            package_file = os.path.join(tmpdir, "envs", "ascend-torch", "pkgs", "pycosat", "lib", "python3.13", "site-packages", "test_pycosat.py")
+            link_path = os.path.join(site_packages, "test_pycosat.py")
+
+            os.makedirs(site_packages)
+            os.makedirs(os.path.dirname(package_file))
+            with open(package_file, "w", encoding="utf-8") as f:
+                f.write("assert True\n")
+            os.symlink(package_file, link_path)
+
+            subprocess.run([script, env_path], check=True, text=True, capture_output=True)
+
+            self.assertFalse(os.path.islink(link_path))
+            with open(link_path, encoding="utf-8") as f:
+                self.assertEqual(f.read(), "assert True\n")
 
     def test_onnxruntime_cann_is_cached_for_ascend_torch_layer(self):
         """测试 onnxruntime-cann 源码构建产物归属在 ascend-torch 缓存 wheel"""
@@ -2372,6 +2439,7 @@ class TestBuildScript(unittest.TestCase):
         self.assertIn("COPY tmp/sglang/${SGLANG_VERSION}/sglang-*.whl", infer_dockerfile)
         self.assertIn("COPY tmp/vllm/${VLLM_VERSION}/vllm-*.whl", infer_dockerfile)
         self.assertIn("COPY tmp/vllm_ascend/${VLLM_ASCEND_VERSION}/${TARGETARCH}/${DEVICE}/vllm_ascend-*.whl", infer_dockerfile)
+        self.assertIn("COPY tmp/memfabric_zbal/${MEMFABRIC_ZBAL_VERSION}/${TARGETARCH}/memfabric_zbal-*.whl", infer_dockerfile)
         self.assertIn("COPY tmp/mindstudio_service_profiler/${MINDSTUDIO_SERVICE_PROFILER_VERSION}/${TARGETARCH}/*.whl", infer_dockerfile)
         self.assertNotIn("git clone https://gitcode.com/leland17/sgl-kernel-npu.git", infer_dockerfile)
         self.assertNotIn("git clone -b ${SGLANG_VERSION} https://gitcode.com/GitHub_Trending/sg/sglang.git", infer_dockerfile)
@@ -2389,8 +2457,10 @@ class TestBuildScript(unittest.TestCase):
         self.assertNotIn("--target=\"${WORKSPACE}", infer_dockerfile)
         self.assertNotIn("COPY --from=builder $WORKSPACE", infer_dockerfile)
         self.assertIn('uv pip install "${vllm_wheel}[audio]" --exclude "${exclude_file}" --no-cache-dir', infer_dockerfile)
+        self.assertIn('uv pip install /tmp/memfabric_zbal-*.whl --exclude "${exclude_file}" --no-cache-dir', infer_dockerfile)
         self.assertIn('uv pip install /tmp/vllm_ascend-*.whl --exclude "${exclude_file}" --no-cache-dir', infer_dockerfile)
-        self.assertIn('uv pip install "${sglang_wheel}" --exclude "${exclude_file}" --no-cache-dir', infer_dockerfile)
+        self.assertIn('uv pip install "${sglang_wheel}[all_npu]" --exclude "${exclude_file}" --no-cache-dir', infer_dockerfile)
+        self.assertIn("python -c 'import cache_dit'", infer_dockerfile)
         self.assertIn('uv pip install /tmp/mindstudio_service_profiler/*.whl --exclude "${exclude_file}" --no-cache-dir', infer_dockerfile)
         self.assertIn('uv pip install /tmp/deep_ep*.whl /tmp/sgl_kernel_npu*.whl --exclude "${exclude_file}" --no-cache-dir', infer_dockerfile)
         self.assertIn("MAMBA_INSTALL_PATH=/opt/mamba", infer_dockerfile)
