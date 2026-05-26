@@ -134,8 +134,15 @@ COPY tmp/yunchang/${YUNCHANG_VERSION}/yunchang-*.whl /tmp/
 COPY tmp/audiotools/${AUDIOTOOLS_VERSION}/descript_audiotools-*.whl /tmp/
 COPY tmp/triton_ascend/${TRITON_ASCEND_VERSION}/${TARGETARCH}/triton_ascend-*.whl /tmp/
 
-RUN uv pip install /tmp/onnxruntime_cann-*.whl /tmp/torch_npu-*.whl /tmp/mindstudio_insight_jupyterlab-*.whl /tmp/torchvision_npu-*.whl /tmp/torchcodec-*.whl /tmp/yunchang-*.whl /tmp/descript_audiotools-*.whl /tmp/triton_ascend-*.whl --exclude ${REQUIREMENTS_DIR}/exclude.txt --no-cache-dir && \
-    uv cache clean && \
+RUN python -m pip install --no-cache-dir --no-deps \
+      /tmp/onnxruntime_cann-*.whl \
+      /tmp/torch_npu-*.whl \
+      /tmp/mindstudio_insight_jupyterlab-*.whl \
+      /tmp/torchvision_npu-*.whl \
+      /tmp/torchcodec-*.whl \
+      /tmp/yunchang-*.whl \
+      /tmp/descript_audiotools-*.whl \
+      /tmp/triton_ascend-*.whl && \
     rm -rf /tmp/*.whl
 
 # 本层不再 clone 源码到 /workspace，但 runtime stage 仍会复制该目录；确保目录存在以避免 COPY --from=builder 失败。
