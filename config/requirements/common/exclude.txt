@@ -92,3 +92,5 @@ diffusers
 # wheel-backed release. SGLang 0.5.11 otherwise resolves an older sdist that
 # forces Docker-time Rust/Cargo builds.
 outlines-core
+
+protobuf
