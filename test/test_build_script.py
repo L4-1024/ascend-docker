@@ -2460,7 +2460,10 @@ class TestBuildScript(unittest.TestCase):
         self.assertIn('uv pip install /tmp/memfabric_zbal-*.whl --exclude "${exclude_file}" --no-cache-dir', infer_dockerfile)
         self.assertIn('uv pip install /tmp/vllm_ascend-*.whl --exclude "${exclude_file}" --no-cache-dir', infer_dockerfile)
         self.assertIn('uv pip install "${sglang_wheel}[all_npu]" --exclude "${exclude_file}" --no-cache-dir', infer_dockerfile)
-        self.assertIn("python -c 'import cache_dit'", infer_dockerfile)
+        self.assertIn(
+            'python -c \'import importlib.util; assert importlib.util.find_spec("cache_dit") is not None\'',
+            infer_dockerfile,
+        )
         self.assertIn('uv pip install /tmp/mindstudio_service_profiler/*.whl --exclude "${exclude_file}" --no-cache-dir', infer_dockerfile)
         self.assertIn('uv pip install /tmp/deep_ep*.whl /tmp/sgl_kernel_npu*.whl --exclude "${exclude_file}" --no-cache-dir', infer_dockerfile)
         self.assertIn("MAMBA_INSTALL_PATH=/opt/mamba", infer_dockerfile)

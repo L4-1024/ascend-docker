@@ -10,6 +10,17 @@ python -m pip install --no-cache-dir "cmake>=3.26" ninja pybind11 wheel
 cd "${SOURCE_DIR}/app/zbal/src/python"
 rm -rf build dist zbal.* ../../build ../../output
 python setup.py clean --all
+
+python - <<'PY'
+from pathlib import Path
+
+setup_py = Path("setup.py")
+text = setup_py.read_text()
+text = text.replace("-hno-unused-parameter", "-Wno-unused-parameter")
+text = text.replace("-lno-unused-function", "-Wno-unused-function")
+setup_py.write_text(text)
+PY
+
 python setup.py bdist_wheel
 
 wheel_path="$(find dist -maxdepth 1 -name 'memfabric_zbal-*.whl' | head -n 1)"

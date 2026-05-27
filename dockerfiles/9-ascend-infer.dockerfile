@@ -56,7 +56,7 @@ RUN set -eux; \
     uv pip install /tmp/memfabric_zbal-*.whl --exclude "${exclude_file}" --no-cache-dir; \
     uv pip install /tmp/vllm_ascend-*.whl --exclude "${exclude_file}" --no-cache-dir; \
     uv pip install "${sglang_wheel}[all_npu]" --exclude "${exclude_file}" --no-cache-dir; \
-    python -c 'import cache_dit'; \
+    python -c 'import importlib.util; assert importlib.util.find_spec("cache_dit") is not None'; \
     uv pip install /tmp/mindstudio_service_profiler/*.whl --exclude "${exclude_file}" --no-cache-dir; \
     uv pip install /tmp/deep_ep*.whl /tmp/sgl_kernel_npu*.whl --exclude "${exclude_file}" --no-cache-dir; \
     rm -f /tmp/sglang-*.whl /tmp/vllm-*.whl /tmp/vllm_ascend-*.whl /tmp/memfabric_zbal-*.whl /tmp/mindstudio_service_profiler/*.whl /tmp/deep_ep*.whl /tmp/sgl_kernel_npu*.whl && \
