@@ -1,26 +1,147 @@
 # FAQ
 
-当前文档主要记录镜像构建中的一些不断尝试中间过程（就像deepseek-r1修改论文发布其过程中证明的那些路径是不可行的），以及给出对应的解决方法。
+## 当前默认发布哪个镜像标签？
 
-### 问题1：mamba环境安装过程中，如何快速识别出增量的内容进行COPY复制层，以期减少docker层的大小。
-Mamba 本身就是 Conda 的 C++ 重写版本，核心包管理机制完全复用 Conda 的设计。
+当前 NPU 最终发布层是 `10-ascend-latest`，发布镜像格式是：
 
-整体安装mamba多环境安装过程是这样的，/opt/mamba/pkgs/目录：`存放所有下载过的、已经解压好的、完整的软件包本体`，是 Mamba 包管理的「核心仓库」，所有环境的包都依赖这个目录。
-- 全局共享：这个目录是所有 Mamba/Conda 环境共用的，不管你创建多少个虚拟环境（env），都不会重复下载相同的包；
-- 硬链接复用：你创建的每个虚拟环境里，lib/bin 目录下的包文件，本质都是 pkgs 目录中对应文件的「硬链接」（不是复制），所以多个环境共用同一个包，几乎不占额外磁盘空间；
-- 永不自动删除：pkgs 里的包文件，下载后会永久保存在这里，除非你手动执行清理命令，Mamba/Conda 不会主动删除，目的就是下次安装时直接复用，无需重新下载。
+```text
+swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-{device}-ubuntu:{tag}
+```
 
-在如下3个场景中会触发pkgs中的文件增量：
-1. 执行 mamba install xxx 安装新包
-2. 执行 mamba create -n 新环境名 创建新虚拟环境
-3. 执行 mamba update xxx 更新包
+`device` 支持 `a2`、`a3`、`a5`。默认 `tag` 来自 `config/artifacts/global-config.json` 的 `GLOBAL_TAG`，当前是 `v4.0`。`config/layers/npu.json` 当前只配置 `${GLOBAL_TAG}`，不再默认发布 `latest` 标签。
 
-而我们多环境构建构成中是涉及上述的场景，目标是要针对不同的环境识别出增量的内容，从而进行COPY复制层，以期减少docker层的大小。
+## NPU 构建链路是什么？
 
-方案1的整体思路是：基于pkgs文件夹的时间戳获取，然后递归检索pkgs内部同pkgs文件夹时间戳一致的文件，认为是某个环境的增量内容。该方案不足的是：
-- 基于docker缓存构建的时候，容易出现是某个环境的增量内容，但是时间戳和pkgs文件夹不一致
-- 基于时间戳的信息是基于`ls -l pkgs| awk '{print $6,$7,$8,$9}' `命令获取的，在对空格方面的处理上很容易导致潜在bug
+公共目标 `npu` 展开为：
 
-方案2调整的思路：在某个环境的镜像构建之前，先`ls -l /opt/mamba/pkgs/ | awk '{print $6, $7, $8, $9}' | sort > /tmp/before_pkgs`之前pkgs的内容，
-然后在构建该环境的镜像时，执行`ls -l /opt/mamba/pkgs/ | awk '{print $6, $7, $8, $9}' | sort > /tmp/after_pkgs`，
-最后对比`/tmp/before_pkgs`和`/tmp/after_pkgs`的差异，即可得到该环境的增量内容。该方案的适用性更好。
+```text
+1,2,4,5,6,7,8,9,10
+```
+
+其中 `1,2,4,5,6,7` 是跨 A2/A3/A5 共享层，`8,9,10` 是设备分叉层。第 8 层安装设备 CANN ops，第 9 层安装推理基线，第 10 层做轻量 release patch、刷新镜像元数据并导出最终 requirements 快照。
+
+## 为什么 CANN 被拆成 common 和 device ops？
+
+CANN toolkit 和 NNAL 在 A2/A3/A5 之间可复用，归属 `4-ascend-torch`，输入路径是：
+
+```text
+tmp/cann_common/${CANN_VERSION}/${TARGETARCH}/
+```
+
+设备 ops 随 A2/A3/A5 不同，归属 `8-ascend-device`，输入路径是：
+
+```text
+tmp/cann_device_ops/${CANN_VERSION}/${TARGETARCH}/${DEVICE}/${CANN_OPS_PACKAGE}_*.run
+```
+
+这样可以让大块公共 CANN 层跨设备复用，只把真正设备相关的 ops 放到较薄的设备层里。
+
+## 本地 `tmp/` 缓存必须放在哪里？
+
+Dockerfile 的 `COPY tmp/...` 读取的是发起构建机器上的 build context，不是远端 BuildKit 节点的本地磁盘。多架构构建前，amd64 和 arm64 所需产物都应由 `cache.sh` 或 `build_system/artifacts/manager.py` 准备到仓库根目录的 `tmp/` 下。
+
+典型路径包括：
+
+```text
+tmp/uv/${UV_VERSION}/${TARGETARCH}/
+tmp/torch_npu/${TORCH_NPU_VERSION}/${TARGETARCH}/
+tmp/triton_ascend/${TRITON_ASCEND_VERSION}/${TARGETARCH}/
+tmp/vllm_ascend/${VLLM_ASCEND_VERSION}/${TARGETARCH}/${DEVICE}/
+```
+
+## 为什么不在 Dockerfile 里直接下载或源码编译？
+
+当前工程采用两阶段设计：宿主机先准备可复用 artifact，Dockerfile 再从本地缓存 deterministic install。这样可以减少重复下载、避免源码编译反复消耗时间，并让 A2/A3/A5、amd64/arm64 尽量复用相同产物。
+
+新增大体积、网络敏感或源码构建的软件时，优先在 `config/artifacts/<layer>/download.json` 或 `build.json` 中声明，再由 Dockerfile 消费 `tmp/` 产物。
+
+## `requirements/10-ascend-latest/latest.txt` 怎么用？
+
+最终 release patch 文件支持按环境分段：
+
+```text
+[ascend-torch]
+package-for-torch
+
+[ascend-mind]
+package-for-mind
+
+[ascend-infer]
+package-for-infer
+
+[all]
+package-for-all-envs
+```
+
+没有分段的条目按 `[all]` 处理。安装完成后，第 10 层会集中导出：
+
+```text
+/opt/requirements/ascend-torch.txt
+/opt/requirements/ascend-mind.txt
+/opt/requirements/ascend-infer.txt
+```
+
+## `conda activate` 报 hook 文件不存在怎么办？
+
+这通常是 conda 环境被 clone 或分层复制后，`etc/conda/activate.d`、`deactivate.d` 下的 hook symlink 指向了不存在的包缓存文件。当前镜像构建中通过 `config/scripts/materialize_conda_env_hooks.sh` 在 `ascend-torch`、`ascend-mind`、`ascend-infer` 环境构建后把 hook symlink 实体化，避免运行时激活环境失败。
+
+如果排查旧镜像，可在容器内检查：
+
+```bash
+find /opt/mamba/envs/ascend-infer/etc/conda -xtype l -print
+```
+
+当前 Dockerfile 应在每个 clone 出来的环境后执行 `materialize_conda_env_hooks.sh`。
+
+## 为什么 `codex`、`node`、`omx` 在非登录命令里找不到？
+
+登录 shell 会读取 `/etc/profile.d/myenv.sh`，但非登录 SSH 命令、某些 CI 执行器或 `docker exec <cmd>` 不一定加载该文件。当前工程把 Node runtime 放在系统可检索路径，并通过基础层/agent 层配置常用工具路径。验证时可以分别检查：
+
+```bash
+bash -lc 'command -v codex node omx'
+sh -c 'command -v node || true'
+```
+
+需要稳定执行复杂命令时，建议使用登录 shell：
+
+```bash
+bash -lc 'codex --version'
+```
+
+## 如何选择构建 worker 数？
+
+默认 `--workers` 是 2，适合普通单机或不确定资源的场景。全设备发布构建建议使用 4，以便在共享层和设备层之间获得更好的吞吐，同时避免源码 wheel 构建、Docker buildx 和 registry push 同时把机器打满。
+
+示例：
+
+```bash
+python -m build_system.cli.build --device all --workers 4 npu
+```
+
+## 如何验证当前配置会构建什么？
+
+使用 dry-run 可以只看计划，不下载、不构建：
+
+```bash
+python -m build_system.cli.build --dry-run --device all --arch amd64 npu
+```
+
+当前预期是共享层 `1,2,4,5,6,7` 只构建一次，设备层 `8,9,10` 分别构建 A2/A3/A5，最终 release 镜像为 `ascend-a2-ubuntu:v4.0`、`ascend-a3-ubuntu:v4.0`、`ascend-a5-ubuntu:v4.0`。
+
+## 容器内如何做快速冒烟验证？
+
+第 10 层内置 `ascend-container-smoke`：
+
+```bash
+ascend-container-smoke
+ascend-container-smoke --json
+ascend-container-smoke --checks all
+```
+
+无 NPU 的 CI 或镜像扫描场景可以使用：
+
+```bash
+ascend-container-smoke --skip-device
+```
+
+`--skip-device` 只表示跳过需要可见 NPU 的检查，不代表真实设备验证通过。

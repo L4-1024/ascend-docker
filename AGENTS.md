@@ -22,9 +22,9 @@ Current layer targets:
 5. `5-ascend-mind`: training/framework layer. Owns MindIE, MindSpeed, MindSpeed-MM, and Ascend training/framework dependencies that build on `ascend-torch`. Keep generic torch/CANN dependencies in layer 4 unless this layer truly owns them.
 6. `6-ascend-agent`: shared agent tooling layer. Owns stable agent CLI/tooling setup such as hermes-agent, proxy/tunnel tooling, pm2, Codex/OMX, Claude Code, OpenCode, and `sii`. It should stay device-agnostic.
 7. `7-ascend-runtime-base`: shared runtime/validation layer. Owns model validation/runtime repositories, `npu-adapter`, temporary side-by-side package exports such as `transformers==4.57.6` and `numpy==1.26.4`, third-party model assets/tools, msmodelslim, and shared frozen requirement snapshots.
-8. `8-ascend-device`: thin device-specific CANN ops layer. Owns only normalized device-bound ops installation from `tmp/cann_device_ops/${CANN_VERSION}/${TARGETARCH}/${DEVICE}/ops.run`.
-9. `9-ascend-infer`: device-specific inference engine baseline. Owns vLLM Ascend, SGLang, triton-ascend from the prepared local cp313 wheel, infer-specific requirements, and SOC-specific runtime fixes. It should stay reusable and should not publish the final `latest` tag.
-10. `10-ascend-latest`: thin device-specific release patch layer. Owns day-to-day latest dependency fixes from `config/requirements/10-ascend-latest/latest.txt` and publishes `ascend-{device}-ubuntu:{tag}` plus `latest` without rebuilding the heavy infer stack.
+8. `8-ascend-device`: thin device-specific CANN ops layer. Owns only normalized device-bound ops installation from `tmp/cann_device_ops/${CANN_VERSION}/${TARGETARCH}/${DEVICE}/${CANN_OPS_PACKAGE}_*.run`.
+9. `9-ascend-infer`: device-specific inference engine baseline. Owns vLLM Ascend, SGLang, infer-specific requirements, and SOC-specific runtime fixes. It should stay reusable and should not publish the final release tag.
+10. `10-ascend-latest`: thin device-specific release patch layer. Owns day-to-day dependency fixes from `config/requirements/10-ascend-latest/latest.txt`, final image metadata, smoke-test packaging, and publishing `ascend-{device}-ubuntu:{tag}` without rebuilding the heavy infer stack.
 
 Keep changes focused on faster builds, smaller images, and maximum Docker layer reuse across devices.
 
@@ -35,7 +35,7 @@ Keep changes focused on faster builds, smaller images, and maximum Docker layer 
 - Dockerfiles must install CANN from local `.run` files copied from `tmp/cann_common/...` or `tmp/cann_device_ops/...`.
 - If a required CANN package already exists locally and is non-empty, tools should skip downloading it.
 - PyTorch in Ascend/NPU images is the CPU build. Keep the PyTorch CPU index in the uv configuration and do not switch NPU images to CUDA wheels.
-- Install `torch_npu` separately from the prepared offline wheel under `tmp/torch_npu/${TARGETARCH}/torch_npu-*.whl`.
+- Install `torch_npu` separately from the prepared offline wheel under `tmp/torch_npu/${TORCH_NPU_VERSION}/${TARGETARCH}/torch_npu-*.whl`.
 - Keep architecture-specific package selection in preparation scripts when possible; Dockerfiles should consume architecture-bound cache directories with valid original wheel filenames.
 - Keep architecture conversion centralized in `build_system/artifacts/manager.py`; do not reintroduce scattered `x86_64 -> amd64`, `aarch64 -> arm64`, or Node architecture conditionals.
 - Avoid adding new dependencies unless explicitly requested.
@@ -71,12 +71,12 @@ Keep changes focused on faster builds, smaller images, and maximum Docker layer 
 - Artifact metadata `cache_reuse` controls fanout: `project_bound` once per project/version, `arch_bound` once per CPU/container architecture, and `device_bound` once per architecture/device. Do not make shared heavy artifacts device-bound without evidence; doing so multiplies work across A2/A3/A5 and breaks the cache-reuse goal.
 - During `./build.sh` execution, artifact preparation should operate on the already-deduplicated `(artifact, arch, device)` task set. Do not call a whole layer's prepare list when only one pending artifact is being warmed, because that rechecks/rebuilds unrelated heavy artifacts.
 - Use these Dockerfile inputs:
-  - `tmp/uv/${TARGETARCH}/` for uv/uvx binaries.
-  - `tmp/torch_npu/${TARGETARCH}/torch_npu-*.whl` for torch-npu.
-  - `tmp/mindstudio_jupyter/${TARGETARCH}/mindstudio_insight_jupyterlab-*.whl` for MindStudio JupyterLab.
-  - `tmp/triton_ascend/${TARGETARCH}/triton_ascend-*.whl` for triton-ascend.
+  - `tmp/uv/${UV_VERSION}/${TARGETARCH}/` for uv/uvx binaries.
+  - `tmp/torch_npu/${TORCH_NPU_VERSION}/${TARGETARCH}/torch_npu-*.whl` for torch-npu.
+  - `tmp/mindstudio_jupyter/${MINDSTUDIO_JUPYTER_VERSION}/${TARGETARCH}/mindstudio_insight_jupyterlab-*.whl` for MindStudio JupyterLab.
+  - `tmp/triton_ascend/${TRITON_ASCEND_VERSION}/${TARGETARCH}/triton_ascend-*.whl` for triton-ascend.
   - `tmp/cann_common/${CANN_VERSION}/${TARGETARCH}/` for shared CANN toolkit/NNAL runfiles.
-  - `tmp/cann_device_ops/${CANN_VERSION}/${TARGETARCH}/${DEVICE}/ops.run` for device-specific CANN ops.
+  - `tmp/cann_device_ops/${CANN_VERSION}/${TARGETARCH}/${DEVICE}/${CANN_OPS_PACKAGE}_*.run` for device-specific CANN ops.
 - Do not put shell architecture branches in Dockerfiles when an architecture-bound cache path can be prepared by `build_system/artifacts/manager.py`.
 - For `TARGETARCH`, Dockerfile paths use Docker names: `amd64` and `arm64`.
 - For package download URLs and wheel names, use the central mapping helpers in `build_system/artifacts/manager.py` for CPU names such as `x86_64` and `aarch64`.
@@ -90,7 +90,7 @@ Keep changes focused on faster builds, smaller images, and maximum Docker layer 
 - Treat CANN toolkit, CANN nnal, PyTorch CPU wheels, `torch_npu`, and common Python dependencies as shared unless evidence shows a device-specific mutation.
 - Keep device-specific content limited to CANN ops packages, SOC-specific build flags, runtime metadata, and layer outputs that necessarily differ by `DEVICE`.
 - Layers 4, 5, 6, and 7 are shared across A2/A3/A5. Put reusable torch/framework/CLI/runtime dependencies before the thin device-bound layer.
-- Only layer 10 should set `release_image`/`release_latest` for the published `ascend-{device}-ubuntu` image; layer 9 is the reusable infer baseline.
+- Only layer 10 should set `release_image` for the published `ascend-{device}-ubuntu` image; layer 9 is the reusable infer baseline.
 - Avoid copying broad package directories when a normalized file path is enough.
 - Avoid rebuilding or reinstalling `config/requirements/4-ascend-torch/npu.txt` in later layers unless the behavior is explicitly needed.
 - When changing `device_variant` behavior, check the split config files under `config/`, `build_system/planning/dependencies.py`, `build_system/planning/image.py`, and the multi-device tests together.
@@ -103,7 +103,7 @@ Keep changes focused on faster builds, smaller images, and maximum Docker layer 
 - Avoid empty architecture-specific requirements files; use them only when an architecture has real package ownership that cannot be normalized through prepared wheels.
 - TorchCodec is installed from the prepared local wheel because arm64 has no matching published wheel for this stack; shared video packages such as `decord2==3.3.0` belong under `config/requirements/4-ascend-torch/npu-media.txt`.
 - `config/requirements/9-ascend-infer/ascend-infer.txt` uses `memfabric-zbal==1.1.0`; do not reintroduce `memfabric-hybrid`.
-- `triton-ascend` for Python 3.13 is installed from the prepared local cp313 wheel before `ascend-infer.txt`, not from the old PyPI pin.
+- `triton-ascend` for Python 3.13 is installed from the prepared local cp313 wheel in layer 4, not from the old PyPI pin.
 
 ## Build System Map
 
@@ -134,7 +134,7 @@ For Dockerfile behavior changes, add or update tests that inspect the Dockerfile
 
 - CANN is installed from local runfiles, not apt.
 - PyTorch CPU index remains configured for NPU images.
-- `torch_npu` is copied from the normalized target-arch wheel path.
+- `torch_npu` is copied from the normalized versioned target-arch wheel path.
 - `mindstudio_jupyter`, `triton_ascend`, and uv are copied from normalized target-arch paths.
 - Late NPU layers do not install general apt packages unless explicitly justified.
 - Architecture mapping remains centralized in `build_system/artifacts/manager.py`.
@@ -164,7 +164,7 @@ These notes capture practical fixes from the recent `CANN_VERSION=9.0.0`, `DOCKE
 ### CANN 9.0.0 Installation Rules
 
 - Do not use `apt-get install ascend-cann-*` in NPU Dockerfiles. CANN 9.0.0 deb `postinst` can invoke embedded `.run` installers and hang/fail around EULA/non-interactive configure.
-- Use local `.run` files from `tmp/cann${CANN_VERSION}/` and install with `bash <runfile> --install --force --nox11 --quiet --install-for-all`.
+- Use local `.run` files from `tmp/cann_common/${CANN_VERSION}/${TARGETARCH}/` and `tmp/cann_device_ops/${CANN_VERSION}/${TARGETARCH}/${DEVICE}/` and install with `bash <runfile> --install --force --nox11 --quiet --install-for-all`.
 - Install order matters: toolkit first, then device-bound ops, then NNAL.
 - Before installing NNAL, export/source toolkit environment so nested ATB checks pass:
   - `export ASCEND_TOOLKIT_HOME=/usr/local/Ascend/ascend-toolkit/latest`
@@ -197,7 +197,7 @@ These notes capture practical fixes from the recent `CANN_VERSION=9.0.0`, `DOCKE
   - patch cloned `requirements.txt` to skip stale self-pins for `torch`, `torchvision`, `torchaudio`, `torch-npu`, `triton-ascend`, `memfabric_hybrid`, and `memcache_hybrid`;
   - ensure build helpers such as `setuptools-scm`/`nanobind` are available if required;
   - use `uv pip install -e . --no-build-isolation`;
-  - if CMake hard-checks PyTorch `2.9.0` but the base intentionally has `2.10.0+cpu`, patch the cloned `CMakeLists.txt` check to allow the intended version and plan runtime validation of custom ops.
+  - if CMake hard-checks an older PyTorch version but the base intentionally has the current CPU PyTorch stack, patch the cloned `CMakeLists.txt` check to allow the intended version and plan runtime validation of custom ops.
 
 ### Layer 6/7: `6-ascend-agent.dockerfile` and `7-ascend-runtime-base.dockerfile`
 

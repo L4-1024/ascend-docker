@@ -1,10 +1,12 @@
-# 当前容器与 Dockerfile 对应关系及分层优化分析
+# 历史容器与 Dockerfile 对应关系及分层优化分析
+
+> 状态说明：本文是一次基于旧运行容器的诊断记录，用于保留问题来源、排查方法和优化思路。当前工程已经把 CANN common 放在共享 `4-ascend-torch`，把设备 ops 放到 `8-ascend-device`，把推理层放到 `9-ascend-infer`，最终 release patch 放到 `10-ascend-latest`；第 10 层也负责刷新 `/etc/Ascend/image.info`、`/opt/ascend_install.md` 并集中导出三个环境的最终 requirements 快照。因此下文提到的旧层号和已修复问题应按“历史诊断”理解，当前事实以 `README.md`、`docs/ARCHITECTURE.md`、`docs/BUILD_GUIDE.md` 和 Dockerfile 为准。
 
 ## 结论摘要
 
-本次分析的运行容器是一个 `amd64`、A2、`v4.0` 系列镜像环境。镜像内 `/opt/ascend_install.md` 指向最终发布镜像 `swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.0`，并且已经存在 `ascend-torch`、`ascend-mind`、`ascend-infer` 三个 conda 环境和 `ascend-infer-latest` freeze 快照。
+本次历史分析的运行容器是一个 `amd64`、A2、`v4.0` 系列镜像环境。镜像内 `/opt/ascend_install.md` 指向最终发布镜像 `swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.0`，并且已经存在 `ascend-torch`、`ascend-mind`、`ascend-infer` 三个 conda 环境和当时的 latest freeze 快照。
 
-整体上，Ubuntu 24.04、Python 3.13.13、uv 0.9.13、CANN 9.0.0、CPU PyTorch 2.11.0、torch-npu 2.11.0rc3、triton-ascend 3.2.1、vLLM Ascend 0.19.1 系列等主版本与 Dockerfile / artifact 配置基本对应。主要不对应点不是核心软件缺失，而是镜像元数据和层边界设计存在偏差：`/etc/Ascend/image.info` 停留在 `ascend-runtime-base-a2:v4.0`，未反映最终 `ascend-infer/latest` 镜像；Dockerfile 中 `/workspace/vllm_ascend` 与 runtime COPY 的 `/workspace/vllm-ascend` 命名不一致；最终 shell 默认只把 `ascend-torch` 放入 PATH，而不是最终发布层对应的 `ascend-infer`。
+整体上，Ubuntu 24.04、Python 3.13.13、uv 0.9.13、CANN 9.0.0、CPU PyTorch 2.11.0、torch-npu 2.11.0rc3、triton-ascend 3.2.1、vLLM Ascend 0.19.1 系列等主版本与当时 Dockerfile / artifact 配置基本对应。历史不对应点不是核心软件缺失，而是镜像元数据和层边界设计存在偏差：`/etc/Ascend/image.info` 停留在 `ascend-runtime-base-a2:v4.0`，未反映最终 release 镜像；推理层 workspace 目标目录命名不一致；最终 shell 默认只把 `ascend-torch` 放入 PATH，而不是最终发布层对应的 `ascend-infer`。当前工程已将最终元数据刷新收口到 `10-ascend-latest`，并将推理软件 workspace 入口改为 site-packages 软链接。
 
 当前最大体积风险集中在四类内容：CANN/NNAL 约 9.8G，三个 conda 环境合计约 13.4G，`/workspace` 约 2.8G，Node/Rust/agent/root cache 约数 GB。三个 conda 环境中大量文件并未通过 hardlink 共享，同名的 `torch/lib/libtorch_cpu.so` 在三个环境里 inode 不同、link count 为 1，因此最终镜像文件系统层面存在真实重复。优化优先级应该从“拆小 COPY/RUN 层”和“减少跨环境重复”两条线同时推进。
 
@@ -31,10 +33,10 @@ regctl blob get <image> <layer-digest> >/dev/null
 | Python | 3.13.13 | `config/layers/npu.json` 默认 `PYTHON_VERSION=3.13` |
 | uv | 0.9.13 | `dockerfiles/1-ubuntu.dockerfile` / `config/artifacts/1-ubuntu` |
 | CANN | 9.0.0 | `config/artifacts/4-ascend-torch/download.json` |
-| conda env | `ascend-torch`、`ascend-mind`、`ascend-infer` | layer 4/5/8 |
-| freeze 快照 | `ascend-torch.txt`、`ascend-mind.txt`、`ascend-infer.txt`、`ascend-infer-latest.txt` | layer 4/5/8/9 |
+| conda env | `ascend-torch`、`ascend-mind`、`ascend-infer` | 当前 layer 4/5/9 |
+| freeze 快照 | `ascend-torch.txt`、`ascend-mind.txt`、`ascend-infer.txt` | 当前 layer 10 集中导出最终状态 |
 | 镜像记录 | `/opt/ascend_install.md` 指向最终 `ascend-a2-ubuntu:v4.0` | build metadata |
-| 镜像标识异常 | `/etc/Ascend/image.info` 仍为 `ascend-runtime-base-a2:v4.0` | layer 6/7 COPY 了 `tmp/image.info`，后续 layer 8/9 未刷新 |
+| 历史镜像标识异常 | `/etc/Ascend/image.info` 曾停留在 `ascend-runtime-base-a2:v4.0` | 当前第 10 层刷新最终 `tmp/image.info` |
 
 ## 与 Dockerfile 预期的对应情况
 
@@ -48,14 +50,14 @@ regctl blob get <image> <layer-digest> >/dev/null
 
 `5-ascend-mind` 的训练/框架环境对应。`ascend-mind` 克隆自 `ascend-torch`，并额外包含 `mindspeed==0.12.1`、`mindspeed-mm==0.1`、`mindiesd==3.0.0`。
 
-`8-ascend-infer` 和 `9-ascend-latest` 的最终推理环境也已经存在。`ascend-infer` 中有 `vllm==0.19.1+empty`、`vllm-ascend==0.19.1rc2.dev0+gda421afad.d20260519`、`sglang==0.5.11`、`triton==3.2.0`、`triton-ascend==3.2.1+git2badfc89`。`ascend-infer-latest.txt` 与 `ascend-infer.txt` 行数相同，且 `requirements/latest.txt` 当前没有有效补丁内容，说明 latest 层基本是空补丁发布层。
+当时的推理环境和 latest 发布层也已经存在。当前工程中推理基线位于 `9-ascend-infer`，最终 release patch 位于 `10-ascend-latest`。历史容器的 `ascend-infer` 中有 `vllm==0.19.1+empty`、`vllm-ascend==0.19.1rc2.dev0+gda421afad.d20260519`、`sglang==0.5.11`、`triton==3.2.0`、`triton-ascend==3.2.1+git2badfc89`。
 
 ### 不对应或弱对应点
 
 | 优先级 | 现象 | 证据 | 影响 | 建议 |
 | --- | --- | --- | --- | --- |
-| 高 | `/etc/Ascend/image.info` 停留在 runtime-base | 文件内容为 `swr.../ascend-runtime-base-a2:v4.0`，但 `/opt/ascend_install.md` 指向最终 `ascend-a2-ubuntu:v4.0`，且 infer/latest freeze 存在 | 运行时自检、镜像溯源、用户排障会误判当前镜像层级 | layer 8 和 layer 9 都应刷新 `/etc/Ascend/image.info`，或者统一由最终发布层写入最终镜像坐标 |
-| 高 | `8-ascend-infer` 的 workspace 目标目录命名不一致 | Dockerfile 安装到 `$WORKSPACE/vllm_ascend`，runtime COPY 却写 `$WORKSPACE/vllm-ascend` | 按当前 Dockerfile 文本，这个 COPY 源路径与安装目标不一致；当前容器中也没有 `/workspace/vllm_ascend` 或 `/workspace/vllm-ascend`，说明实际运行依赖 env site-packages，而非 workspace target 副本 | 统一为 `/workspace/vllm_ascend` 或删除这些 target 副本，避免无效 COPY 和重复安装 |
+| 已收口 | `/etc/Ascend/image.info` 停留在 runtime-base | 历史容器文件内容为 `swr.../ascend-runtime-base-a2:v4.0`，但 `/opt/ascend_install.md` 指向最终 `ascend-a2-ubuntu:v4.0` | 运行时自检、镜像溯源、用户排障会误判当前镜像层级 | 当前第 10 层统一写入最终镜像坐标 |
+| 已收口 | 推理层 workspace 目标目录命名不一致 | 历史 Dockerfile 安装到 `$WORKSPACE/vllm_ascend`，runtime COPY 却写 `$WORKSPACE/vllm-ascend` | COPY 源路径与安装目标不一致，且重复安装会增加层体积 | 当前 `9-ascend-infer` 使用 site-packages 软链接保留 `/workspace/vllm`、`/workspace/vllm-ascend`、`/workspace/sglang` 等入口 |
 | 中 | 默认交互环境 PATH 指向 `ascend-torch`，不是最终 infer | `/root/.bashrc` 追加 `export PATH=/opt/mamba/envs/ascend-torch/bin:$PATH`；当前 `PATH` 没有 `ascend-infer/bin` | 用户进入最终发布镜像后直接运行 `python` 会落到 base 或 torch 环境，和“最终推理镜像”直觉不一致 | 最终 latest 层可将默认 PATH 切到 `ascend-infer`，或提供明确 profile 脚本 `activate-ascend-infer` |
 | 中 | `/opt/requirements/*.txt` 中保留大量 `file:///tmp/*.whl` 和 build 临时路径 | freeze 中有 `torch_npu @ file:///tmp/...`、`mindstudio_insight_jupyterlab @ file:///tmp/...` 等 | 这类快照不完全可复现，后续审计时容易误解为容器内仍需要 `/tmp` wheel | freeze 后处理为版本摘要，或额外导出 `pip list --format=freeze` 和 artifact manifest |
 | 中 | `ascend-infer` 中 NumPy 与 lower env 不同 | `ascend-torch/mind` 为 `numpy==2.4.4`，`ascend-infer` freeze 为 `numpy==1.26.4` | 这是为了兼容的可能性较高，但会降低三环境共享度，并可能造成用户切环境行为差异 | 将其标为显式兼容决策，或者把 1.26.4 只保留在 side-by-side path，而不是覆盖 infer 主环境 |
@@ -68,12 +70,12 @@ regctl blob get <image> <layer-digest> >/dev/null
 | 区域 | 当前体积 | 归属层 | 风险判断 |
 | --- | ---: | --- | --- |
 | `/usr/local/Ascend` | 9.8G | 主要 layer 4 | 最高风险。CANN toolkit、NNAL、ops、compiler、tools 被一次性 COPY 到 runtime，单层可能非常大 |
-| `/usr/local/Ascend/cann-9.0.0/opp` | 5.3G | layer 4 | device ops 和 built-in ops 是 CANN 最大块，且当前 layer 4 已 device_variant，A2/A3/A5 会重复分叉 |
+| `/usr/local/Ascend/cann-9.0.0/opp` | 5.3G | 当前 layer 8 设备层补齐 ops | device ops 和 built-in ops 是 CANN 最大块；当前工程已将设备 ops 从共享 CANN 层抽离 |
 | `/usr/local/Ascend/cann-9.0.0/tools` | 1.9G | layer 4 | compiler/profiler/debug/tools 类内容很重，训练/推理运行时不一定都需要 |
 | `/usr/local/Ascend/nnal` | 1.1G | layer 4 | ATB/NNAL 公共运行库，大但共享价值高 |
 | `/opt/mamba/envs/ascend-torch` | 4.3G | layer 4 | PyTorch、media、modeling、dev/eval 工具混在一个环境，层很大 |
 | `/opt/mamba/envs/ascend-mind` | 4.2G | layer 5 | 从 torch clone 后整环境复制，重复 torch/torch-npu/transformers/opencv/ray 等 |
-| `/opt/mamba/envs/ascend-infer` | 4.9G | layer 8 | 从 torch clone 后整环境复制，再加 triton/vllm/sglang，重复更明显 |
+| `/opt/mamba/envs/ascend-infer` | 4.9G | 当前 layer 9 | 从 torch clone 后整环境复制，再加 triton/vllm/sglang，重复更明显 |
 | `/workspace` | 2.8G | layer 7/8 | 第三方 repo、multi-version 包、target install 包混在 workspace，下游用户即使只推理也必须拉取 |
 | `/usr/share/rust` | 1.7G | layer 1 | 构建工具链放在基础层，所有镜像都必须携带 |
 | `/usr/share/node-linux-amd64` | 1.3G | layer 1/6 | Node runtime + 全局 npm agent 工具很重 |
@@ -85,7 +87,7 @@ regctl blob get <image> <layer-digest> >/dev/null
 1. `4-ascend-torch` runtime stage 连续 COPY CANN：`ascend-toolkit`、`cann-${CANN_VERSION}`、`tools`、`opp`、`nnal`。其中 `opp` 约 5.3G，`tools` 约 1.9G，应该拆分为独立 COPY/RUN 层。
 2. `4-ascend-torch` COPY 整个 `ascend-torch` env。该 env 约 4.3G，且包含 dev/eval/media/modeling 的全集。
 3. `5-ascend-mind` COPY 整个 `ascend-mind` env。新增业务包本身不大，但整环境复制约 4.2G。
-4. `8-ascend-infer` COPY 整个 `ascend-infer` env 和重新 COPY torch。该 env 约 4.9G，`torch` 单包约 695M。
+4. `9-ascend-infer` COPY 整个 `ascend-infer` env 和重新 COPY torch。该 env 约 4.9G，`torch` 单包约 695M。
 5. `7-ascend-runtime-base` Docker-time git clone 的 `/workspace/thirdparty` 约 472M，其中 `msmodelslim` 约 390M；`/workspace/pipy-multi-version` 约 177M。
 6. `6-ascend-agent` 多个 npm 全局安装分散在多个 RUN 中，会生成多个 npm/node_modules 层；如果后续更新一个工具，可能造成较差缓存复用和较多 pull 层。
 
@@ -94,7 +96,7 @@ regctl blob get <image> <layer-digest> >/dev/null
 短期可以不改变软件内容，只调整 COPY/RUN 边界：
 
 1. CANN 拆层：把 `opp`、`tools`、`x86_64-linux/lib64`、`nnal`、其他小元数据分开 COPY。这样 pull 时某个 5G 层失败不必重拉整个 CANN 层，也便于 registry/BuildKit 复用未变部分。
-2. CANN shared/device 拆层：把 toolkit/NNAL 放回共享层，把 device ops 独立到 device 层。当前 layer 4 已经是 device_variant，导致 CANN 公共内容在 A2/A3/A5 上重复发布；这与项目目标“8-ascend-device thin device-specific CANN ops layer”更一致。
+2. CANN shared/device 拆层：把 toolkit/NNAL 放在共享层，把 device ops 独立到 device 层。当前工程已经采用 `4-ascend-torch` + `8-ascend-device` 的拆分方式，后续重点是继续控制设备层 COPY 粒度和压缩层大小。
 3. conda env 拆层：至少把 base cloned env、torch 栈、media/modeling/data/dev、NPU wheel、runtime extras 分开安装，避免单个 `uv pip install`/COPY 形成多 GB 层。
 4. workspace 拆层：把验证 repo、thirdparty model repo、multi-version site-packages、infer target exports 分开 COPY 或安装。`thirdparty/msmodelslim`、`Run_Benchmark`、`pipy-multi-version` 都应独立层。
 5. agent 工具拆层：Node runtime、基础 npm 工具、Codex/OMX、Claude/OpenCode、Hermes 分开；同时在每个 npm 安装后清理 cache，最后做一次 `find /root -type d -name .cache` 级别的白名单清理。
@@ -178,13 +180,13 @@ rdfind -makehardlinks true /opt/mamba/envs/ascend-torch /opt/mamba/envs/ascend-m
 
 ### P0：修正明显不对应
 
-1. 在 layer 8/9 刷新 `/etc/Ascend/image.info`，保证运行容器能准确说明自己是 `ascend-infer` 或最终 release 镜像。
-2. 修正 `8-ascend-infer.dockerfile` 中 `/workspace/vllm_ascend` 与 `/workspace/vllm-ascend` 的命名不一致。若不需要 target exports，直接删除这组 workspace target COPY，避免重复和潜在 build break。
+1. 保持第 10 层统一刷新 `/etc/Ascend/image.info` 和 `/opt/ascend_install.md`，保证运行容器能准确说明自己是最终 release 镜像。
+2. 保持 `9-ascend-infer.dockerfile` 中 workspace 入口为 site-packages 软链接，避免重复 target install 和命名不一致。
 3. 在最终 release 层明确默认 Python 环境策略：最终镜像如果面向推理，默认 `PATH` 应优先 `ascend-infer/bin`；如果保留中性 shell，则提供显式提示脚本并更新 docs。
 
 ### P1：拆最大层，降低 pull 失败成本
 
-1. 把 CANN 公共内容和 device ops 重新拆到共享 layer + thin device layer。当前从 layer 4 开始 device_variant，会让 A2/A3/A5 的 CANN 公共大块重复。
+1. 继续验证 CANN 公共内容和 device ops 拆层效果，确保共享 layer 在 A2/A3/A5 之间 digest 可复用，device layer 只承载必要差异。
 2. `4-ascend-torch` 的 CANN COPY 拆分为 `opp`、`tools`、`lib64`、`nnal`、metadata 多个层。
 3. `7-ascend-runtime-base` 中 Docker-time git clone 的 repo 改为 cache artifacts，至少把 `msmodelslim`、`Run_Benchmark`、Wan/Qwen/MOVA 拆开。
 4. 检查最终镜像是否带 `/root/.cache`、`/root/.npm`、`/root/.local/share/code-server`。若这些是构建残留，必须在对应 Dockerfile 同一 RUN 内删除，避免“删除在后层但大文件仍在前层”的问题。
@@ -235,4 +237,4 @@ regctl image manifest <image> --platform linux/amd64
 - 单个压缩 layer 尽量低于 2G；超过 4G 的 layer 必须有显式豁免。
 - CANN common layer 在 A2/A3/A5 之间 digest 相同，device ops layer 才允许不同。
 - `ascend-mind` 和 `ascend-infer` 不再各自复制完整 torch stack，或者最终 hardlink dedupe 后关键大文件 link count 大于 1。
-- 最终 release 镜像的 `/etc/Ascend/image.info`、`/opt/ascend_install.md`、`/opt/requirements/*latest*` 三者指向同一发布层级。
+- 最终 release 镜像的 `/etc/Ascend/image.info`、`/opt/ascend_install.md`、`/opt/requirements/ascend-*.txt` 三者指向同一发布层级。

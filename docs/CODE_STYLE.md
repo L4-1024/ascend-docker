@@ -1,96 +1,60 @@
 # 代码风格指南
 
-## 1. Python 代码风格
+本仓库的代码风格优先服务于可复现构建、跨架构复用和小范围可回滚变更。没有统一格式化工具配置时，以现有文件风格和下列约束为准。
 
-### 1.1 命名规范
-- **变量名**：使用小写字母，单词之间用下划线分隔（snake_case）
-- **函数名**：使用小写字母，单词之间用下划线分隔（snake_case）
-- **类名**：使用大驼峰命名法（CamelCase）
-- **常量**：使用全大写字母，单词之间用下划线分隔
-- **模块名**：使用小写字母，单词之间用下划线分隔
+## Python
 
-### 1.2 缩进和格式
-- 使用 4 个空格进行缩进
-- 每行代码长度不超过 80 个字符
-- 类定义和函数定义之间空两行
-- 函数内部逻辑块之间空一行
+- 使用 `snake_case` 命名函数、变量和模块，使用 `CamelCase` 命名类，常量使用全大写下划线。
+- 优先使用标准库和仓库内已有 helper，不为简单逻辑新增依赖。
+- 配置解析、架构映射、设备映射等公共逻辑应放在 `build_system/` 对应模块中，避免在脚本和 Dockerfile 中复制分支判断。
+- 新增构建行为时优先补充或更新 `test/` 下的直接 `unittest` 风格测试。不要为了测试引入 pytest 依赖。
+- 复杂逻辑只添加必要注释，说明原因和边界；避免重复代码本身已经表达的动作。
 
-### 1.3 导入规范
-- 导入语句按以下顺序分组：
-  1. 标准库导入
-  2. 第三方库导入
-  3. 本地模块导入
-- 每组导入之间空一行
-- 使用绝对导入而非相对导入
+## Dockerfile
 
-### 1.4 注释规范
-- 模块级注释：简要说明模块功能
-- 函数级注释：使用 docstring 格式，说明函数功能、参数和返回值
-- 复杂逻辑注释：对复杂的业务逻辑添加注释说明
+- NPU Dockerfile 不通过 apt 安装 CANN。CANN toolkit/NNAL 从 `tmp/cann_common/...` 安装，设备 ops 从 `tmp/cann_device_ops/...` 安装。
+- NPU 镜像中的 PyTorch 使用 CPU wheel，CUDA PyTorch 只属于 `3-cuda-torch` 分支。
+- 复杂、慢速或网络敏感的软件准备应优先进入 artifact cache 阶段，由 Dockerfile 从 `tmp/` 消费。
+- Dockerfile 路径使用 Docker `TARGETARCH`：`amd64`、`arm64`。上游 URL 需要的 `x86_64`、`aarch64` 等映射应集中在 `build_system/artifacts/manager.py` 或配置中。
+- 大目录复制应按层归属和体积控制拆分。共享内容放在设备分叉前，设备差异只放在 `device_variant` 层。
+- `uv pip install`、`npm install` 等会产生缓存的 RUN 块应在同一层清理缓存，避免后续层删除但镜像体积仍保留。
 
-## 2. Dockerfile 风格
+## Shell
 
-### 2.1 命名规范
-- Dockerfile 文件名：使用小写字母，单词之间用连字符分隔
-- 镜像标签：使用语义化版本号
+- 构建脚本使用 `set -euo pipefail` 或至少 `set -e`，在需要命令展开和数组时显式使用 bash。
+- 文件路径和变量展开使用双引号，下载或安装脚本要对目标文件做非空校验。
+- 架构、设备、版本等输入应来自环境变量或 artifact 元数据，避免硬编码单设备逻辑。
+- 容器内可复用脚本放在 `config/scripts/`，宿主机构建和缓存业务代码放在 `build_system/` 或对应 artifact 脚本目录。
 
-### 2.2 格式规范
-- 指令使用大写字母
-- 每个指令后跟注释，说明其用途
-- 相关指令分组在一起
-- 使用 `&&` 连接多个命令，减少镜像层
-- 清理临时文件，减少镜像大小
+## JSON 配置
 
-### 2.3 最佳实践
-- 使用多阶段构建减小镜像大小
-- 使用非 root 用户运行容器
-- 设置合理的健康检查
-- 配置环境变量时使用明确的默认值
+- 现有配置文件使用 4 空格缩进，字符串使用双引号，键名使用小写下划线。
+- 层级归属由 `config/layers/*.json` 表达，artifact 归属由 `config/artifacts/<layer>/download.json` 和 `build.json` 表达。
+- `cache_reuse` 只使用明确语义：`project_bound`、`arch_bound`、`device_bound`。不要把共享重型产物误标为 `device_bound`。
+- 版本默认值尽量集中在 artifact 元数据或 `global-config.json`，Dockerfile build args 消费这些变量。
 
-## 3. Shell 脚本风格
+## 文档
 
-### 3.1 命名规范
-- 脚本文件名：使用小写字母，单词之间用连字符分隔
-- 变量名：使用大写字母，单词之间用下划线分隔
+- 文档中的镜像链路、发布标签、artifact 路径和默认版本必须能从当前配置或 Dockerfile 追溯。
+- 历史分析类文档应明确标注状态，避免把旧问题描述成当前事实。
+- 更新发布行为、层级归属或缓存路径时，同步检查 `README.md`、`supported-image.md`、`docs/ARCHITECTURE.md`、`docs/BUILD_GUIDE.md`、`docs/ARTIFACT_SCHEMA.md`、`docs/USAGE_GUIDE.md` 和 `test/README.md`。
 
-### 3.2 格式规范
-- 每行代码长度不超过 80 个字符
-- 使用 `set -e` 确保脚本在遇到错误时停止执行
-- 添加错误处理和日志记录
-- 清理临时文件
+## 验证
 
-## 4. JSON 配置文件风格
+常用轻量验证命令：
 
-### 4.1 格式规范
-- 使用 2 个空格进行缩进
-- 键名使用小写字母，单词之间用下划线分隔
-- 字符串值使用双引号
-- 每行只包含一个键值对
-- 最后一个键值对后不添加逗号
-
-## 5. 提交规范
-
-### 5.1 提交信息格式
-```
-<type>(<scope>): <subject>
-
-<body>
-
-<footer>
+```bash
+python test/test_config_consistency.py
+python test/test_container_smoke.py
+python test/test_build_logic.py
+python -m py_compile build_system/cli/build.py build_system/artifacts/manager.py build_system/planning/image.py build_system/execution/runner.py
 ```
 
-### 5.2 提交类型
-- **feat**：添加新功能
-- **fix**：修复 bug
-- **docs**：修改文档
-- **style**：修改代码风格
-- **refactor**：重构代码
-- **test**：添加或修改测试
-- **chore**：修改构建流程或辅助工具
+Dockerfile 或构建系统行为变化时，再按影响范围运行：
 
-## 6. 代码质量检查
-
-- 使用 `flake8` 检查 Python 代码风格
-- 使用 `pylint` 检查代码质量
-- 使用 `shellcheck` 检查 Shell 脚本
-- 确保所有测试用例通过
+```bash
+python test/test_multi_device.py
+python test/test_dependency_manager.py
+python test/test_refactored_build.py
+python -m build_system.cli.build --dry-run --device all --arch amd64 npu
+```

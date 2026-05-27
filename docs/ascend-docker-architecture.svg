@@ -49,7 +49,7 @@
   <rect class="box2" x="55" y="265" width="360" height="88"/>
   <text class="label" x="75" y="293">tmp/ 本地产物缓存进入 build context</text>
   <text class="code" x="75" y="316">tmp/{software}/{version}/{TARGETARCH}/</text>
-  <text class="code" x="75" y="337">tmp/cann/{CANN_VERSION}/{TARGETARCH}/{DEVICE}/Ascend-cann-*.run</text>
+  <text class="code" x="75" y="337">tmp/cann_device_ops/{CANN_VERSION}/{TARGETARCH}/{DEVICE}/Ascend-cann-*.run</text>
   <path class="line" d="M225 122 L245 122"/>
   <path class="line" d="M330 154 L330 175"/>
   <path class="line" d="M245 207 L225 207"/>
@@ -142,27 +142,27 @@
   <path class="line" d="M1235 655 L1115 655 L1115 830"/>
 
   <rect class="device_bound" x="120" y="960" width="330" height="55"/>
-  <text class="label" x="145" y="993">4 ascend-torch</text>
-  <text class="tiny" x="285" y="993">安装 tmp/cann/{version}/{arch}/a2/Ascend-cann-910b-ops_*.run</text>
+  <text class="label" x="145" y="993">8 ascend-device</text>
+  <text class="tiny" x="285" y="993">安装 tmp/cann_device_ops/{version}/{arch}/a2/Ascend-cann-910b-ops_*.run</text>
   <rect class="device_bound" x="535" y="960" width="330" height="55"/>
-  <text class="label" x="560" y="993">4 ascend-torch</text>
-  <text class="tiny" x="700" y="993">安装 tmp/cann/{version}/{arch}/a3/Ascend-cann-A3-ops_*.run</text>
+  <text class="label" x="560" y="993">8 ascend-device</text>
+  <text class="tiny" x="700" y="993">安装 tmp/cann_device_ops/{version}/{arch}/a3/Ascend-cann-A3-ops_*.run</text>
   <rect class="device_bound" x="950" y="960" width="330" height="55"/>
-  <text class="label" x="975" y="993">4 ascend-torch</text>
-  <text class="tiny" x="1115" y="993">安装 tmp/cann/{version}/{arch}/a5/Ascend-cann-950-ops_*.run</text>
+  <text class="label" x="975" y="993">8 ascend-device</text>
+  <text class="tiny" x="1115" y="993">安装 tmp/cann_device_ops/{version}/{arch}/a5/Ascend-cann-950-ops_*.run</text>
   <path class="line" d="M285 920 L285 960"/>
   <path class="line" d="M700 920 L700 960"/>
   <path class="line" d="M1115 920 L1115 960"/>
 
   <rect class="release" x="120" y="1040" width="330" height="55"/>
-  <text class="label" x="145" y="1073">8 infer -> 9 latest</text>
-  <text class="tiny" x="285" y="1073">ascend-a2-ubuntu:{tag}, latest</text>
+  <text class="label" x="145" y="1073">9 infer -> 10 latest</text>
+  <text class="tiny" x="285" y="1073">ascend-a2-ubuntu:{GLOBAL_TAG}</text>
   <rect class="release" x="535" y="1040" width="330" height="55"/>
-  <text class="label" x="560" y="1073">8 infer -> 9 latest</text>
-  <text class="tiny" x="700" y="1073">ascend-a3-ubuntu:{tag}, latest</text>
+  <text class="label" x="560" y="1073">9 infer -> 10 latest</text>
+  <text class="tiny" x="700" y="1073">ascend-a3-ubuntu:{GLOBAL_TAG}</text>
   <rect class="release" x="950" y="1040" width="330" height="55"/>
-  <text class="label" x="975" y="1073">8 infer -> 9 latest</text>
-  <text class="tiny" x="1115" y="1073">ascend-a5-ubuntu:{tag}, latest</text>
+  <text class="label" x="975" y="1073">9 infer -> 10 latest</text>
+  <text class="tiny" x="1115" y="1073">ascend-a5-ubuntu:{GLOBAL_TAG}</text>
   <path class="line" d="M285 1015 L285 1040"/>
   <path class="line" d="M700 1015 L700 1040"/>
   <path class="line" d="M1115 1015 L1115 1040"/>

@@ -13,7 +13,7 @@ CONTEXT = BuildContext(PROJECT_ROOT)
 
 def simulate_build(targets, device):
     """模拟构建过程，返回构建顺序"""
-    devices = [device] if device_bound != "all" else CONTEXT.enabled_devices()
+    devices = [device] if device != "all" else CONTEXT.enabled_devices()
     build_plan = []
     primary_device = CONTEXT.enabled_devices()[0]
     
@@ -22,13 +22,13 @@ def simulate_build(targets, device):
         for arg in targets:
             if arg == "npu":
                 for index in CONTEXT.npu_targets():
-                    if device_bound == "all" and not CONTEXT.has_device_variant(index) and dev != primary_device:
+                    if device == "all" and not CONTEXT.has_device_variant(index) and dev != primary_device:
                         print(f"  跳过 {index}，因为不涉及设备类型差异，已在 {primary_device} 中构建")
                         continue
                     print(f"  构建镜像 {index} ({dev})")
                     build_plan.append((index, dev))
             else:
-                if device_bound == "all" and not CONTEXT.has_device_variant(arg) and dev != primary_device:
+                if device == "all" and not CONTEXT.has_device_variant(arg) and dev != primary_device:
                     print(f"  跳过 {arg}，因为不涉及设备类型差异，已在 {primary_device} 中构建")
                     continue
                 print(f"  构建镜像 {arg} ({dev})")

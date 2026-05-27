@@ -15,7 +15,7 @@ build script, and validate exported wheels.
 
 - Optional string.
 - Used by template fields.
-- May use environment-default syntax, for example `${TORCH_VERSION:-2.10.0}`.
+- May use environment-default syntax, for example `${TORCH_VERSION:-2.11.0}`.
 
 `cache_reuse`
 
@@ -162,20 +162,23 @@ Current cache paths:
 | `torchaudio` | arch_bound | `tmp/torchaudio/${TORCH_VERSION}/{amd64,arm64}/torchaudio-*.whl` |
 | `diffusers` | project_bound | `tmp/diffusers/${DIFFUSERS_VERSION}/diffusers-*.whl` |
 | `mindstudio_jupyter` | arch_bound | `tmp/mindstudio_jupyter/${MINDSTUDIO_JUPYTER_VERSION}/{amd64,arm64}/mindstudio_insight_jupyterlab-*.whl` |
-| `torch_npu` | arch_bound | `tmp/torch_npu/${TORCH_VERSION}/{amd64,arm64}/torch_npu-*.whl` |
+| `torch_npu` | arch_bound | `tmp/torch_npu/${TORCH_NPU_VERSION}/{amd64,arm64}/torch_npu-*.whl` |
+| `triton_ascend` | arch_bound | `tmp/triton_ascend/${TRITON_ASCEND_VERSION}/{amd64,arm64}/triton_ascend-*.whl` |
 | `onnxruntime_cann` | arch_bound | `tmp/onnxruntime_cann/${ONNXRUNTIME_CANN_VERSION}/{amd64,arm64}/onnxruntime_cann-*.whl` |
 | `torchvision_npu` | arch_bound | `tmp/torchvision_npu/${TORCHVISION_VERSION}/{amd64,arm64}/torchvision_npu*.whl` |
 | `torchcodec` | arch_bound | `tmp/torchcodec/${TORCHCODEC_VERSION}/{amd64,arm64}/torchcodec-*.whl` |
 | `yunchang` | project_bound | `tmp/yunchang/latest/yunchang-*.whl` |
+| `audiotools` | project_bound | `tmp/audiotools/latest/descript_audiotools-*.whl` |
 | `mindie_sd` | arch_bound | `tmp/mindie_sd/${MINDIE_VERSION}/{amd64,arm64}/mindiesd-*.whl` |
 | `mindspeed` | project_bound | `tmp/mindspeed/${MINDSPEED_CORE_VERSION}/mindspeed-*.whl` |
 | `mindspeed_mm` | project_bound | `tmp/mindspeed_mm/${MINDSPEED_VERSION}/mindspeed_mm-*.whl` |
-| `sii` | arch_bound | `tmp/sii/latest/{amd64,arm64}/sii` |
-| `triton_ascend` | arch_bound | `tmp/triton_ascend/${TRITON_ASCEND_VERSION}/{amd64,arm64}/triton_ascend-*.whl` |
+| `sii` | project_bound | `tmp/sii/latest/sii` |
+| `cann_device_ops` | device_bound | `tmp/cann_device_ops/${CANN_VERSION}/{amd64,arm64}/{a2,a3,a5}/Ascend-cann-*-ops_*.run` |
 | `sgl_kernel_npu` | arch_bound | `tmp/sgl_kernel_npu/latest/{amd64,arm64}/deep_ep*.whl`, `sgl_kernel_npu*.whl` |
 | `sglang` | project_bound | `tmp/sglang/${SGLANG_VERSION}/sglang-*.whl` |
 | `vllm` | project_bound | `tmp/vllm/${VLLM_VERSION}/vllm-*.whl` |
 | `vllm_ascend` | device_bound | `tmp/vllm_ascend/${VLLM_ASCEND_VERSION}/{amd64,arm64}/{a2,a3,a5}/vllm_ascend-*.whl` |
+| `memfabric_zbal` | arch_bound | `tmp/memfabric_zbal/${MEMFABRIC_ZBAL_VERSION}/{amd64,arm64}/memfabric_zbal-*.whl` |
 | `mindstudio_service_profiler` | arch_bound | `tmp/mindstudio_service_profiler/latest/{amd64,arm64}/*.whl` |
 
 When adding a new artifact, choose one of these shapes and make the Dockerfile

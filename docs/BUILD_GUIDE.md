@@ -57,7 +57,7 @@ docker buildx inspect multi-arch-builder --bootstrap
 ### 2.1 克隆代码仓库
 
 ```bash
-git clone https://github.com/ascend/ascend-docker.git
+git clone https://gitcode.com/Ascend-SACT/ascend-docker.git
 cd ascend-docker
 ```
 
@@ -83,22 +83,28 @@ cd ascend-docker
 ### 3.1 构建脚本使用方法
 
 ```bash
-usage: build.py [-a {amd64,arm64}] [-d {a2,a3,a5,all}] [-p] [--no-parallel] [-w WORKERS] [--dry-run] [--force] [-h] [{1,2,3,4,5,6,7,8,9,npu} ...]
+usage: build.py [-a {amd64,arm64}] [-d {a2,a3,a5,all}] [-p] [--no-parallel]
+                [-w WORKERS] [--dry-run] [--force] [-h]
+                [{1,2,3,4,5,6,7,8,9,10,gpu,npu} ...]
 
 Docker 镜像批量构建脚本
 
 positional arguments:
-  {1,2,3,4,5,6,7,8,9,npu}  指定要构建的版本，可一次指定多个，留空则默认构建从配置入口推导的 npu 序列：1,2,4,5,6,7,8,9
+  {1,2,3,4,5,6,7,8,9,10,gpu,npu}
+                        指定要构建的版本或公共目标，可一次指定多个，留空则默认构建 npu [1,2,4,5,6,7,8,9,10] 序列
 
 options:
-  -a, --arch {amd64,arm64}  指定构建的目标架构，若不指定则使用默认多架构配置,并且推送SWR仓库; 开发环境选择amd64或者arm64
-  -d, --device {a2,a3,a5,all}  指定设备类型，默认为 all（同时构建 a2、a3 和 a5），特殊情况可指定单个设备类型
-  -p, --parallel            启用并行构建模式（默认启用），使用 --no-parallel 禁用
-  --no-parallel             禁用并行构建模式，使用串行构建
-  -w, --workers WORKERS     并行构建的最大工作线程数，默认为2；全设备发布构建建议设置为4
-  --dry-run                 只输出构建计划和本地依赖准备项，不下载依赖且不执行 docker build
-  --force                   即使目标镜像已存在也强制重新构建
-  -h, --help                显示帮助信息并退出
+  -a {amd64,arm64}, --arch {amd64,arm64}
+                        指定构建的目标架构，若不指定则使用默认多架构配置,并且推送SWR仓库; 开发环境选择amd64或者arm64
+  -d {a2,a3,a5,all}, --device {a2,a3,a5,all}
+                        指定设备类型，默认为 all（同时构建 a2、a3 和 a5），特殊情况可指定单个设备类型
+  -p, --parallel        启用并行构建模式（默认启用），使用 --no-parallel 禁用
+  --no-parallel         禁用并行构建模式，使用串行构建
+  -w WORKERS, --workers WORKERS
+                        并行构建的最大工作线程数，默认为2；全设备发布构建建议设置为4
+  --dry-run             只输出构建计划和本地依赖准备项，不下载依赖且不执行 docker build
+  --force               即使目标镜像已存在也强制重新构建
+  -h, --help            显示帮助信息并退出
 ```
 
 ### 3.2 构建示例
@@ -201,10 +207,10 @@ Dockerfile 的 `COPY` 只读取构建上下文中的文件。这个仓库把项�
 
 典型流程：
 
-1. `prepare` 步骤把依赖准备到 `tmp/`，例如 `tmp/cann_common/9.0.0/amd64/`、`tmp/torch_npu/2.10.0/amd64/`、`tmp/torch_npu/2.10.0/arm64/`。
+1. `prepare` 步骤把依赖准备到 `tmp/`，例如 `tmp/cann_common/9.0.0/amd64/`、`tmp/torch_npu/2.11.0rc3/amd64/`、`tmp/torch_npu/2.11.0rc3/arm64/`。
 2. 发起端执行 `docker buildx build`，BuildKit 接收 Dockerfile 和 build context 内容。
-3. amd64 子构建执行 `COPY tmp/torch_npu/${TORCH_VERSION}/${TARGETARCH}/...` 时，`TARGETARCH=amd64`，消费 `tmp/torch_npu/2.10.0/amd64/`。
-4. arm64 子构建执行同一条 `COPY` 时，`TARGETARCH=arm64`，消费 `tmp/torch_npu/2.10.0/arm64/`。
+3. amd64 子构建执行 `COPY tmp/torch_npu/${TORCH_NPU_VERSION}/${TARGETARCH}/...` 时，`TARGETARCH=amd64`，消费 `tmp/torch_npu/2.11.0rc3/amd64/`。
+4. arm64 子构建执行同一条 `COPY` 时，`TARGETARCH=arm64`，消费 `tmp/torch_npu/2.11.0rc3/arm64/`。
 5. 源码 wheel 和下载产物按 artifact 元数据决定是否增加设备目录，例如 `tmp/vllm_ascend/${VLLM_ASCEND_VERSION}/${TARGETARCH}/${DEVICE}/...`。
 
 这意味着远端 ARM 构建节点本地磁盘上有某个文件并不足够；除非它也进入发起端 build context 或由 BuildKit 缓存/输出机制准备，否则 Dockerfile 的 `COPY` 看不到它。
@@ -228,11 +234,12 @@ Dockerfile 的 `COPY` 只读取构建上下文中的文件。这个仓库把项�
 | a3 | Ascend A3 | `Ascend-cann-A3-ops` | `ascend910_9391` | `a3` |
 | a5 | Ascend A5 / 950 | `Ascend-cann-950-ops` | `ascend950` | `a5` |
 
-NPU 链路是 `1,2,4,5,6,7,8,9`。其中 `1,2` 是跨 A2/A3/A5 共享层；从 `4-ascend-torch` 开始按设备分叉，后续 NPU 层继承对应设备基础镜像。
+NPU 链路是 `1,2,4,5,6,7,8,9,10`。其中 `1,2,4,5,6,7` 是跨 A2/A3/A5 共享层；从 `8-ascend-device` 开始按设备分叉，后续 NPU 层继承对应设备基础镜像。
 
-- `4-ascend-torch` 从离线缓存 `tmp/cann_common/${CANN_VERSION}/${TARGETARCH}/` 安装共享 CANN toolkit/NNAL，同时从 `tmp/cann_device_ops/${CANN_VERSION}/${TARGETARCH}/${DEVICE}/Ascend-cann-*-ops_${CANN_VERSION}_linux-${TARGETARCH}.run` 安装设备 CANN ops，并安装 CPU PyTorch 和 NPU torch 依赖。
-- `8-ascend-infer` 安装推理引擎基线和 SOC 相关修复。
-- `9-ascend-latest` 只安装 latest 补丁依赖并发布最终镜像。
+- `4-ascend-torch` 从离线缓存 `tmp/cann_common/${CANN_VERSION}/${TARGETARCH}/` 安装共享 CANN toolkit/NNAL，并安装 CPU PyTorch、`torch_npu` 和通用 NPU Python 依赖。
+- `8-ascend-device` 从 `tmp/cann_device_ops/${CANN_VERSION}/${TARGETARCH}/${DEVICE}/${CANN_OPS_PACKAGE}_*.run` 安装设备 CANN ops，并通过较粗粒度 split copy 控制新增层大小。
+- `9-ascend-infer` 安装推理引擎基线和 SOC 相关修复。
+- `10-ascend-latest` 只安装轻量 release patch，刷新最终镜像元数据和冒烟验证入口，并发布最终镜像。
 
 最终发布镜像格式：
 
@@ -241,6 +248,8 @@ swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:{tag}
 swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:{tag}
 swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a5-ubuntu:{tag}
 ```
+
+当前 `config/layers/npu.json` 的 release tags 只包含 `${GLOBAL_TAG}`，默认来自 `config/artifacts/global-config.json` 的 `v4.0`。构建系统不再默认发布 `latest` 标签。
 
 ### 4.6 构建缓存
 
