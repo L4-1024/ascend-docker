@@ -135,7 +135,17 @@ COPY tmp/yunchang/${YUNCHANG_VERSION}/yunchang-*.whl /tmp/
 COPY tmp/audiotools/${AUDIOTOOLS_VERSION}/descript_audiotools-*.whl /tmp/
 COPY tmp/triton_ascend/${TRITON_ASCEND_VERSION}/${TARGETARCH}/triton_ascend-*.whl /tmp/
 
-RUN uv pip install /tmp/onnxruntime_cann-*.whl /tmp/torch_npu-*.whl /tmp/mindstudio_insight_jupyterlab-*.whl /tmp/torchvision_npu-*.whl /tmp/torchcodec-*.whl /tmp/yunchang-*.whl /tmp/descript_audiotools-*.whl /tmp/triton_ascend-*.whl --exclude ${REQUIREMENTS_DIR}/exclude.txt --no-cache-dir && \
+# torch-npu is intentionally excluded from dependency resolution because it is
+# supplied by the prepared local wheel. Install that root wheel without deps so
+# uv does not reject the explicit file URL as an excluded dependency.
+RUN uv pip install /tmp/torch_npu-*.whl --no-deps --no-cache-dir && \ 
+    uv pip install /tmp/onnxruntime_cann-*.whl --exclude ${REQUIREMENTS_DIR}/exclude.txt --no-cache-dir && \
+    uv pip install /tmp/mindstudio_insight_jupyterlab-*.whl --exclude ${REQUIREMENTS_DIR}/exclude.txt --no-cache-dir && \
+    uv pip install /tmp/torchvision_npu-*.whl --exclude ${REQUIREMENTS_DIR}/exclude.txt --no-cache-dir && \
+    uv pip install /tmp/torchcodec-*.whl --exclude ${REQUIREMENTS_DIR}/exclude.txt --no-cache-dir && \
+    uv pip install /tmp/yunchang-*.whl --exclude ${REQUIREMENTS_DIR}/exclude.txt --no-cache-dir && \
+    uv pip install /tmp/descript_audiotools-*.whl --exclude ${REQUIREMENTS_DIR}/exclude.txt --no-cache-dir && \
+    uv pip install /tmp/triton_ascend-*.whl --exclude ${REQUIREMENTS_DIR}/exclude.txt --no-cache-dir && \
     uv cache clean && \
     rm -rf /tmp/*.whl
 
