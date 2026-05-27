@@ -8,11 +8,13 @@ ARG TARGETARCH
 ARG SII_VERSION=latest
 
 ## hermes-agent
+## TODO(cache-phase): prebuild hermes-agent under tmp/hermes_agent/${HERMES_AGENT_VERSION}/${TARGETARCH}/ and install from local cache.
 RUN PATH=/opt/mamba/envs/ascend-torch/bin:${PATH} && \
     source /opt/mamba/bin/activate ascend-torch && \
     export UV_HTTP_TIMEOUT=600 && \
     curl -fsSL https://raw.gitcode.com/leland17/public/blobs/8d05da690275026fbaa508e5f76ca852da6550f3/hermes_install.sh -o /tmp/hermes_install.sh && \
     sed -i 's/^PYTHON_VERSION="3.11"/PYTHON_VERSION="3.13"/' /tmp/hermes_install.sh && \
+    sed -i 's#^REPO_URL_HTTPS=.*#REPO_URL_HTTPS="https://gitcode.com/GitHub_Trending/he/hermes-agent.git"#' /tmp/hermes_install.sh && \
     sed -i 's/git clone --branch "$BRANCH" "$REPO_URL_HTTPS" "$INSTALL_DIR"/git -c http.version=HTTP\/1.1 clone --depth 1 --single-branch --branch "$BRANCH" "$REPO_URL_HTTPS" "$INSTALL_DIR" || git -c http.version=HTTP\/1.1 clone --depth 1 --single-branch --branch "$BRANCH" "$REPO_URL_HTTPS" "$INSTALL_DIR" || git -c http.version=HTTP\/1.1 clone --depth 1 --single-branch --branch "$BRANCH" "$REPO_URL_HTTPS" "$INSTALL_DIR"/' /tmp/hermes_install.sh && \
     sed -i 's/\$UV_CMD sync --extra all --locked/$UV_CMD sync --locked/' /tmp/hermes_install.sh && \
     sed -i 's/install_tier "all" "\.\[all\]"/install_tier "core only (no extras)" "."/' /tmp/hermes_install.sh && \
