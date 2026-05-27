@@ -25,7 +25,7 @@ decord2==3.3.0
 pytorchvideo
 
 # Video scene boundary detection utility.
-scenedetect==0.7
+scenedetect==0.6.7.1
 
 # PyTorch audio feature extraction helpers.
 torchlibrosa
