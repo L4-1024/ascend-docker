@@ -24,6 +24,7 @@ print_help() {
     echo "  9        叠加ascend sglang/vllm等软件镜像构建"
     echo "  10       latest增量补丁和最终发布层"
     echo "  npu      构建npu相关镜像 [1,2,4,5,6,7,8,9,10]"
+    echo "  release  基于当前版本发布并推送 a2/a3/a5 的 latest 镜像元数据"
     echo ""
     echo "选项:"
     echo "  -a, --arch {amd64,arm64}    指定构建的目标架构，若不指定则使用默认多架构配置"

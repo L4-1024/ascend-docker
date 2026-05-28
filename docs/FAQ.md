@@ -8,7 +8,9 @@
 swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-{device}-ubuntu:{tag}
 ```
 
-`device` 支持 `a2`、`a3`、`a5`。默认 `tag` 来自 `config/artifacts/global-config.json` 的 `GLOBAL_TAG`，当前是 `v4.0`。`config/layers/npu.json` 当前只配置 `${GLOBAL_TAG}`，不再默认发布 `latest` 标签。
+`device` 支持 `a2`、`a3`、`a5`。默认 `tag` 来自 `config/artifacts/global-config.json` 的 `GLOBAL_TAG`，当前是 `v4.0`。`config/layers/npu.json` 当前只配置 `${GLOBAL_TAG}`；`latest` 需要通过 `./build.sh release` 显式发布。
+
+发布前可先执行 `./build.sh release --dry-run` 查看 a2/a3/a5 的源镜像和 `latest` 目标。实际 `./build.sh release` 只移动 registry manifest 元数据，不重新构建镜像层。
 
 ## NPU 构建链路是什么？
 

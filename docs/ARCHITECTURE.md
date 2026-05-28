@@ -19,7 +19,7 @@ ascend-docker 采用“宿主机产物缓存 + Docker 分层构建”的两阶�
 | 9 | `ascend-infer` | vLLM、vLLM Ascend、SGLang、sgl-kernel-npu、推理依赖和 SOC 修复 | `dockerfiles/9-ascend-infer.dockerfile` |
 | 10 | `ascend-latest` | 轻量 release patch、最终镜像元数据、冒烟验证入口和发布镜像 | `dockerfiles/10-ascend-latest.dockerfile` |
 
-NPU 公共目标展开为 `1,2,4,5,6,7,8,9,10`。其中 `1,2,4,5,6,7` 是 A2/A3/A5 共享层，`8,9,10` 设置 `device_variant: true` 并按设备生成镜像。最终 release 层是第 10 层，当前配置发布 `ascend-{device}-ubuntu:${GLOBAL_TAG}`，默认 `GLOBAL_TAG=v4.0`，不再默认发布 `latest` 标签。
+NPU 公共目标展开为 `1,2,4,5,6,7,8,9,10`。其中 `1,2,4,5,6,7` 是 A2/A3/A5 共享层，`8,9,10` 设置 `device_variant: true` 并按设备生成镜像。最终 release 层是第 10 层，当前配置发布 `ascend-{device}-ubuntu:${GLOBAL_TAG}`，默认 `GLOBAL_TAG=v4.0`。普通构建不默认发布 `latest`；`./build.sh release` 是独立发布动作，用 registry manifest 元数据把 a2/a3/a5 的 `latest` 指向当前版本。
 
 ## 2. 多架构与多设备
 
@@ -79,6 +79,7 @@ Artifact 到 Dockerfile 层的归属由 `config/artifacts/<layer>/download.json`
 
 ## 7. 发布与验证
 
-- 第 10 层是唯一 `release_image: true` 的 NPU 层。当前 release tags 来自 `config/layers/npu.json` 的 `release.tags`，只包含 `${GLOBAL_TAG}`。
+- 第 10 层是唯一 `release_image: true` 的 NPU 层。当前 release tags 来自 `config/layers/npu.json` 的 `release.tags`，只包含 `${GLOBAL_TAG}`；显式 `./build.sh release` 才会发布 `latest` 元数据。
+- `./build.sh release --dry-run` 会列出 a2/a3/a5 从当前版本 tag 到 `latest` 的 `docker buildx imagetools create` 计划，不执行远端修改。
 - 构建完成后可用 `docker buildx imagetools inspect` 检查 release 镜像是否同时包含 `linux/amd64` 和 `linux/arm64`。
 - 第 10 层打包 `ascend-container-smoke`。默认检查 CANN、`npu-smi info`、`torch/torch_npu` 导入、`vllm/vllm_ascend` 导入；无 NPU 的 CI 或镜像扫描场景可使用 `--skip-device`。

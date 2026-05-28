@@ -249,7 +249,14 @@ swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:{tag}
 swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a5-ubuntu:{tag}
 ```
 
-当前 `config/layers/npu.json` 的 release tags 只包含 `${GLOBAL_TAG}`，默认来自 `config/artifacts/global-config.json` 的 `v4.0`。构建系统不再默认发布 `latest` 标签。
+当前 `config/layers/npu.json` 的 release tags 只包含 `${GLOBAL_TAG}`，默认来自 `config/artifacts/global-config.json` 的 `v4.0`。普通构建不默认发布 `latest` 标签；需要在确认版本镜像完整后执行 `./build.sh release`，将 a2/a3/a5 的 `latest` 元数据指向当前版本。
+
+```bash
+./build.sh release --dry-run
+./build.sh release
+```
+
+`release` 目标只移动 registry manifest 元数据，不构建 Dockerfile。它会先检查当前版本源镜像是否包含期望平台，发布后再校验 `latest`。
 
 ### 4.6 构建缓存
 

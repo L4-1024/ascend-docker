@@ -8,7 +8,7 @@
 swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-{device}-ubuntu:{tag}
 ```
 
-`device` 支持 `a2`、`a3`、`a5`，默认发布标签来自 `config/artifacts/global-config.json` 的 `GLOBAL_TAG`，当前默认值是 `v4.0`。当前构建配置只发布版本标签，不再默认发布或依赖 `latest` 标签。
+`device` 支持 `a2`、`a3`、`a5`，默认发布标签来自 `config/artifacts/global-config.json` 的 `GLOBAL_TAG`，当前默认值是 `v4.0`。普通构建只发布版本标签；`latest` 需要通过 `./build.sh release` 显式发布。
 
 ```bash
 tag=v4.0

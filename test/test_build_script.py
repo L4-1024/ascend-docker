@@ -62,6 +62,9 @@ from build_system.cli.build import DEFAULT_SOURCE_ARTIFACT_BASE_IMAGE
 from build_system.cli.build import source_artifact_base_image
 from build_system.cli.build import source_artifact_environment
 from build_system.cli.build import source_artifact_prepare_tasks
+from build_system.execution.release import create_release_tag_plan
+from build_system.execution.release import dry_run_release_plan
+from build_system.execution.release import publish_release_tags
 from build_system.execution.runner import prepare_environment
 from build_system.execution.runner import should_skip_existing_image
 from build_system.core.context import BuildContext
@@ -182,6 +185,13 @@ class TestBuildScript(unittest.TestCase):
 
         self.assertEqual(args.device, "a5")
 
+    def test_release_target_is_supported(self):
+        """测试 release 是独立 CLI 能力，不作为普通层构建"""
+        with patch.object(sys, "argv", ["build.py", "release"]):
+            args = parse_args()
+
+        self.assertEqual(args.targets, ["release"])
+
     def test_default_workers_balances_dual_arch_builds(self):
         """测试默认并发数适配 amd64/arm64 双机器构建"""
         with patch.object(sys, "argv", ["build.py", "npu"]):
@@ -232,6 +242,42 @@ class TestBuildScript(unittest.TestCase):
         self.assertEqual(device_plan["device_variant_targets"], ["8"])
         self.assertEqual(device_plan["plans"][0]["prepare"], ["cann_device_ops"])
         self.assertEqual(device_plan["plans"][0]["log_filename"], "8-a2.log")
+
+    def test_release_dry_run_outputs_latest_manifest_plan(self):
+        """测试 release dry-run 输出 latest 元数据发布计划"""
+        context = BuildContext(_PROJECT_ROOT)
+        plan = dry_run_release_plan(context, ["a2", "a3", "a5"], arch=None)
+
+        self.assertEqual(plan["target"], "release")
+        self.assertEqual(plan["source_tag"], context.global_tag)
+        self.assertEqual(plan["dest_tag"], "latest")
+        self.assertEqual(plan["devices"], ["a2", "a3", "a5"])
+        self.assertEqual(
+            plan["plans"][0]["source_image"],
+            "swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.0",
+        )
+        self.assertEqual(
+            plan["plans"][0]["dest_image"],
+            "swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:latest",
+        )
+        self.assertEqual(plan["plans"][0]["platforms"], ["linux/amd64", "linux/arm64"])
+        self.assertEqual(plan["plans"][0]["docker_cmd"][0:4], ["docker", "buildx", "imagetools", "create"])
+
+    def test_release_main_does_not_enter_build_path(self):
+        """测试 release 实际执行不会进入普通镜像构建调度"""
+        with patch.object(sys, "argv", ["build.py", "release"]):
+            with patch("build_system.cli.build.publish_release_tags", return_value=True) as publish:
+                with patch("build_system.cli.build.build_multi_device_parallel") as build_multi:
+                    main()
+
+        publish.assert_called_once()
+        build_multi.assert_not_called()
+
+    def test_release_target_cannot_mix_with_build_targets(self):
+        """测试 release 不能和普通构建目标混用"""
+        with patch.object(sys, "argv", ["build.py", "release", "10"]):
+            with self.assertRaises(SystemExit):
+                main()
 
     def test_force_flag_is_passed_to_parallel_build(self):
         """测试 --force 会传入并行构建执行层"""
@@ -914,6 +960,67 @@ class TestBuildScript(unittest.TestCase):
             self.assertFalse(should_skip_existing_image(plan, arch=None, force=True))
 
         run.assert_not_called()
+
+    def test_create_release_tag_plan_uses_current_version_source_and_latest_dest(self):
+        """测试 latest 发布计划基于当前版本源镜像生成"""
+        context = BuildContext(_PROJECT_ROOT)
+        plan = create_release_tag_plan(context, "a3", arch="amd64")
+
+        self.assertEqual(
+            plan.source_image,
+            "swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:v4.0",
+        )
+        self.assertEqual(
+            plan.dest_image,
+            "swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:latest",
+        )
+        self.assertEqual(plan.platforms, ["linux/amd64"])
+        self.assertEqual(
+            plan.docker_cmd,
+            [
+                "docker",
+                "buildx",
+                "imagetools",
+                "create",
+                "-t",
+                plan.dest_image,
+                plan.source_image,
+            ],
+        )
+
+    def test_publish_release_tags_fails_when_source_image_is_missing(self):
+        """测试源版本镜像缺失时不覆盖 latest"""
+        context = BuildContext(_PROJECT_ROOT)
+
+        with patch("build_system.execution.release.image_has_platforms", return_value=False):
+            with patch("build_system.execution.release.subprocess.run") as run:
+                self.assertFalse(publish_release_tags(context, ["a2"], arch=None))
+
+        run.assert_not_called()
+
+    def test_publish_release_tags_runs_imagetools_and_verifies_latest(self):
+        """测试 release 使用 imagetools 发布并校验 latest"""
+        context = BuildContext(_PROJECT_ROOT)
+
+        with patch("build_system.execution.release.image_has_platforms", side_effect=[True, True]) as has_platforms:
+            with patch("build_system.execution.release.subprocess.run") as run:
+                run.return_value.returncode = 0
+                self.assertTrue(publish_release_tags(context, ["a2"], arch=None))
+
+        self.assertEqual(has_platforms.call_count, 2)
+        run.assert_called_once()
+        self.assertEqual(
+            run.call_args.args[0],
+            [
+                "docker",
+                "buildx",
+                "imagetools",
+                "create",
+                "-t",
+                "swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:latest",
+                "swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.0",
+            ],
+        )
 
     def test_existing_container_arch_path_prefers_downloaded_name(self):
         """测试下载后的容器架构命名路径优先被使用"""

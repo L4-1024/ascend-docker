@@ -18,6 +18,8 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(SCRIPT_DIR))
 
 from build_system.core.context import BuildContext
 from build_system.execution.runner import build_single_image as run_single_image
+from build_system.execution.release import dry_run_release_plan
+from build_system.execution.release import publish_release_tags
 from build_system.planning.dependencies import set_project_root
 from build_system.planning.dependencies import topological_sort_with_levels
 from build_system.planning.image import extract_default_version
@@ -54,6 +56,8 @@ def build_single_image(arg, arch=None, device="a2", force=False, prepare=True):
 
 def prepare_build_targets(args):
     """准备构建目标。"""
+    if args.targets == ["release"]:
+        return ["release"]
     build_targets = []
     for target in args.targets:
         if target in BUILD_CONTEXT.public_targets():
@@ -77,7 +81,7 @@ def parse_args():
     parser.add_argument(
         "targets",
         nargs="*",
-        choices=BUILD_CONTEXT.target_choices(),
+        choices=BUILD_CONTEXT.target_choices() + ["release"],
         help=f"指定要构建的版本或公共目标，可一次指定多个，留空则默认构建 npu [{default_target_help()}] 序列",
     )
     parser.add_argument(
@@ -411,8 +415,18 @@ def main():
     args = parse_args()
     if not args.targets:
         args.targets = ["npu"]
+    if "release" in args.targets and args.targets != ["release"]:
+        raise SystemExit("release 是独立发布目标，不能和普通构建目标混用")
 
     devices = [args.device] if args.device != "all" else BUILD_CONTEXT.enabled_devices()
+    if args.targets == ["release"]:
+        if args.dry_run:
+            print(json.dumps(dry_run_release_plan(BUILD_CONTEXT, devices, args.arch), ensure_ascii=False, indent=2))
+            return
+        if not publish_release_tags(BUILD_CONTEXT, devices, args.arch):
+            sys.exit(1)
+        return
+
     build_targets = prepare_build_targets(args)
 
     if args.dry_run:
