@@ -4,7 +4,7 @@
 # Router process for SGLang serving and request dispatch.
 sglang-router
 
-# SGLang 0.5.11 can resolve outlines-core 0.1.26 from sdist on Python 3.13,
+# SGLang 0.5.13 can resolve outlines-core from sdist on Python 3.13,
 # which stalls inside Docker-time Cargo metadata resolution. Keep the infer
 # environment on a cp313 wheel-backed release and let the local sglang wheel
 # reuse it instead of rebuilding Rust sources in the image layer.

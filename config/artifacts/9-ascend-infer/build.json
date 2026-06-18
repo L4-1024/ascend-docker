@@ -12,7 +12,7 @@
         ]
     },
     "sglang": {
-        "version": "${SGLANG_VERSION:-v0.5.11}",
+        "version": "${SGLANG_VERSION:-v0.5.13}",
         "cache_reuse": "project_bound",
         "repo": {
             "url": "https://gitcode.com/GitHub_Trending/sg/sglang.git",
@@ -24,7 +24,7 @@
         ]
     },
     "vllm": {
-        "version": "${VLLM_VERSION:-v0.19.1}",
+        "version": "${VLLM_VERSION:-v0.20.2}",
         "cache_reuse": "project_bound",
         "repo": {
             "url": "https://gitcode.com/GitHub_Trending/vl/vllm.git",
@@ -36,7 +36,7 @@
         ]
     },
     "vllm_ascend": {
-        "version": "${VLLM_ASCEND_VERSION:-v0.19.1rc1}",
+        "version": "${VLLM_ASCEND_VERSION:-v0.20.2rc1}",
         "cache_reuse": "device_bound",
         "repo": {
             "url": "https://gitcode.com/gh_mirrors/vl/vllm-ascend.git",
@@ -68,6 +68,30 @@
         "build_script": "9-ascend-infer/build/mindstudio_service_profiler.sh",
         "required_globs": [
             "*.whl"
+        ]
+    },
+    "mooncake": {
+        "version": "${MOONCAKE_VERSION:-v0.3.8.post1}",
+        "cache_reuse": "arch_bound",
+        "repo": {
+            "url": "https://gitcode.com/gh_mirrors/mo/Mooncake.git",
+            "ref": "{version}"
+        },
+        "build_script": "9-ascend-infer/build/mooncake.sh",
+        "required_globs": [
+            "mooncake_transfer_engine-*.whl"
+        ]
+    },
+    "vllm_omni": {
+        "version": "${VLLM_OMNI_VERSION:-v0.20.0}",
+        "cache_reuse": "project_bound",
+        "repo": {
+            "url": "https://gitcode.com/gh_mirrors/vl/vllm-omni.git",
+            "ref": "{version}"
+        },
+        "build_script": "9-ascend-infer/build/vllm_omni.sh",
+        "required_globs": [
+            "vllm_omni-*.whl"
         ]
     }
 }
