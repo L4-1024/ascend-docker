@@ -10,7 +10,7 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 ARG TARGETARCH  # Docker Buildx自动注入的架构变量,值为amd64/arm64等
 
-ARG UV_VERSION=0.9.13 \
+ARG UV_VERSION=place_holder \
     RUSTUP_VERSION=stable \
     NODEJS_VERSION=v22.22.0 \
     DEST_IMAGE=place_holder \
@@ -108,7 +108,7 @@ RUN stdbuf -oL -eL bash -c 'apt-get update && DEBIAN_FRONTEND=noninteractive apt
         libsqlite3-dev \
         libssl-dev \
         bubblewrap \
-        linux-headers-$(uname -r) \
+        linux-headers-generic \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* \
     && rm -rf /var/tmp/* \

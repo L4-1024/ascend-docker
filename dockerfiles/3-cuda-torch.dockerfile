@@ -7,7 +7,7 @@ FROM ${BASE_IMAGE}
 ARG DEST_IMAGE=place_holder
 ARG AUTHOR=place_holder
 ARG PYTHON_VERSION=place_holder
-ARG AUDIOTOOLS_VERSION=latest
+ARG AUDIOTOOLS_VERSION=place_holder
 # 创建mamba环境并设置shell
 RUN mamba create -n torch python=${PYTHON_VERSION} -y && \
     mamba clean -a -y

@@ -7,7 +7,7 @@ ARG PYTHON_VERSION=place_holder
 ARG MAMBA_ENV=place_holder
 ARG MAMBA_MIND=ascend-mind
 ARG MINDSPEED_VERSION=place_holder
-ARG MINDSPEED_CORE_VERSION=26.0.0_core_r0.12.1
+ARG MINDSPEED_CORE_VERSION=place_holder
 ARG MINDIE_VERSION=place_holder
 
 RUN ls -l /opt/mamba/pkgs/ | awk '{print $6, $7, $8, $9}' | sort > /tmp/before_pkgs

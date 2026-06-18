@@ -5,7 +5,7 @@ ARG BASE_IMAGE=place_holder
 FROM ${BASE_IMAGE} AS builder
 
 ARG TARGETARCH  # Docker Buildx自动注入的架构变量,值为amd64/arm64等
-ARG MINIFORGE_VERSION=latest
+ARG MINIFORGE_VERSION=place_holder
 
 ENV MAMBA_INSTALL_PATH=/opt/mamba
 ENV PATH=$MAMBA_INSTALL_PATH/bin:${PATH} \
