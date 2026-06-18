@@ -81,5 +81,6 @@ mkdir -p "$cache_dir"
 tar --no-same-owner --no-overwrite-dir -xf "$archive_path" -C "$work_dir"
 cd "${work_dir}/${source_dir}"
 ./install.sh --prefix="${cache_dir}/rust" --disable-ldconfig
+rm -rf "${cache_dir}/rust/share/doc"
 test -x "$rustc_bin"
 test -x "$cargo_bin"
