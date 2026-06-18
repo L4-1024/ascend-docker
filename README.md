@@ -22,7 +22,7 @@
 ### 拉取当前版本镜像
 
 ```bash
-tag=v4.0
+tag=v4.1
 
 # A2 设备镜像
 docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:${tag}
@@ -36,17 +36,17 @@ docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a5-ubuntu:${tag}
 
 **预期输出：**
 ```
-v4.0: Pulling from ascend-sact/ascend-a2-ubuntu
-Status: Image is up to date for swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.0
+v4.1: Pulling from ascend-sact/ascend-a2-ubuntu
+Status: Image is up to date for swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.1
 ```
 
 ### 指定版本
 
 ```bash
-# 替换 v4.0 为实际版本号
-docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.0
-docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:v4.0
-docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a5-ubuntu:v4.0
+# 替换 v4.1 为实际版本号
+docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.1
+docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:v4.1
+docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a5-ubuntu:v4.1
 ```
 
 ### 指定架构
@@ -59,7 +59,7 @@ docker pull --platform=linux/arm64 swr.cn-north-4.myhuaweicloud.com/ascend-sact/
 docker pull --platform=linux/amd64 swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:${tag}
 ```
 
-> 默认构建只发布版本标签，例如 `v4.0`；需要移动 `latest` 时显式执行 `./build.sh release`。完整版本列表请查看 [supported-image](supported-image.md)。
+> 默认构建只发布版本标签，例如 `v4.1`；需要移动 `latest` 时显式执行 `./build.sh release`。完整版本列表请查看 [supported-image](supported-image.md)。
 
 ## 项目简介
 
@@ -160,6 +160,7 @@ docker buildx inspect multi-arch-builder --bootstrap
 
 | 版本 | 日期 | 更新内容 |
 |------|------|----------|
+| v4.1 | 2026.06 | vLLM Ascend v0.20.2rc1，Mooncake v0.3.8.post1，vLLM-Omni v0.20.0，SGLang v0.5.13 |
 | v4.0 | 2026.05 | A2/A3/A5 分层构建，CANN 9.0.0，Python 3.13，PyTorch 2.11，vLLM 0.19，SGLang 0.5.11 |
 | v3.5 | 2026.04.05 | openclaw、vLLM 0.18、CANN 8.5.1 |
 | v3.3 | 2026.03.xx | ascend-agent 能力 |
@@ -252,7 +253,7 @@ cd ascend-docker
 | 6 | `6-ascend-agent.dockerfile` | `sii` |
 | 7 | `7-ascend-runtime-base.dockerfile` | 无 |
 | 8 | `8-ascend-device.dockerfile` | `cann_device_ops` |
-| 9 | `9-ascend-infer.dockerfile` | `sgl_kernel_npu`, `sglang`, `vllm`, `vllm_ascend`, `memfabric_zbal`, `mindstudio_service_profiler` |
+| 9 | `9-ascend-infer.dockerfile` | `sgl_kernel_npu`, `sglang`, `vllm`, `vllm_ascend`, `memfabric_zbal`, `mindstudio_service_profiler`, `mooncake`, `vllm_omni` |
 | 10 | `10-ascend-latest.dockerfile` | 无 |
 
 ## 目录结构
