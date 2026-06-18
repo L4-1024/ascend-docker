@@ -15,11 +15,11 @@ COPY config/requirements/7-ascend-runtime-base/* ${REQUIREMENTS_DIR}/
 ## 配套模型验证运行环境
 ## TODO(cache-phase): move these reusable repository checkouts into config/artifacts/7-ascend-runtime-base
 ## download/source artifacts so the cache phase owns network access and Docker consumes local tmp/ payloads.
-RUN rm -rf "${WORKSPACE_STAGE}" && mkdir -p "${WORKSPACE_STAGE}/ascend-sact" && cd "${WORKSPACE_STAGE}/ascend-sact" && git clone https://gitcode.com/Ascend-SACT/ascend-test.git && cd ascend-test && \
-    cd "${WORKSPACE_STAGE}/ascend-sact/" && git clone https://gitcode.com/Ascend-SACT/efficient-ai-infrastructure.git && \
-    cd "${WORKSPACE_STAGE}/ascend-sact/" && git clone https://gitcode.com/Ascend-SACT/ascend-registry.git && \
-    cd "${WORKSPACE_STAGE}/ascend-sact/" && git clone https://gitcode.com/Ascend-SACT/ascend-inference.git && \
-    cd "${WORKSPACE_STAGE}/ascend-sact/" && git clone https://gitcode.com/Ascend-SACT/npu-adapter.git
+RUN rm -rf "${WORKSPACE_STAGE}" && mkdir -p "${WORKSPACE_STAGE}/ascend-sact" && cd "${WORKSPACE_STAGE}/ascend-sact" && git clone --depth 1 https://gitcode.com/Ascend-SACT/ascend-test.git && cd ascend-test && \
+    cd "${WORKSPACE_STAGE}/ascend-sact/" && git clone --depth 1 https://gitcode.com/Ascend-SACT/efficient-ai-infrastructure.git && \
+    cd "${WORKSPACE_STAGE}/ascend-sact/" && git clone --depth 1 https://gitcode.com/Ascend-SACT/ascend-registry.git && \
+    cd "${WORKSPACE_STAGE}/ascend-sact/" && git clone --depth 1 https://gitcode.com/Ascend-SACT/ascend-inference.git && \
+    cd "${WORKSPACE_STAGE}/ascend-sact/" && git clone --depth 1 https://gitcode.com/Ascend-SACT/npu-adapter.git
 
 ## 三方$WORKSPACE/thirdparty软件安装
 ## TODO(cache-phase): move reusable third-party model/tool repositories into config/artifacts/7-ascend-runtime-base
@@ -27,13 +27,13 @@ RUN rm -rf "${WORKSPACE_STAGE}" && mkdir -p "${WORKSPACE_STAGE}/ascend-sact" && 
 ## 安装Qwen-Image/MOVA/Wan2.2
 ## ascend-inference推理代码, 不依赖推理引擎的推理场景集合
 RUN mkdir -p "${WORKSPACE_STAGE}/thirdparty" && cd "${WORKSPACE_STAGE}/thirdparty" && \
-    git clone https://modelers.cn/MindIE/Wan2.2.git && \
+    git clone --depth 1 https://modelers.cn/MindIE/Wan2.2.git && \
     sed -i 's/fused=True/fused=False/g' "${WORKSPACE_STAGE}/thirdparty/Wan2.2/wan/distributed/sequence_parallel.py" && \
     sed -i 's/fused=True/fused=False/g' "${WORKSPACE_STAGE}/thirdparty/Wan2.2/wan/modules/model.py" && \
-    git clone https://modelers.cn/MindIE/Qwen-Image.git && \
-    git clone https://gitcode.com/leland17/MOVA.git -b feat/npu && \
-    git clone -b main https://gitcode.com/Ascend-SACT/Run_Benchmark.git && \
-    git clone https://gitcode.com/Ascend/msmodelslim.git && cd msmodelslim && bash install.sh
+    git clone --depth 1 https://modelers.cn/MindIE/Qwen-Image.git && \
+    git clone --depth 1 https://gitcode.com/leland17/MOVA.git -b feat/npu && \
+    git clone --depth 1 -b main https://gitcode.com/Ascend-SACT/Run_Benchmark.git && \
+    git clone --depth 1 https://gitcode.com/Ascend/msmodelslim.git && cd msmodelslim && bash install.sh
 
 
 ### 多版本的transformers安装
@@ -66,7 +66,8 @@ RUN rm -rf "${WORKSPACE}" && mkdir -p "${WORKSPACE}" && cp -a "${WORKSPACE_STAGE
 
 RUN uv pip install -e "${WORKSPACE}/ascend-sact/ascend-test" && \
     uv pip install -e "${WORKSPACE}/ascend-sact/efficient-ai-infrastructure" && \
-    uv pip install -e "${WORKSPACE}/ascend-sact/npu-adapter" --no-deps
+    uv pip install -e "${WORKSPACE}/ascend-sact/npu-adapter" --no-deps && \
+    find "${WORKSPACE}" -type d -name ".git" -exec rm -rf {} +
 
 LABEL name="${DEST_IMAGE}" \
       authors="${AUTHOR}"

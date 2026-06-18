@@ -16,7 +16,9 @@ COPY tmp/miniforge/${MINIFORGE_VERSION}/${TARGETARCH}/${MAMBA_PKG_NAME} ${TMP_PA
 
 RUN pkg_file=${TMP_PATH}${MAMBA_PKG_NAME} && \
     bash ${pkg_file} -b -p ${MAMBA_INSTALL_PATH} && \
-    rm -f ${pkg_file}
+    rm -f ${pkg_file} && \
+    mamba clean -a -y && \
+    rm -rf ${MAMBA_INSTALL_PATH}/pkgs
 
 ### runtime 镜像
 ARG BASE_IMAGE=place_holder
