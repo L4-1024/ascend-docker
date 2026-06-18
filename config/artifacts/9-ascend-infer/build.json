@@ -24,7 +24,7 @@
         ]
     },
     "vllm": {
-        "version": "${VLLM_VERSION:-v0.20.2}",
+        "version": "${VLLM_VERSION:-v0.21.0}",
         "cache_reuse": "project_bound",
         "repo": {
             "url": "https://gitcode.com/GitHub_Trending/vl/vllm.git",
@@ -36,7 +36,7 @@
         ]
     },
     "vllm_ascend": {
-        "version": "${VLLM_ASCEND_VERSION:-v0.20.2rc1}",
+        "version": "${VLLM_ASCEND_VERSION:-v0.21.0rc1}",
         "cache_reuse": "device_bound",
         "repo": {
             "url": "https://gitcode.com/gh_mirrors/vl/vllm-ascend.git",
