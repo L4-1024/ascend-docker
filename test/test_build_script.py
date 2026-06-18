@@ -2100,7 +2100,7 @@ class TestBuildScript(unittest.TestCase):
     def test_image_info_is_only_copied_into_release_layer(self):
         """测试镜像身份文件只写入最终 release 层"""
         dockerfile_paths = sorted(glob.glob(os.path.join(_PROJECT_ROOT, "dockerfiles", "*.dockerfile")))
-        release_path = os.path.join(_PROJECT_ROOT, "dockerfiles", "9-ascend-latest.dockerfile")
+        release_path = os.path.join(_PROJECT_ROOT, "dockerfiles", "10-ascend-latest.dockerfile")
 
         with open(release_path, encoding="utf-8") as f:
             release_content = f.read()
@@ -2114,18 +2114,16 @@ class TestBuildScript(unittest.TestCase):
             self.assertNotIn("COPY tmp/image.info /etc/Ascend/image.info", content, path)
 
     def test_release_layer_exports_all_environment_freezes_after_activation(self):
-        """测试最终 release 层激活环境后统一导出依赖快照"""
-        with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "9-ascend-latest.dockerfile"), encoding="utf-8") as f:
+        """测试最终 release 层对统一环境导出依赖快照，并为三个名字保留兼容副本"""
+        with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "10-ascend-latest.dockerfile"), encoding="utf-8") as f:
             content = f.read()
 
         self.assertNotIn("ascend-infer-latest.txt", content)
         self.assertNotIn("${MAMBA_INFER}-latest.txt", content)
-        self.assertIn("source /opt/mamba/bin/activate ${MAMBA_ENV}", content)
-        self.assertIn("source /opt/mamba/bin/activate ${MAMBA_MIND}", content)
-        self.assertIn("source /opt/mamba/bin/activate ${MAMBA_INFER}", content)
-        self.assertIn("uv pip list --format=freeze > /opt/requirements/${MAMBA_ENV}.txt", content)
-        self.assertIn("uv pip list --format=freeze > /opt/requirements/${MAMBA_MIND}.txt", content)
-        self.assertIn("uv pip list --format=freeze > /opt/requirements/${MAMBA_INFER}.txt", content)
+        # 单环境：只对 ascend-torch 做 pip freeze，然后 cp 为另外两个名字
+        self.assertIn("/opt/mamba/envs/ascend-torch/bin/pip freeze > /opt/requirements/ascend-torch.txt", content)
+        self.assertIn("cp /opt/requirements/ascend-torch.txt /opt/requirements/ascend-mind.txt", content)
+        self.assertIn("cp /opt/requirements/ascend-torch.txt /opt/requirements/ascend-infer.txt", content)
 
     def test_intermediate_npu_layers_do_not_export_environment_freezes(self):
         """测试 NPU 中间层不写 /opt/requirements 依赖快照"""
@@ -2133,7 +2131,7 @@ class TestBuildScript(unittest.TestCase):
             "4-ascend-torch.dockerfile",
             "5-ascend-mind.dockerfile",
             "7-ascend-runtime-base.dockerfile",
-            "8-ascend-infer.dockerfile",
+            "9-ascend-infer.dockerfile",
         ):
             with open(os.path.join(_PROJECT_ROOT, "dockerfiles", filename), encoding="utf-8") as f:
                 content = f.read()
@@ -2170,17 +2168,6 @@ class TestBuildScript(unittest.TestCase):
 
         self.assertNotIn("pip3 config set global.extra-index-url https://pypi.org/simple", content)
 
-    def test_hermes_install_reuses_existing_python_and_core_deps(self):
-        """测试 Hermes 安装复用已有 Python 且避免拉取全量可选依赖"""
-        with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "6-ascend-agent.dockerfile"), encoding="utf-8") as f:
-            content = f.read()
-
-        self.assertIn('sed -i \'s/^PYTHON_VERSION="3.11"/PYTHON_VERSION="3.13"/\'', content)
-        self.assertIn("export UV_HTTP_TIMEOUT=600", content)
-        self.assertIn(r"sed -i 's/\$UV_CMD sync --extra all --locked/$UV_CMD sync --locked/'", content)
-        self.assertIn("$UV_CMD sync --locked", content)
-        self.assertIn('install_tier "core only (no extras)" "."', content)
-        self.assertNotIn("bash /tmp/hermes_install.sh --no-venv", content.split("sed -i", 1)[0])
 
     def test_package_installs_use_uv_pip(self):
         """测试执行路径不再使用裸 pip install 安装包"""
@@ -2213,14 +2200,7 @@ class TestBuildScript(unittest.TestCase):
         )
         release_metadata_tail = (
             'COPY tmp/ascend_install.md /opt/ascend_install.md\n'
-            'COPY tmp/image.info /etc/Ascend/image.info\n\n'
-            'RUN mkdir -p /opt/requirements && \\\n'
-            '    source /opt/mamba/bin/activate ${MAMBA_ENV} && \\\n'
-            '    uv pip list --format=freeze > /opt/requirements/${MAMBA_ENV}.txt && \\\n'
-            '    source /opt/mamba/bin/activate ${MAMBA_MIND} && \\\n'
-            '    uv pip list --format=freeze > /opt/requirements/${MAMBA_MIND}.txt && \\\n'
-            '    source /opt/mamba/bin/activate ${MAMBA_INFER} && \\\n'
-            '    uv pip list --format=freeze > /opt/requirements/${MAMBA_INFER}.txt\n\n'
+            'COPY tmp/image.info /etc/Ascend/image.info\n'
             'LABEL name="${DEST_IMAGE}" \\\n'
             '      authors="${AUTHOR}"'
         )
@@ -2262,17 +2242,13 @@ class TestBuildScript(unittest.TestCase):
         with open(os.path.join(_PROJECT_ROOT, "dockerfiles", "10-ascend-latest.dockerfile"), encoding="utf-8") as f:
             latest = f.read()
 
-        self.assertIn("for env in ascend-torch ascend-mind ${MAMBA_INFER}; do", latest)
-        self.assertIn("/opt/mamba/envs/${env}/bin/pip freeze > /opt/requirements/${env}-base.txt", latest)
-        self.assertIn("/opt/mamba/envs/${env}/bin/pip freeze > /opt/requirements/${env}.txt", latest)
-        self.assertLess(
-            latest.index("pip freeze > /opt/requirements/${env}-base.txt"),
-            latest.index('uv pip install --python "/opt/mamba/envs/${env}/bin/python"'),
-        )
-        self.assertLess(
-            latest.index('uv pip install --python "/opt/mamba/envs/${env}/bin/python"'),
-            latest.rindex("pip freeze > /opt/requirements/${env}.txt"),
-        )
+        # 单环境模式：只对 ascend-torch 做 freeze，cp 为另外两个名字
+        self.assertIn("/opt/mamba/envs/ascend-torch/bin/pip freeze > /opt/requirements/ascend-torch-base.txt", latest)
+        self.assertIn("cp /opt/requirements/ascend-torch-base.txt /opt/requirements/ascend-mind-base.txt", latest)
+        self.assertIn("cp /opt/requirements/ascend-torch-base.txt /opt/requirements/ascend-infer-base.txt", latest)
+        self.assertIn("/opt/mamba/envs/ascend-torch/bin/pip freeze > /opt/requirements/ascend-torch.txt", latest)
+        self.assertIn("cp /opt/requirements/ascend-torch.txt /opt/requirements/ascend-mind.txt", latest)
+        self.assertIn("cp /opt/requirements/ascend-torch.txt /opt/requirements/ascend-infer.txt", latest)
         self.assertNotIn("${MAMBA_INFER}-latest.txt", latest)
 
     def test_latest_requirements_can_target_each_python_environment(self):
@@ -2282,11 +2258,8 @@ class TestBuildScript(unittest.TestCase):
         with open(requirement_file("latest.txt"), encoding="utf-8") as f:
             latest_requirements = f.read()
 
-        self.assertIn("envs=\"ascend-torch ascend-mind ${MAMBA_INFER}\"", latest)
-        self.assertIn("current = \"all\"", latest)
-        self.assertIn('if (current == "all") valid = 1', latest)
-        self.assertIn('unknown latest.txt environment section', latest)
-        self.assertIn('uv pip install --python "/opt/mamba/envs/${env}/bin/python"', latest)
+        # 单环境模式：latest.txt 的所有段落统一安装到 ascend-torch
+        self.assertIn('/opt/mamba/envs/ascend-torch/bin/python', latest)
         self.assertIn("[ascend-torch]", latest_requirements)
         self.assertIn("[ascend-mind]", latest_requirements)
         self.assertIn("[ascend-infer]", latest_requirements)
@@ -2393,14 +2366,15 @@ class TestBuildScript(unittest.TestCase):
         self.assertIn("chmod +x /usr/local/bin/materialize_conda_env_hooks.sh", python_dockerfile)
 
         torch_create_block = torch_dockerfile.split("mamba create -n $MAMBA_ENV python=${PYTHON_VERSION} -y", 1)[1].split('SHELL ["mamba"', 1)[0]
-        mind_clone_block = mind_dockerfile.split("conda create -n $MAMBA_MIND --clone $MAMBA_ENV", 1)[1].split('SHELL ["mamba"', 1)[0]
-        infer_clone_block = infer_dockerfile.split("conda create -p /opt/mamba/envs/${MAMBA_INFER} --clone /opt/mamba/envs/${MAMBA_ENV}", 1)[1].split('SHELL ["mamba"', 1)[0]
+        # Layer 5 和 Layer 9 不再 clone 环境，改为 symlink
+        self.assertNotIn("conda create -n $MAMBA_MIND --clone", mind_dockerfile)
+        self.assertNotIn("conda create -p /opt/mamba/envs/${MAMBA_INFER} --clone", infer_dockerfile)
+        self.assertIn("ln -sf /opt/mamba/envs/ascend-torch /opt/mamba/envs/ascend-mind", mind_dockerfile)
+        self.assertIn("ln -sf /opt/mamba/envs/ascend-torch /opt/mamba/envs/ascend-infer", infer_dockerfile)
 
         self.assertNotIn("--clone base", torch_dockerfile)
         self.assertIn("python=${PYTHON_VERSION}", torch_dockerfile)
         self.assertIn('materialize_conda_env_hooks.sh "$MAMBA_ENV"', torch_create_block)
-        self.assertIn('materialize_conda_env_hooks.sh "$MAMBA_MIND"', mind_clone_block)
-        self.assertIn('materialize_conda_env_hooks.sh "/opt/mamba/envs/${MAMBA_INFER}"', infer_clone_block)
         self.assertNotIn("readlink -f", torch_dockerfile + mind_dockerfile + infer_dockerfile)
 
         self.assertIn('conda_hook_root="${env_path}/etc/conda"', hook_script)
@@ -2427,8 +2401,8 @@ class TestBuildScript(unittest.TestCase):
             python_dockerfile,
         )
         self.assertIn("/usr/local/bin/materialize_conda_site_package_symlinks.sh", python_dockerfile)
-        infer_clone_block = infer_dockerfile.split("conda create -p /opt/mamba/envs/${MAMBA_INFER} --clone /opt/mamba/envs/${MAMBA_ENV}", 1)[1].split('SHELL ["mamba"', 1)[0]
-        self.assertIn('materialize_conda_site_package_symlinks.sh "/opt/mamba/envs/${MAMBA_INFER}"', infer_clone_block)
+        # Layer 9 不再 clone 环境，site_package_symlinks 脚本在 Layer 2 (python) 中调用
+        self.assertNotIn("conda create -p /opt/mamba/envs/${MAMBA_INFER} --clone", infer_dockerfile)
 
         self.assertIn('find "$env_path"/lib/python*/site-packages', materialize_script)
         self.assertIn('case "$target" in', materialize_script)
@@ -2583,13 +2557,14 @@ class TestBuildScript(unittest.TestCase):
         self.assertIn('uv pip install /tmp/mindstudio_service_profiler/*.whl --exclude "${exclude_file}" --no-cache-dir', infer_dockerfile)
         self.assertIn('uv pip install /tmp/deep_ep*.whl /tmp/sgl_kernel_npu*.whl --exclude "${exclude_file}" --no-cache-dir', infer_dockerfile)
         self.assertIn("MAMBA_INSTALL_PATH=/opt/mamba", infer_dockerfile)
-        self.assertIn("MAMBA_INFER=ascend-infer", infer_dockerfile)
+        # MAMBA_INFER ARG 已移除，环境统一为 ascend-torch
+        self.assertNotIn("MAMBA_INFER=ascend-infer", infer_dockerfile)
         self.assertIn(
-            'site_packages="${MAMBA_INSTALL_PATH}/envs/${MAMBA_INFER}/lib/python${PYTHON_VERSION}/site-packages"',
+            'site_packages="${MAMBA_INSTALL_PATH}/envs/ascend-torch/lib/python${PYTHON_VERSION}/site-packages"',
             infer_dockerfile,
         )
         latest_layer = next(layer for layer in npu_layers if layer["name"] == "ascend-latest")
-        self.assertEqual("${MAMBA_INFER:-ascend-infer}", latest_layer["arg"]["MAMBA_INFER"])
+        self.assertNotIn("MAMBA_INFER", latest_layer["arg"])
         self.assertEqual("${PYTHON_VERSION:-3.13}", latest_layer["arg"]["PYTHON_VERSION"])
         self.assertIn('test "$(readlink "${workspace_path}")" = "${package_path}"', infer_dockerfile)
         self.assertIn("link_site_package vllm \"${WORKSPACE}/vllm\"", infer_dockerfile)

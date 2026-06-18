@@ -1,5 +1,5 @@
 # 构建完成后可使用以下命令保存镜像，此处仅为示例说明，实际使用需在命令行执行
-## 参考 https://github.com/docker/buildx/releases
+## 参考 https://github.com/Ascend-SACT/ascend-docker
 ARG BASE_IMAGE=place_holder
 FROM ${BASE_IMAGE} AS builder
 
@@ -21,15 +21,9 @@ ARG VLLM_OMNI_VERSION=place_holder
 ARG thirdparty_dir=/usr/local/Ascend/thirdparty
 RUN mkdir -p $thirdparty_dir
 
-ARG MAMBA_INFER=ascend-infer
-ARG WORKSPACE=/workspace
-SHELL ["/bin/bash", "-o", "pipefail", "-c"]
-## 获取当前pkgs目录下的所有文件信息，后续使用作为增量对比
-RUN ls -l /opt/mamba/pkgs/ | awk '{print $6, $7, $8, $9}' | sort > /tmp/before_pkgs
-RUN conda create -p /opt/mamba/envs/${MAMBA_INFER} --clone /opt/mamba/envs/${MAMBA_ENV} && \
-    materialize_conda_env_hooks.sh "/opt/mamba/envs/${MAMBA_INFER}" && \
-    materialize_conda_site_package_symlinks.sh "/opt/mamba/envs/${MAMBA_INFER}"
-SHELL ["mamba","run","-n","ascend-infer","/bin/bash", "-c"]
+# 不再 clone ascend-torch 环境；直接在 ascend-torch 中追加安装推理引擎包。
+# 运行时通过 symlink 保留 conda activate ascend-infer 的用户体验。
+SHELL ["mamba", "run", "-n", "ascend-torch", "/bin/bash", "-o", "pipefail", "-c"]
 
 # Refresh infer requirements from current build context; base image may contain stale /tmp/requirements.
 COPY config/requirements/common/* ${REQUIREMENTS_DIR}/
@@ -47,7 +41,7 @@ COPY tmp/mooncake/${MOONCAKE_VERSION}/${TARGETARCH}/mooncake_transfer_engine-*.w
 # vllm-omni pure Python wheel.
 COPY tmp/vllm_omni/${VLLM_OMNI_VERSION}/vllm_omni-*.whl /tmp/
 
-RUN uv pip install -r ${REQUIREMENTS_DIR}/${MAMBA_INFER}.txt --exclude ${REQUIREMENTS_DIR}/exclude.txt && \
+RUN uv pip install -r ${REQUIREMENTS_DIR}/ascend-infer.txt --exclude ${REQUIREMENTS_DIR}/exclude.txt && \
     uv cache clean
 
 # Install Mooncake native libraries (libmooncake*.so + headers) built with
@@ -114,18 +108,6 @@ RUN set -eux; \
         exit 1; \
     fi
 
-RUN mv /opt/mamba/envs/${MAMBA_INFER}/lib/python${PYTHON_VERSION}/site-packages/torch /torch
-
-### 增量复制对应mamba pkgs的内容到新的layer
-RUN ls -l /opt/mamba/pkgs/ | awk '{print $6, $7, $8, $9}' | sort > /tmp/after_pkgs && \
-    add_files=$(comm -13 /tmp/before_pkgs /tmp/after_pkgs |awk '{print $4}') && \
-    echo "当前新增的pkgs文件为: ${add_files}" && mkdir -p /pkgs/ && \
-    for file in ${add_files}; do \
-        if [ "$file" != "cache" ] && [ "$file" != "." ]; then \
-            echo "当前遍历的增量文件：$file"; \
-            cp -r "/opt/mamba/pkgs/$file" /pkgs/; \
-        fi; \
-    done
 
 ARG BASE_IMAGE=place_holder
 FROM ${BASE_IMAGE}
@@ -133,23 +115,21 @@ FROM ${BASE_IMAGE}
 ARG DEST_IMAGE=place_holder \
     AUTHOR=place_holder \
     MAMBA_INSTALL_PATH=/opt/mamba \
-    MAMBA_INFER=ascend-infer \
     PYTHON_VERSION=place_holder \
     WORKSPACE=/workspace
 
-##拷贝mamba的ascend-infer环境
-COPY --from=builder ${MAMBA_INSTALL_PATH}/envs/${MAMBA_INFER} ${MAMBA_INSTALL_PATH}/envs/${MAMBA_INFER}
-COPY --from=builder /torch/ /opt/mamba/envs/${MAMBA_INFER}/lib/python${PYTHON_VERSION}/site-packages/torch/
-COPY --from=builder /pkgs/ ${MAMBA_INSTALL_PATH}/pkgs/
+# 创建 symlink 保留 conda activate ascend-infer 的用户体验
+RUN ln -sf /opt/mamba/envs/ascend-torch /opt/mamba/envs/ascend-infer
+
 # Mooncake native libraries (libmooncake*.so + headers) are installed in the
 # builder stage; carry them into the runtime image for vllm-ascend linkage.
 COPY --from=builder /usr/local/lib/libmooncake* /usr/local/lib/
 COPY --from=builder /usr/local/include/mooncake /usr/local/include/mooncake
 RUN ldconfig && rm -f /usr/local/lib/.mooncake-lib-placeholder
 
-## 在 workspace 下保留常用推理软件入口，实际包只安装在 ascend-infer 的 site-packages 中
+## 在 workspace 下保留常用推理软件入口，实际包只安装在 ascend-torch 的 site-packages 中
 RUN set -eux; \
-    site_packages="${MAMBA_INSTALL_PATH}/envs/${MAMBA_INFER}/lib/python${PYTHON_VERSION}/site-packages"; \
+    site_packages="${MAMBA_INSTALL_PATH}/envs/ascend-torch/lib/python${PYTHON_VERSION}/site-packages"; \
     link_site_package() { \
         package_path="${site_packages}/$1"; \
         workspace_path="$2"; \

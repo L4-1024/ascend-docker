@@ -5,15 +5,13 @@ ARG TARGETARCH  # Docker Buildx自动注入的架构变量,值为amd64/arm64等
 
 ARG PYTHON_VERSION=place_holder
 ARG MAMBA_ENV=place_holder
-ARG MAMBA_MIND=ascend-mind
 ARG MINDSPEED_VERSION=place_holder
 ARG MINDSPEED_CORE_VERSION=place_holder
 ARG MINDIE_VERSION=place_holder
 
-RUN ls -l /opt/mamba/pkgs/ | awk '{print $6, $7, $8, $9}' | sort > /tmp/before_pkgs
-RUN conda create -n $MAMBA_MIND --clone $MAMBA_ENV && \
-    materialize_conda_env_hooks.sh "$MAMBA_MIND"
-SHELL ["mamba", "run", "-n", "ascend-mind", "/bin/bash", "-c"]
+# 不再 clone ascend-torch 环境；直接在 ascend-torch 中追加安装 MindSpeed/MindIE 包。
+# 运行时通过 symlink 保留 conda activate ascend-mind 的用户体验。
+SHELL ["mamba", "run", "-n", "ascend-torch", "/bin/bash", "-c"]
 
 COPY tmp/mindie_sd/${MINDIE_VERSION}/${TARGETARCH}/mindiesd-*.whl /tmp/
 COPY tmp/mindspeed/${MINDSPEED_CORE_VERSION}/mindspeed-*.whl /tmp/
@@ -29,32 +27,17 @@ RUN export LD_LIBRARY_PATH=/usr/local/Ascend/driver/:$LD_LIBRARY_PATH && \
     uv pip install portalocker==2.8.2 rich==13.7.1 xlsxwriter==3.2.0 openpyxl==3.1.5 --no-cache-dir && \
     uv cache clean && \
     rm -f /tmp/mindspeed-*.whl /tmp/mindspeed_mm-*.whl /tmp/mindiesd-*.whl
-RUN chmod 640 /opt/mamba/envs/ascend-mind/lib/python${PYTHON_VERSION}/site-packages/mindiesd/plugin/libPTAExtensionOPS.so
+RUN chmod 640 /opt/mamba/envs/ascend-torch/lib/python${PYTHON_VERSION}/site-packages/mindiesd/plugin/libPTAExtensionOPS.so
 
-
-### 增量复制对应mamba pkgs的内容到新的layer
-RUN ls -l /opt/mamba/pkgs/ | awk '{print $6, $7, $8, $9}' | sort > /tmp/after_pkgs && \
-    add_files=$(comm -13 /tmp/before_pkgs /tmp/after_pkgs |awk '{print $4}') && \
-    echo "当前新增的pkgs文件为: ${add_files}" && mkdir -p /pkgs/ && \
-    for file in ${add_files}; do \
-        if [ "$file" != "cache" ] && [ "$file" != "." ]; then \
-            echo "当前遍历的增量文件：$file"; \
-            cp -r "/opt/mamba/pkgs/$file" /pkgs/; \
-        fi; \
-    done
-
-### runtime的镜像把上述内容均拷贝到新的layer
+### runtime的镜像
 ARG BASE_IMAGE=place_holder
 FROM ${BASE_IMAGE}
 
 ARG DEST_IMAGE=place_holder \
-    AUTHOR=place_holder \
-    MAMBA_MIND=ascend-mind \
-    PYTHON_VERSION=place_holder
+    AUTHOR=place_holder
 
-##拷贝mamba的ascend-mind环境
-COPY --from=builder ${MAMBA_INSTALL_PATH}/envs/${MAMBA_MIND} ${MAMBA_INSTALL_PATH}/envs/${MAMBA_MIND}
-COPY --from=builder /pkgs/ ${MAMBA_INSTALL_PATH}/pkgs/
+# 创建 symlink 保留 conda activate ascend-mind 的用户体验
+RUN ln -sf /opt/mamba/envs/ascend-torch /opt/mamba/envs/ascend-mind
 
 LABEL name="${DEST_IMAGE}" \
       authors="${AUTHOR}"

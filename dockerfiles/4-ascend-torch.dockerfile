@@ -35,8 +35,6 @@ ENV TORCH_VERSION=${TORCH_VERSION}
     
 COPY tmp/cann_common/${CANN_VERSION}/${TARGETARCH}/${CANN_PREFIX}*${PACKAGE_SUFFIX} /tmp/cann/
 
-## 获取当前pkgs目录下的所有文件信息，后续使用作为增量对比
-RUN ls -l /opt/mamba/pkgs/ | awk '{print $6, $7, $8, $9}' | sort > /tmp/before_pkgs
 
 # 创建mamba环境并设置shell。不要从 base 克隆；base prefix 是 /opt/mamba，
 # 其 pkgs 目录位于 prefix 内部，clone 时可能把软链接目标映射到 env-local pkgs。
@@ -152,19 +150,6 @@ RUN uv pip install /tmp/torch_npu-*.whl --no-deps --no-cache-dir && \
 # 本层不再 clone 源码到 /workspace，但 runtime stage 仍会复制该目录；确保目录存在以避免 COPY --from=builder 失败。
 RUN mkdir -p ${WORKSPACE}
 
-### 增量复制对应mamba pkgs的内容到新的layer
-RUN ls -l /opt/mamba/pkgs/ | awk '{print $6, $7, $8, $9}' | sort > /tmp/after_pkgs && \
-    add_files=$(comm -13 /tmp/before_pkgs /tmp/after_pkgs | awk '{print $4}') && \
-    echo "当前新增的pkgs文件为: ${add_files}" && \
-    mkdir -p /pkgs && \
-    for file in ${add_files}; do \
-        if [ "$file" != "cache" ] && [ "$file" != "." ]; then \
-            echo "当前遍历的增量文件：$file"; \
-            cp -r "/opt/mamba/pkgs/$file" /pkgs/; \
-        fi; \
-    done && \
-    # 清理临时文件
-    rm -rf /tmp/before_pkgs /tmp/after_pkgs /tmp/mamba_cache
 
 ### runtime的镜像把上述内容均拷贝到新的layer
 ARG BASE_IMAGE=place_holder
@@ -238,7 +223,6 @@ ENV LD_LIBRARY_PATH=${ATB_HOME_PATH}/lib:${ATB_HOME_PATH}/examples:${ATB_HOME_PA
 
 ### mamba环境相关
 COPY --from=builder /root/.conda/environments.txt /root/.conda/environments.txt
-COPY --from=builder /pkgs/ ${MAMBA_INSTALL_PATH}/pkgs/
 COPY --from=builder ${MAMBA_INSTALL_PATH}/envs/${MAMBA_ENV} ${MAMBA_INSTALL_PATH}/envs/${MAMBA_ENV}
 
 # 设置 REQUIREMENTS_DIR 环境变量并复制 requirements 配置

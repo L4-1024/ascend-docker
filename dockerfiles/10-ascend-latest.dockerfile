@@ -2,69 +2,46 @@ ARG BASE_IMAGE=place_holder
 FROM ${BASE_IMAGE}
 
 ARG DEST_IMAGE=place_holder \
-    AUTHOR=place_holder \
-    MAMBA_INFER=ascend-infer
+    AUTHOR=place_holder
 
 # Refresh only the small patch manifest from the current build context.
-# Layer 10 is intentionally a thin release patch layer over the existing Python environments.
+# Layer 10 is intentionally a thin release patch layer over the single unified Python environment.
 COPY config/requirements/common/* ${REQUIREMENTS_DIR}/
 COPY config/requirements/10-ascend-latest/latest.txt ${REQUIREMENTS_DIR}/latest.txt
 
-SHELL ["mamba","run","-n","ascend-infer","/bin/bash", "-c"]
+SHELL ["mamba","run","-n","ascend-torch","/bin/bash", "-c"]
 
+# 所有环境名（ascend-torch, ascend-mind, ascend-infer）现在都是指向同一个 ascend-torch 的 symlink。
+# 只需对一个真实环境做 pip freeze 和 patch，但保留三个名字的快照文件以兼容下游工具。
 RUN mkdir -p /opt/requirements && \
-    for env in ascend-torch ascend-mind ${MAMBA_INFER}; do \
-        /opt/mamba/envs/${env}/bin/pip freeze > /opt/requirements/${env}-base.txt; \
-    done
+    /opt/mamba/envs/ascend-torch/bin/pip freeze > /opt/requirements/ascend-torch-base.txt && \
+    cp /opt/requirements/ascend-torch-base.txt /opt/requirements/ascend-mind-base.txt && \
+    cp /opt/requirements/ascend-torch-base.txt /opt/requirements/ascend-infer-base.txt
 
 RUN set -eux; \
     latest_file="${REQUIREMENTS_DIR}/latest.txt"; \
-    patch_dir="/tmp/latest-requirements"; \
-    envs="ascend-torch ascend-mind ${MAMBA_INFER}"; \
-    rm -rf "${patch_dir}" && mkdir -p "${patch_dir}"; \
-    for env in ${envs}; do : > "${patch_dir}/${env}.txt"; done; \
-    : > "${patch_dir}/all.txt"; \
+    patch_file="/tmp/latest-requirements/all.txt"; \
+    rm -rf /tmp/latest-requirements && mkdir -p /tmp/latest-requirements; \
+    : > "${patch_file}"; \
     if [ -s "${latest_file}" ] && grep -Ev '^\s*(#|$)' "${latest_file}" >/dev/null; then \
-        awk -v out="${patch_dir}" -v env_list="${envs}" '\
-            BEGIN { split(env_list, envs, " "); current = "all" } \
+        awk -v out="${patch_file}" '\
             /^[[:space:]]*(#|$)/ { next } \
-            /^\[[^]]+\][[:space:]]*$/ { \
-                section = $0; \
-                gsub(/^[[:space:]]*\[/, "", section); \
-                gsub(/\][[:space:]]*$/, "", section); \
-                current = section; \
-                next; \
-            } \
-            { \
-                if (current == "all") { \
-                    print $0 >> out "/all.txt"; \
-                } else { \
-                    valid = 0; \
-                    if (current == "all") valid = 1; \
-                    for (i in envs) { if (current == envs[i]) valid = 1 } \
-                    if (!valid) { \
-                        printf("unknown latest.txt environment section: [%s]\n", current) > "/dev/stderr"; \
-                        exit 1; \
-                    } \
-                    print $0 >> out "/" current ".txt"; \
-                } \
-            }' "${latest_file}"; \
-        for env in ${envs}; do \
-            cat "${patch_dir}/all.txt" >> "${patch_dir}/${env}.txt"; \
-            if grep -Ev '^\s*(#|$)' "${patch_dir}/${env}.txt" >/dev/null; then \
-                uv pip install --python "/opt/mamba/envs/${env}/bin/python" \
-                    -r "${patch_dir}/${env}.txt" \
-                    --exclude "${REQUIREMENTS_DIR}/exclude.txt"; \
-            else \
-                echo "No latest patch requirements to install for ${env}"; \
-            fi; \
-        done; \
+            /^\[[^]]+\][[:space:]]*$/ { next } \
+            { print >> out }' "${latest_file}"; \
+        if grep -Ev '^\s*(#|$)' "${patch_file}" >/dev/null; then \
+            uv pip install --python "/opt/mamba/envs/ascend-torch/bin/python" \
+                -r "${patch_file}" \
+                --exclude "${REQUIREMENTS_DIR}/exclude.txt" && \
+    uv cache clean; \
+        else \
+            echo "No latest patch requirements to install"; \
+        fi; \
     else \
         echo "No latest patch requirements to install"; \
     fi && \
-    for env in ${envs}; do \
-        /opt/mamba/envs/${env}/bin/pip freeze > /opt/requirements/${env}.txt; \
-    done
+    /opt/mamba/envs/ascend-torch/bin/pip freeze > /opt/requirements/ascend-torch.txt && \
+    cp /opt/requirements/ascend-torch.txt /opt/requirements/ascend-mind.txt && \
+    cp /opt/requirements/ascend-torch.txt /opt/requirements/ascend-infer.txt
 
 COPY smoke_tests/ascend_container_smoke.py /opt/ascend-smoke/ascend_container_smoke.py
 COPY smoke_tests/ascend-container-smoke /usr/local/bin/ascend-container-smoke

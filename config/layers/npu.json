@@ -22,7 +22,6 @@
         "release_image": false,
         "tag": "${DOCKER_TAG:-}",
         "arg": {
-            "MAMBA_ENV": "${MAMBA_ENV:-ascend-torch}",
             "PYTHON_VERSION": "${PYTHON_VERSION:-3.13}"
         },
         "base": {
@@ -80,7 +79,6 @@
         "release_image": false,
         "tag": "${DOCKER_TAG:-}",
         "arg": {
-            "MAMBA_ENV": "${MAMBA_ENV:-ascend-torch}",
             "PYTHON_VERSION": "${PYTHON_VERSION:-3.13}"
         },
         "base": {
@@ -106,7 +104,6 @@
         },
         "tag": "${DOCKER_TAG:-}",
         "arg": {
-            "MAMBA_INFER": "${MAMBA_INFER:-ascend-infer}",
             "PYTHON_VERSION": "${PYTHON_VERSION:-3.13}"
         },
         "base": {
