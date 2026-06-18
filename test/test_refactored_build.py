@@ -17,7 +17,6 @@ from build_system.planning.dependencies import (
     get_device_variant_indices,
     get_npu_targets,
     topological_sort_with_levels,
-    set_project_root,
 )
 from build_system.core.context import BuildContext
 from build_system.execution.parallel import build_parallel_with_dependencies
@@ -27,9 +26,9 @@ def test_dependency_manager():
     """测试依赖关系管理模块"""
     print("测试依赖关系管理模块...")
     
-    set_project_root(PROJECT_ROOT)
+    context = BuildContext(PROJECT_ROOT)
     
-    deps = get_build_dependencies()
+    deps = get_build_dependencies(context)
     print(f"依赖关系: {deps}")
     
     assert deps["2"] == "1", "Index 2应该依赖index 1"
@@ -41,22 +40,21 @@ def test_dependency_manager():
     assert deps["9"] == "8", "Index 9应该依赖index 8"
     assert deps["10"] == "9", "Index 10应该依赖index 9"
     
-    npu_targets = get_npu_targets()
-    levels = topological_sort_with_levels(npu_targets)
+    npu_targets = get_npu_targets(context)
+    levels = topological_sort_with_levels(npu_targets, context)
     print(f"构建层级: {len(levels)} 层")
     for i, level in enumerate(levels):
         print(f"  第 {i+1} 层: {level}")
     
     assert len(levels) == 9, "应该有9个构建层级"
     
-    context = BuildContext(PROJECT_ROOT)
-    common, specific = classify_images_by_device(npu_targets, context.enabled_devices())
+    common, specific = classify_images_by_device(npu_targets, context.enabled_devices(), context)
     print(f"共用镜像: {common}")
     print(f"设备专用镜像: {specific}")
     
     for index in ["1", "2", "4", "5", "6", "7"]:
         assert index in common, f"Index {index}应该是共用镜像"
-    for index in get_device_variant_indices():
+    for index in get_device_variant_indices(context):
         assert index in specific["a2"], f"Index {index}应该是a2设备专用镜像"
         assert index in specific["a5"], f"Index {index}应该是a5设备专用镜像"
     

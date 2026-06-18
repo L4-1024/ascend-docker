@@ -68,7 +68,7 @@ try:
     with open(os.path.join(layers_dir, "npu.json"), "w") as f:
         json.dump([], f)
     with open(os.path.join(artifacts_dir, "global-config.json"), "w") as f:
-        json.dump({"image_coordinates": {"global_tag": {"version": "${GLOBAL_TAG:-v4.0}"}, **test_software_info}}, f)
+        json.dump({"image_coordinates": {"global_tag": {"version": "${GLOBAL_TAG:-v4.1}"}, **test_software_info}}, f)
     with open(os.path.join(artifacts_dir, "1-ubuntu", "download.json"), "w") as f:
         json.dump({}, f)
     with open(os.path.join(artifacts_dir, "1-ubuntu", "build.json"), "w") as f:

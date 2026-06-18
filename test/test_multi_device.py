@@ -16,22 +16,21 @@ from build_system.planning.dependencies import (
     classify_images_by_device,
     get_device_variant_indices,
     get_npu_targets,
-    set_project_root,
     has_device_variant,
 )
 from build_system.core.context import BuildContext
 from build_system.execution.multi_device import build_multi_device_parallel
 
-set_project_root(PROJECT_ROOT)
+
 CONTEXT = BuildContext(PROJECT_ROOT)
 
 def test_device_variant_detection():
     """测试设备变体标记检测"""
     print("测试设备变体标记检测...")
 
-    device_variant_indices = set(get_device_variant_indices())
-    for index in get_npu_targets():
-        assert has_device_variant(index) == (index in device_variant_indices), f"Index {index} 设备变体判断错误"
+    device_variant_indices = set(get_device_variant_indices(CONTEXT))
+    for index in get_npu_targets(CONTEXT):
+        assert has_device_variant(CONTEXT, index) == (index in device_variant_indices), f"Index {index} 设备变体判断错误"
 
     print("✓ 设备变体标记检测正确")
 
@@ -39,10 +38,10 @@ def test_common_vs_specific_images():
     """测试共用镜像和设备专用镜像的区分"""
     print("\n测试共用镜像和设备专用镜像的区分...")
     
-    targets = get_npu_targets()
+    targets = get_npu_targets(CONTEXT)
     devices = CONTEXT.enabled_devices()
 
-    common_indices, device_specific_indices = classify_images_by_device(targets, devices)
+    common_indices, device_specific_indices = classify_images_by_device(targets, devices, CONTEXT)
     
     print(f"共用镜像: {common_indices}")
     print(f"a2设备专用镜像: {device_specific_indices['a2']}")
@@ -51,9 +50,9 @@ def test_common_vs_specific_images():
     
     # 验证结果
     assert "1" in common_indices, "Index 1应该是共用镜像"
-    for index in [index for index in targets if index not in get_device_variant_indices() and index != "1"]:
+    for index in [index for index in targets if index not in get_device_variant_indices(CONTEXT) and index != "1"]:
         assert index in common_indices, f"Index {index}应该是共用镜像"
-    for index in get_device_variant_indices():
+    for index in get_device_variant_indices(CONTEXT):
         assert index in device_specific_indices["a2"], f"Index {index}应该是a2设备专用镜像"
         assert index in device_specific_indices["a3"], f"Index {index}应该是a3设备专用镜像"
         assert index in device_specific_indices["a5"], f"Index {index}应该是a5设备专用镜像"
@@ -79,8 +78,8 @@ def test_parallel_benefit():
         "10": 3,  # ascend-latest，轻量补丁发布层
     }
     
-    npu_targets = get_npu_targets()
-    device_variant_indices = get_device_variant_indices()
+    npu_targets = get_npu_targets(CONTEXT)
+    device_variant_indices = get_device_variant_indices(CONTEXT)
     common_indices = [index for index in npu_targets if index not in device_variant_indices]
 
     # 串行构建时间（a2 + a3）

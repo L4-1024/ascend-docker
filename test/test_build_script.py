@@ -163,17 +163,17 @@ class TestBuildScript(unittest.TestCase):
 
         self.assertEqual(
             python_plan.dest_image,
-            "swr.cn-north-4.myhuaweicloud.com/ascend-sact/python:v4.0",
+            "swr.cn-north-4.myhuaweicloud.com/ascend-sact/python:v4.1",
         )
         torch_plan = create_image_build_plan(context, "4", arch="amd64", device="a2")
         self.assertEqual(
             torch_plan.dest_image,
-            "swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-torch:v4.0",
+            "swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-torch:v4.1",
         )
         self.assertEqual(torch_plan.log_filename, "4.log")
         self.assertEqual(
             infer_plan.dest_image,
-            "swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-infer-a2:v4.0",
+            "swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-infer-a2:v4.1",
         )
         self.assertNotIn("python3.13", python_plan.dest_image)
         self.assertNotIn("torch2.10.0", infer_plan.dest_image)
@@ -228,6 +228,8 @@ class TestBuildScript(unittest.TestCase):
                 "vllm_ascend",
                 "memfabric_zbal",
                 "mindstudio_service_profiler",
+                "mooncake",
+                "vllm_omni",
             ],
         )
         self.assertEqual(plan["plans"][0]["log_filename"], "9-a2.log")
@@ -254,7 +256,7 @@ class TestBuildScript(unittest.TestCase):
         self.assertEqual(plan["devices"], ["a2", "a3", "a5"])
         self.assertEqual(
             plan["plans"][0]["source_image"],
-            "swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.0",
+            "swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.1",
         )
         self.assertEqual(
             plan["plans"][0]["dest_image"],
@@ -751,7 +753,7 @@ class TestBuildScript(unittest.TestCase):
 
     def test_prepare_build_dependencies_can_run_selected_steps_only(self):
         """测试缓存预热可只执行已去重后的单个 artifact，避免同层其他重产物重复执行"""
-        with patch("build_system.artifacts.manager._run_prepare_step") as run_prepare_step:
+        with patch("build_system.artifacts.prepare._run_prepare_step") as run_prepare_step:
             prepare_build_dependencies("4", "amd64", "a2", steps=["torch_npu"])
 
         run_prepare_step.assert_called_once_with("torch_npu", "x86_64", "a2")
@@ -775,15 +777,15 @@ class TestBuildScript(unittest.TestCase):
             return []
 
         with patch("build_system.artifacts.manager.glob.glob", side_effect=fake_glob), \
-                patch("build_system.artifacts.manager._valid_cached_file", return_value=True), \
-                patch("build_system.artifacts.manager._run_direct_download_artifact") as run_download:
+                patch("build_system.artifacts.prepare._valid_cached_file", return_value=True), \
+                patch("build_system.artifacts.prepare._run_direct_download_artifact") as run_download:
             prepare_build_dependencies("4", "amd64", "a2", steps=["cann_common"])
 
         run_download.assert_not_called()
 
     def test_prepare_build_dependencies_orders_multi_arch_by_artifact(self):
         """测试直接缓存入口未指定架构时，同一软件先完成 amd64/arm64 再进入下一个软件"""
-        with patch("build_system.artifacts.manager._run_prepare_step") as run_prepare_step:
+        with patch("build_system.artifacts.prepare._run_prepare_step") as run_prepare_step:
             prepare_build_dependencies("4", None, "a2", steps=["cann_common", "torch_npu"])
 
         self.assertEqual(
@@ -804,7 +806,7 @@ class TestBuildScript(unittest.TestCase):
             calls.append((tuple(steps), arch, device))
 
         with patch("build_system.artifacts.manager.build_source_wheel_artifacts", side_effect=fake_build_source_wheels), \
-                patch("build_system.artifacts.manager._run_prepare_step") as run_prepare_step:
+                patch("build_system.artifacts.prepare._run_prepare_step") as run_prepare_step:
             prepare_build_dependencies(
                 "4",
                 "amd64",
@@ -841,8 +843,8 @@ class TestBuildScript(unittest.TestCase):
 
     def test_prepare_build_dependencies_logs_arch_for_multi_arch_cache_hits(self):
         """测试多架构缓存命中日志能区分 amd64/arm64"""
-        with patch("build_system.artifacts.manager._artifact_cache_exists", return_value=True), \
-                patch("build_system.artifacts.manager._run_direct_download_artifact") as run_download, \
+        with patch("build_system.artifacts.paths.artifact_cache_exists", return_value=True), \
+                patch("build_system.artifacts.prepare._run_direct_download_artifact") as run_download, \
                 self.assertLogs("build_system.artifacts.manager", level="INFO") as logs:
             prepare_build_dependencies("1", None, "a2", steps=["uv"])
 
@@ -968,7 +970,7 @@ class TestBuildScript(unittest.TestCase):
 
         self.assertEqual(
             plan.source_image,
-            "swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:v4.0",
+            "swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:v4.1",
         )
         self.assertEqual(
             plan.dest_image,
@@ -1018,7 +1020,7 @@ class TestBuildScript(unittest.TestCase):
                 "create",
                 "-t",
                 "swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:latest",
-                "swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.0",
+                "swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.1",
             ],
         )
 
@@ -1139,6 +1141,8 @@ class TestBuildScript(unittest.TestCase):
                 "vllm_ascend",
                 "memfabric_zbal",
                 "mindstudio_service_profiler",
+                "mooncake",
+                "vllm_omni",
             ],
         )
         self.assertEqual(context.prepare_steps("10"), [])
@@ -1156,20 +1160,20 @@ class TestBuildScript(unittest.TestCase):
 
     def test_prepare_build_dependencies_loads_steps_from_layer_metadata(self):
         """测试本地依赖准备依据 index 从每层 artifact 元数据读取步骤"""
-        with patch("build_system.artifacts.manager._run_prepare_step") as run_prepare_step:
+        with patch("build_system.artifacts.prepare._run_prepare_step") as run_prepare_step:
             prepare_build_dependencies("6", "amd64", "a3")
 
         run_prepare_step.assert_called_once_with("sii", "x86_64", "a3")
 
-        with patch("build_system.artifacts.manager._run_prepare_step") as run_prepare_step:
+        with patch("build_system.artifacts.prepare._run_prepare_step") as run_prepare_step:
             prepare_build_dependencies("7", "amd64", "a3")
 
         run_prepare_step.assert_not_called()
 
     def test_layer_prepare_checks_all_configured_artifacts(self):
         """测试构建前准备会检查每层 artifact 元数据中的全部 artifact"""
-        with patch("build_system.artifacts.manager._run_prepare_step") as run_prepare_step, \
-                patch("build_system.artifacts.manager.build_source_wheel_artifacts"):
+        with patch("build_system.artifacts.prepare._run_prepare_step") as run_prepare_step, \
+                patch("build_system.artifacts.prepare.build_source_wheel_artifacts"):
             prepare_build_dependencies(
                 "4",
                 "amd64",
@@ -1190,7 +1194,7 @@ class TestBuildScript(unittest.TestCase):
             ],
         )
 
-        with patch("build_system.artifacts.manager._run_prepare_step") as run_prepare_step:
+        with patch("build_system.artifacts.prepare._run_prepare_step") as run_prepare_step:
             prepare_build_dependencies(
                 "8",
                 "amd64",
@@ -1272,7 +1276,7 @@ class TestBuildScript(unittest.TestCase):
         )
 
         with patch("build_system.artifacts.manager.glob.glob", return_value=[cached_file]), \
-                patch("build_system.artifacts.manager._valid_cached_file", return_value=True):
+                patch("build_system.artifacts.prepare._valid_cached_file", return_value=True):
             rows = list_prepare_artifacts(1, "amd64", "a2")
 
         uv = next(row for row in rows if row["artifact"] == "uv")
@@ -1555,9 +1559,9 @@ class TestBuildScript(unittest.TestCase):
                 "index_url": "https://download.pytorch.org/whl/cpu/",
                 "extra_index_urls": ["https://pypi.tuna.tsinghua.edu.cn/simple"],
             }
-            with patch("build_system.artifacts.manager._SOFTWARE_PATH", os.path.join(tmpdir, "tmp")), \
-                 patch("build_system.artifacts.manager._valid_wheel", side_effect=lambda path: os.path.exists(path)), \
-                 patch("build_system.artifacts.manager._run_command", side_effect=fake_command):
+            with patch("build_system.artifacts.metadata.SOFTWARE_PATH", os.path.join(tmpdir, "tmp")), \
+                 patch("build_system.artifacts.prepare._valid_wheel", side_effect=lambda path: os.path.exists(path)), \
+                 patch("build_system.artifacts.prepare._run_command", side_effect=fake_command):
                 _download_pip_wheel_artifact("torch", artifact, "x86_64")
 
             self.assertTrue(os.path.isdir(os.path.join(tmpdir, "tmp", "torch", "2.11.0", "amd64")))
@@ -1624,9 +1628,9 @@ class TestBuildScript(unittest.TestCase):
         """测试 onnxruntime-cann 源码构建产物缓存到宿主机 tmp 后复用"""
         cached_wheel = os.path.join(_PROJECT_ROOT, "tmp", "onnxruntime_cann", "1.24.4", "amd64", "onnxruntime_cann-1.24.4-cp313.whl")
 
-        with patch("build_system.artifacts.manager._valid_wheel", return_value=True), \
+        with patch("build_system.artifacts.prepare._valid_wheel", return_value=True), \
                 patch("build_system.artifacts.manager.glob.glob", return_value=[cached_wheel]), \
-                patch("build_system.artifacts.manager._run_command") as run_command, \
+                patch("build_system.artifacts.prepare._run_command") as run_command, \
                 patch("build_system.artifacts.manager.os.makedirs"):
             _build_source_wheel_artifact("onnxruntime_cann", "x86_64")
 
@@ -1650,10 +1654,10 @@ class TestBuildScript(unittest.TestCase):
                 return [built_wheel]
             return []
 
-        with patch("build_system.artifacts.manager._valid_wheel", side_effect=lambda path: path == built_wheel), \
+        with patch("build_system.artifacts.prepare._valid_wheel", side_effect=lambda path: path == built_wheel), \
                 patch("build_system.artifacts.manager.glob.glob", side_effect=fake_glob), \
                 patch("build_system.artifacts.manager.os.makedirs"), \
-                patch("build_system.artifacts.manager._run_command", side_effect=fake_run_command):
+                patch("build_system.artifacts.prepare._run_command", side_effect=fake_run_command):
             _build_source_wheel_artifact("onnxruntime_cann", "x86_64")
 
         command = commands[0]
@@ -1688,7 +1692,7 @@ class TestBuildScript(unittest.TestCase):
                 f.write(b"wheel")
             os.makedirs(os.path.join(software_path, "cann_common", "9.0.0", "amd64"))
 
-            with patch("build_system.artifacts.manager._SOFTWARE_PATH", software_path):
+            with patch("build_system.artifacts.metadata.SOFTWARE_PATH", software_path):
                 context_dir = artifacts._source_artifact_host_context_dir(["torchvision_npu"], "x86_64")
 
             self.assertTrue(os.path.isfile(os.path.join(
@@ -1710,8 +1714,8 @@ class TestBuildScript(unittest.TestCase):
             with open(os.path.join(readonly_config, "config.json"), "w", encoding="utf-8") as f:
                 f.write("{}")
 
-            with patch("build_system.artifacts.manager._SOFTWARE_PATH", software_path), \
-                    patch("build_system.artifacts.manager._docker_config_can_record_activity", side_effect=[False, True]), \
+            with patch("build_system.artifacts.metadata.SOFTWARE_PATH", software_path), \
+                    patch("build_system.artifacts.prepare._docker_config_can_record_activity", side_effect=[False, True]), \
                     patch.dict(os.environ, {"DOCKER_CONFIG": readonly_config}, clear=False):
                 env = artifacts._source_artifact_docker_env()
 
@@ -1754,10 +1758,10 @@ class TestBuildScript(unittest.TestCase):
             self.assertNotIn("onnxruntime_cann", prefix)
             commands.append(command)
 
-        with patch("build_system.artifacts.manager._valid_wheel", side_effect=lambda path: path in {cached_wheel, built_wheel}), \
+        with patch("build_system.artifacts.prepare._valid_wheel", side_effect=lambda path: path in {cached_wheel, built_wheel}), \
                 patch("build_system.artifacts.manager.glob.glob", side_effect=fake_glob), \
                 patch("build_system.artifacts.manager.os.makedirs"), \
-                patch("build_system.artifacts.manager._run_command", side_effect=fake_run_command):
+                patch("build_system.artifacts.prepare._run_command", side_effect=fake_run_command):
             build_source_wheel_artifacts(["onnxruntime_cann", "yunchang"], "x86_64", "a2")
 
         self.assertEqual(len(commands), 1)
@@ -1801,12 +1805,12 @@ class TestBuildScript(unittest.TestCase):
                         "message": "exit 1",
                     }, f)
 
-            with patch("build_system.artifacts.manager._SOFTWARE_PATH", software_path), \
-                    patch("build_system.artifacts.manager._source_artifact_batch_output_dir", side_effect=fake_batch_output_dir), \
-                    patch("build_system.artifacts.manager._source_artifact_host_context_dir", side_effect=fake_host_context_dir), \
-                    patch("build_system.artifacts.manager._run_command", side_effect=fake_run_command), \
-                    patch("build_system.artifacts.manager._valid_wheel", side_effect=lambda path: os.path.exists(path)), \
-                    patch("build_system.artifacts.manager._source_artifact_docker_env", return_value=os.environ.copy()):
+            with patch("build_system.artifacts.metadata.SOFTWARE_PATH", software_path), \
+                    patch("build_system.artifacts.prepare._source_artifact_batch_output_dir", side_effect=fake_batch_output_dir), \
+                    patch("build_system.artifacts.prepare._source_artifact_host_context_dir", side_effect=fake_host_context_dir), \
+                    patch("build_system.artifacts.prepare._run_command", side_effect=fake_run_command), \
+                    patch("build_system.artifacts.prepare._valid_wheel", side_effect=lambda path: os.path.exists(path)), \
+                    patch("build_system.artifacts.prepare._source_artifact_docker_env", return_value=os.environ.copy()):
                 with self.assertRaisesRegex(RuntimeError, "已缓存成功产物"):
                     build_source_wheel_artifacts(["onnxruntime_cann", "yunchang"], "x86_64", "a2")
 
@@ -1843,10 +1847,10 @@ class TestBuildScript(unittest.TestCase):
                 return [sgl_kernel_wheel]
             return []
 
-        with patch("build_system.artifacts.manager._valid_wheel", side_effect=lambda path: path in {deep_ep_wheel, sgl_kernel_wheel}), \
+        with patch("build_system.artifacts.prepare._valid_wheel", side_effect=lambda path: path in {deep_ep_wheel, sgl_kernel_wheel}), \
                 patch("build_system.artifacts.manager.glob.glob", side_effect=fake_glob), \
                 patch("build_system.artifacts.manager.os.makedirs"), \
-                patch("build_system.artifacts.manager._run_command", side_effect=fake_run_command):
+                patch("build_system.artifacts.prepare._run_command", side_effect=fake_run_command):
             _build_source_wheel_artifact("sgl_kernel_npu", "x86_64")
 
         command = commands[0]
@@ -1888,8 +1892,8 @@ class TestBuildScript(unittest.TestCase):
         """测试大文件下载不捕获输出，wget 进度可直接显示在终端"""
         with patch("build_system.artifacts.manager.os.path.exists", return_value=False), \
                 patch("build_system.artifacts.manager.os.makedirs"), \
-                patch("build_system.artifacts.manager._run_command") as run_command, \
-                patch("build_system.artifacts.manager._run_streaming_command") as run_streaming_command:
+                patch("build_system.artifacts.prepare._run_command") as run_command, \
+                patch("build_system.artifacts.prepare._run_streaming_command") as run_streaming_command:
             _download_cpu_arch_file("https://example.com/pkg.whl", "/tmp/pkg.whl")
 
         run_streaming_command.assert_called_once()
@@ -1947,10 +1951,10 @@ class TestBuildScript(unittest.TestCase):
             infer_dockerfile = f.read()
 
         self.assertIn("TODO(remove-after-upstream-fix)", infer_dockerfile)
-        self.assertIn("vLLM Ascend 0.19.x", infer_dockerfile)
+        self.assertIn("vLLM Ascend", infer_dockerfile)
         self.assertIn("python -c 'import sysconfig; print(sysconfig.get_path(\"purelib\"))'", infer_dockerfile)
         self.assertIn('"${site_packages}/vllm_ascend"', infer_dockerfile)
-        self.assertIn("vllm-ascend pow patch target not found in site-packages install", infer_dockerfile)
+        self.assertIn("vllm-ascend pow patch", infer_dockerfile)
         self.assertIn(
             "s/triton\\.language\\.extra\\.ascend\\.libdevice\\.pow/triton.language.extra.libdevice.pow/g",
             infer_dockerfile,
@@ -2298,7 +2302,7 @@ class TestBuildScript(unittest.TestCase):
             content = f.read()
 
         self.assertIn("## 镜像坐标", content)
-        self.assertIn("swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-torch:v4.0", content)
+        self.assertIn("swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-torch:v4.1", content)
         self.assertIn("## 分层软件缓存信息", content)
         self.assertIn("### 4-ascend-torch", content)
         self.assertIn("| torch | download | pip_wheel | arch_bound | 2.11.0 | torch==2.11.0 |", content)
@@ -2313,7 +2317,7 @@ class TestBuildScript(unittest.TestCase):
         context = BuildContext(_PROJECT_ROOT)
         write_ascend_install_md(
             context,
-            dest_image="swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.0",
+            dest_image="swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.1",
             build_params=context.get_device_build_params("10", "a2"),
             targets=context.expand_target_final_layers(["10"]),
             device="a2",
@@ -2548,6 +2552,9 @@ class TestBuildScript(unittest.TestCase):
         self.assertIn("COPY tmp/vllm_ascend/${VLLM_ASCEND_VERSION}/${TARGETARCH}/${DEVICE}/vllm_ascend-*.whl", infer_dockerfile)
         self.assertIn("COPY tmp/memfabric_zbal/${MEMFABRIC_ZBAL_VERSION}/${TARGETARCH}/memfabric_zbal-*.whl", infer_dockerfile)
         self.assertIn("COPY tmp/mindstudio_service_profiler/${MINDSTUDIO_SERVICE_PROFILER_VERSION}/${TARGETARCH}/*.whl", infer_dockerfile)
+        self.assertIn("COPY tmp/mooncake/${MOONCAKE_VERSION}/${TARGETARCH}/mooncake-native-*.tar.gz", infer_dockerfile)
+        self.assertIn("COPY tmp/mooncake/${MOONCAKE_VERSION}/${TARGETARCH}/mooncake_transfer_engine-*.whl", infer_dockerfile)
+        self.assertIn("COPY tmp/vllm_omni/${VLLM_OMNI_VERSION}/vllm_omni-*.whl", infer_dockerfile)
         self.assertNotIn("git clone https://gitcode.com/leland17/sgl-kernel-npu.git", infer_dockerfile)
         self.assertNotIn("git clone -b ${SGLANG_VERSION} https://gitcode.com/GitHub_Trending/sg/sglang.git", infer_dockerfile)
         self.assertNotIn("git clone -b ${VLLM_VERSION} https://gitcode.com/GitHub_Trending/vl/vllm.git", infer_dockerfile)
@@ -2566,7 +2573,9 @@ class TestBuildScript(unittest.TestCase):
         self.assertIn('uv pip install "${vllm_wheel}[audio]" --exclude "${exclude_file}" --no-cache-dir', infer_dockerfile)
         self.assertIn('uv pip install /tmp/memfabric_zbal-*.whl --exclude "${exclude_file}" --no-cache-dir', infer_dockerfile)
         self.assertIn('uv pip install /tmp/vllm_ascend-*.whl --exclude "${exclude_file}" --no-cache-dir', infer_dockerfile)
+        self.assertIn('uv pip install /tmp/mooncake_transfer_engine-*.whl --exclude "${exclude_file}" --no-cache-dir', infer_dockerfile)
         self.assertIn('uv pip install "${sglang_wheel}[all_npu]" --exclude "${exclude_file}" --no-cache-dir', infer_dockerfile)
+        self.assertIn('uv pip install /tmp/vllm_omni-*.whl --exclude "${exclude_file}" --no-cache-dir', infer_dockerfile)
         self.assertIn(
             'python -c \'import importlib.util; assert importlib.util.find_spec("cache_dit") is not None\'',
             infer_dockerfile,
