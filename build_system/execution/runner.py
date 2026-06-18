@@ -8,6 +8,7 @@
 import logging
 import os
 import subprocess
+from typing import List
 import time
 from contextlib import contextmanager
 from typing import Any, Dict, Iterable, Optional
@@ -220,3 +221,42 @@ def build_single_image(
                 device,
             )
     return execute_build_plan(context, plan)
+
+
+def generate_build_report(context: BuildContext, results: Dict[str, bool], 
+                         targets: List[str], devices: List[str], 
+                         arch: str = "") -> str:
+    """Generate a structured JSON build report.
+    
+    Args:
+        context: Build context
+        results: Dict mapping "layer-device" to success status
+        targets: List of target layer indices
+        devices: List of devices
+        arch: Architecture (empty for multi-arch)
+    
+    Returns:
+        Path to the generated report file
+    """
+    from build_system.execution.report import BuildReportCollector
+    
+    collector = BuildReportCollector(targets, devices, arch)
+    
+    for key, success in results.items():
+        parts = key.split("-", 1)
+        if len(parts) == 2:
+            layer, device = parts
+        else:
+            layer = parts[0]
+            device = "common"
+        
+        collector.add_layer_result(
+            layer=layer,
+            device=device,
+            arch=arch or "multi",
+            success=success,
+            duration=0.0,  # TODO: track actual duration
+            error_message="" if success else "Build failed",
+        )
+    
+    return collector.save(context.logs_dir)

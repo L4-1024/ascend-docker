@@ -20,7 +20,6 @@ from build_system.core.context import BuildContext
 from build_system.execution.runner import build_single_image as run_single_image
 from build_system.execution.release import dry_run_release_plan
 from build_system.execution.release import publish_release_tags
-from build_system.planning.dependencies import set_project_root
 from build_system.planning.dependencies import topological_sort_with_levels
 from build_system.planning.image import extract_default_version
 from build_system.planning.image import create_image_build_plan
@@ -40,7 +39,6 @@ from build_system.artifacts.manager import SOURCE_WHEEL_ARTIFACTS
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
 
-set_project_root(PROJECT_ROOT)
 BUILD_CONTEXT = BuildContext(PROJECT_ROOT)
 
 
