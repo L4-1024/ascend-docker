@@ -46,6 +46,8 @@ RUN mamba create -n $MAMBA_ENV python=${PYTHON_VERSION} -y && \
 
 SHELL ["mamba","run","-n","ascend-torch","/bin/bash", "-o", "pipefail", "-c"]
 
+ENV PATH=/opt/mamba/envs/ascend-torch/bin:$PATH
+
 RUN set -eux; \
     cd /tmp/cann; \
     install_run() { \
@@ -189,7 +191,8 @@ RUN mkdir -p /usr/local/Ascend /etc/Ascend && \
     echo 'export LD_LIBRARY_PATH=/usr/local/Ascend/driver/lib64/driver/:$LD_LIBRARY_PATH' >> ~/.bashrc && \
     echo 'source /usr/local/Ascend/ascend-toolkit/set_env.sh' >> ~/.bashrc && \
     echo 'source /usr/local/Ascend/nnal/atb/set_env.sh' >> ~/.bashrc && \
-    echo 'export PATH=/opt/mamba/envs/ascend-torch/bin:$PATH' >> ~/.bashrc
+    echo 'export PATH=/opt/mamba/envs/ascend-torch/bin:$PATH' >> ~/.bashrc && \
+    echo 'export PATH=/opt/mamba/envs/ascend-torch/bin:$PATH' >> /etc/profile.d/myenv.sh
 
 # 复制CANN相关文件
 RUN mkdir -p /usr/local/Ascend/ascend-toolkit /usr/local/Ascend/cann-${CANN_VERSION} /usr/local/Ascend/nnal /etc/Ascend

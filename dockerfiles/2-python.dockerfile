@@ -32,7 +32,6 @@ SHELL ["/bin/bash", "-c"]
 ENV MAMBA_INSTALL_PATH=/opt/mamba
 ENV PATH=${MAMBA_INSTALL_PATH}/bin:${PATH} \
     UV_HTTP_TIMEOUT=120
-RUN echo "export PATH=/opt/mamba/bin:${PATH}" >> /etc/profile.d/myenv.sh
 
 COPY --from=builder ${MAMBA_INSTALL_PATH} ${MAMBA_INSTALL_PATH}
 COPY config/scripts/materialize_conda_env_hooks.sh /usr/local/bin/materialize_conda_env_hooks.sh
