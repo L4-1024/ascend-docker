@@ -33,7 +33,7 @@ RUN mkdir -p "${WORKSPACE_STAGE}/thirdparty" && cd "${WORKSPACE_STAGE}/thirdpart
     git clone --depth 1 https://modelers.cn/MindIE/Qwen-Image.git && \
     git clone --depth 1 https://gitcode.com/leland17/MOVA.git -b feat/npu && \
     git clone --depth 1 -b main https://gitcode.com/Ascend-SACT/Run_Benchmark.git && \
-    git clone --depth 1 https://gitcode.com/Ascend/msmodelslim.git && cd msmodelslim && bash install.sh
+    git clone --depth 1 https://gitcode.com/Ascend/msmodelslim.git && cd msmodelslim && rm -rf build/ dist/ *.egg-info/ && uv pip uninstall msmodelslim 2>/dev/null; umask 027 && uv pip install . --no-cache-dir
 
 
 ### 多版本的transformers安装

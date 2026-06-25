@@ -40,7 +40,8 @@ COPY tmp/cann_common/${CANN_VERSION}/${TARGETARCH}/${CANN_PREFIX}*${PACKAGE_SUFF
 # 其 pkgs 目录位于 prefix 内部，clone 时可能把软链接目标映射到 env-local pkgs。
 RUN mamba create -n $MAMBA_ENV python=${PYTHON_VERSION} -y && \
     materialize_conda_env_hooks.sh "$MAMBA_ENV" && \
-    mamba clean -a -y
+    mamba clean -a -y && \
+    find /opt/mamba/envs/"${MAMBA_ENV}" -type l -exec sh -c 'for f do t=$(readlink -f "$f"); [ -f "$t" ] && cp --remove-destination "$t" "$f"; done' _ {} +
 
 SHELL ["mamba","run","-n","ascend-torch","/bin/bash", "-o", "pipefail", "-c"]
 

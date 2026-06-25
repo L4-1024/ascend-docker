@@ -121,6 +121,9 @@ ARG DEST_IMAGE=place_holder \
 # 创建 symlink 保留 conda activate ascend-infer 的用户体验
 RUN ln -sf /opt/mamba/envs/ascend-torch /opt/mamba/envs/ascend-infer
 
+## Copy the entire ascend-torch conda environment from builder stage
+COPY --from=builder /opt/mamba/envs/ascend-torch /opt/mamba/envs/ascend-torch
+
 # Mooncake native libraries (libmooncake*.so + headers) are installed in the
 # builder stage; carry them into the runtime image for vllm-ascend linkage.
 COPY --from=builder /usr/local/lib/libmooncake* /usr/local/lib/

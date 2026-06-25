@@ -29,6 +29,7 @@ from build_system.artifacts.paths import (
     artifact_cache_exists,
     container_arch_path,
     container_to_cpu_arch,
+    cpu_to_container_arch,
     format_template,
     source_artifact_required_wheel_patterns,
     supported_cpu_arches,
@@ -170,8 +171,11 @@ def _build_source_wheel_artifact_single(name, cpu_arch, device):
             build_args.extend(["--build-arg", f"{arg_name}={arg_value}"])
 
     dockerfile = os.path.join(PROJECT_ROOT, "dockerfiles", "build-source-artifact.dockerfile")
+    container_arch = cpu_to_container_arch(cpu_arch)
     cmd = [
         "docker", "build", "--load", "--progress=plain",
+        "--platform", f"linux/{container_arch}",
+        "--build-context", f"host_tmp={os.path.join(PROJECT_ROOT, 'tmp')}",
         "-f", dockerfile,
         *build_args,
         "-o", f"type=local,dest={cache_dir}",

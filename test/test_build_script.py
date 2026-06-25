@@ -1255,10 +1255,14 @@ class TestBuildScript(unittest.TestCase):
 
         self.assertIsInstance(cann_ops["cached"], bool)
         self.assertIn("cache_content", cann_ops)
+        self.assertIsInstance(cann_ops["cache_content"], list)
         if cann_ops["cached"]:
-            self.assertTrue(cann_ops["cache_content"].startswith(cann_ops["cache_dir"]))
+            # All cache_content paths should start with cache_dir
+            for content_path in cann_ops["cache_content"]:
+                self.assertTrue(content_path.startswith(cann_ops["cache_dir"]))
         else:
-            self.assertEqual(cann_ops["cache_content"], cann_ops["cache_dir"])
+            # When not cached, cache_content should still be a list of patterns
+            self.assertTrue(len(cann_ops["cache_content"]) > 0)
         self.assertIn(
             "Ascend-cann-910b-ops_9.0.0_linux-x86_64.run",
             "".join(_artifact_required_patterns("cann_device_ops", DOWNLOAD_ARTIFACTS["cann_device_ops"], "x86_64", "a2")),
