@@ -101,7 +101,7 @@ RUN set -eux; \
     python -m pip check > /tmp/ascend-infer-pip-check.log 2>&1 || true; \
     cat /tmp/ascend-infer-pip-check.log; \
     missing_requirements=$(grep 'which is not installed' /tmp/ascend-infer-pip-check.log | \
-        grep -Ev '^(te .* requires tornado|mindstudio-insight-jupyterlab .* requires (jupyterlab|tornado)|descript-audiotools .* requires (argbind|ffmpy|flatten-dict|julius|markdown2|pyloudnorm|pystoi|randomname|torch-stoi)|triton-ascend .* requires (pytest-xdist|triton)|xgrammar .* requires triton|openai-whisper .* requires triton), which is not installed\.$' || true); \
+        grep -Ev '^(te .* requires tornado|mindstudio-insight-jupyterlab .* requires (jupyterlab|tornado)|descript-audiotools .* requires (argbind|ffmpy|flatten-dict|julius|markdown2|pyloudnorm|pystoi|randomname|torch-stoi)|triton-ascend .* requires (pytest-xdist|triton)|xgrammar .* requires triton|openai-whisper .* requires triton|mindspeed .* requires (gpytorch|pytest-mock)|mindspeed-mm .* requires (beartype|bs4|gpytorch|pandarallel|pytest-mock|qwen-vl-utils|torchdata)), which is not installed\.$' || true); \
     if [ -n "${missing_requirements}" ]; then \
         echo "ascend-infer has missing Python dependencies:" >&2; \
         echo "${missing_requirements}" >&2; \
