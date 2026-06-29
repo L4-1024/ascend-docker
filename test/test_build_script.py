@@ -2375,6 +2375,13 @@ class TestBuildScript(unittest.TestCase):
         self.assertNotIn("conda create -p /opt/mamba/envs/${MAMBA_INFER} --clone", infer_dockerfile)
         self.assertIn("ln -sf /opt/mamba/envs/ascend-torch /opt/mamba/envs/ascend-mind", mind_dockerfile)
         self.assertIn("ln -sf /opt/mamba/envs/ascend-torch /opt/mamba/envs/ascend-infer", infer_dockerfile)
+        # Multi-stage layers must COPY the modified conda env from builder to runtime,
+        # and the COPY must come BEFORE the symlink so the real directory exists first.
+        copy_marker = "COPY --from=builder /opt/mamba/envs/ascend-torch /opt/mamba/envs/ascend-torch"
+        self.assertIn(copy_marker, mind_dockerfile)
+        self.assertIn(copy_marker, infer_dockerfile)
+        for df in (mind_dockerfile, infer_dockerfile):
+            self.assertLess(df.index(copy_marker), df.index("ln -sf /opt/mamba/envs/ascend-torch"))
 
         self.assertNotIn("--clone base", torch_dockerfile)
         self.assertIn("python=${PYTHON_VERSION}", torch_dockerfile)

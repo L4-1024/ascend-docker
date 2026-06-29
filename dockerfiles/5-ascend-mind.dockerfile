@@ -36,6 +36,9 @@ FROM ${BASE_IMAGE}
 ARG DEST_IMAGE=place_holder \
     AUTHOR=place_holder
 
+## Copy the modified ascend-torch conda env from builder (mindiesd, mindspeed, mindspeed_mm)
+COPY --from=builder /opt/mamba/envs/ascend-torch /opt/mamba/envs/ascend-torch
+
 # 创建 symlink 保留 conda activate ascend-mind 的用户体验
 RUN ln -sf /opt/mamba/envs/ascend-torch /opt/mamba/envs/ascend-mind
 
