@@ -260,3 +260,31 @@ def generate_build_report(context: BuildContext, results: Dict[str, bool],
         )
     
     return collector.save(context.logs_dir)
+
+
+def _stage_layer_artifacts(context: BuildContext, plan: ImageBuildPlan) -> None:
+    """Stage artifacts for one layer into tmp_versions/{version}/{layer}/{arch}/."""
+    try:
+        from build_system.staging import stage_artifacts_for_build
+        
+        target_layers = [plan.target]
+        device = plan.device
+        arch = None
+        
+        # Extract arch from docker_cmd if present
+        for i, arg in enumerate(plan.docker_cmd):
+            if arg == "--platform" and i + 1 < len(plan.docker_cmd):
+                platform = plan.docker_cmd[i + 1]
+                if "/" in platform:
+                    arch = platform.split("/")[1]
+                break
+        
+        staging_root = stage_artifacts_for_build(
+            target_layers=target_layers,
+            device=device,
+            arch=arch,
+            project_root=context.project_root,
+        )
+        logger.info("Staged artifacts for layer %s: %s", plan.target, staging_root)
+    except Exception as e:
+        logger.warning("Failed to stage artifacts for layer %s: %s", plan.target, e)

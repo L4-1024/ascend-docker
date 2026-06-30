@@ -1,0 +1,12 @@
+{
+  "_comment": "Layer 2 Python 软件清单",
+  "miniforge": {
+    "version": "${MINIFORGE_VERSION:-latest}",
+    "method": "download",
+    "cache_reuse": "arch_bound",
+    "description": "Conda/Mamba 发行版",
+    "output_files": [
+      "Miniforge3-Linux-{container_arch}.sh"
+    ]
+  }
+}

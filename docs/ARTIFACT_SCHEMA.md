@@ -189,7 +189,7 @@ When adding a new artifact, choose one of these shapes and make the Dockerfile
 Source wheel artifacts build wheels from source before Docker build. Special
 package behavior belongs in `config/artifacts/<layer>/build/<script>`. The
 `<layer>` directory should match the Dockerfile layer that owns the artifact,
-for example `4-ascend-torch`.
+for example `5-cann-torch`.
 
 Every Dockerfile layer has a matching `config/artifacts/<index>-<name>/`
 directory. Each layer keeps two script subdirectories:
@@ -230,7 +230,7 @@ Empty subdirectories keep a `.gitkeep` file so new scripts have a stable home.
       // The script runs inside dockerfiles/build-source-artifact.dockerfile.
       // Input: cloned source tree.
       // Output: wheel files in /out.
-      "build_script": "4-ascend-torch/build/project.sh",
+      "build_script": "5-cann-torch/build/project.sh",
 
       // Required. Wheel families that must exist after the build.
       "required_globs": [

@@ -34,8 +34,8 @@ RUN command -v uv >/dev/null && \
 
 COPY config/artifacts/ /usr/local/share/source-artifacts/
 COPY config/requirements/common/* /tmp/requirements/
-COPY config/requirements/4-ascend-torch/* /tmp/requirements/
-COPY config/requirements/9-ascend-infer/* /tmp/requirements/
+COPY config/requirements/5-cann-torch/* /tmp/requirements/
+COPY config/requirements/7-python-npu/* /tmp/requirements/
 
 RUN --mount=from=host_tmp,target=/host_tmp,readonly <<'BASH'
 set -euo pipefail

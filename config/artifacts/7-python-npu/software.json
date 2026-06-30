@@ -1,0 +1,130 @@
+{
+  "_comment": "Layer 7 Python-NPU 软件清单",
+  "mindstudio_jupyter": {
+    "version": "${MINDSTUDIO_JUPYTER_VERSION:-8.2.1}",
+    "method": "download",
+    "cache_reuse": "arch_bound",
+    "description": "MindStudio JupyterLab",
+    "output_files": [
+      "mindstudio_insight_jupyterlab-{version}-py3-none-linux_{cpu_arch}.whl"
+    ]
+  },
+  "triton_ascend": {
+    "version": "${TRITON_ASCEND_VERSION:-3.2.1}",
+    "method": "download",
+    "cache_reuse": "arch_bound",
+    "description": "Triton Ascend 后端",
+    "output_files": [
+      "triton_ascend-{version}-cp313-cp313-manylinux_2_27_{cpu_arch}.manylinux_2_28_{cpu_arch}.whl"
+    ]
+  },
+  "onnxruntime_cann": {
+    "version": "${ONNXRUNTIME_CANN_VERSION:-1.24.4}",
+    "method": "build",
+    "cache_reuse": "arch_bound",
+    "description": "ONNX Runtime CANN 后端",
+    "output_files": [
+      "onnxruntime_cann-*.whl"
+    ]
+  },
+  "mindie_sd": {
+    "version": "${MINDIE_VERSION:-v3.0.0}",
+    "method": "build",
+    "cache_reuse": "arch_bound",
+    "description": "MindIE 推理引擎",
+    "output_files": [
+      "mindiesd-*.whl"
+    ]
+  },
+  "mindspeed": {
+    "version": "${MINDSPEED_CORE_VERSION:-26.0.0_core_r0.12.1}",
+    "method": "build",
+    "cache_reuse": "project_bound",
+    "description": "MindSpeed 训练加速",
+    "output_files": [
+      "mindspeed-*.whl"
+    ]
+  },
+  "mindspeed_mm": {
+    "version": "${MINDSPEED_VERSION:-v26.0.0}",
+    "method": "build",
+    "cache_reuse": "project_bound",
+    "description": "MindSpeed 多模态",
+    "output_files": [
+      "mindspeed_mm-*.whl"
+    ]
+  },
+  "sgl_kernel_npu": {
+    "version": "${SGL_KERNEL_NPU_VERSION:-latest}",
+    "method": "build",
+    "cache_reuse": "arch_bound",
+    "description": "SGLang NPU 内核",
+    "output_files": [
+      "deep_ep*.whl",
+      "sgl_kernel_npu*.whl"
+    ]
+  },
+  "sglang": {
+    "version": "${SGLANG_VERSION:-v0.5.13}",
+    "method": "build",
+    "cache_reuse": "project_bound",
+    "description": "SGLang 推理引擎",
+    "output_files": [
+      "sglang-*.whl"
+    ]
+  },
+  "vllm": {
+    "version": "${VLLM_VERSION:-v0.21.0}",
+    "method": "build",
+    "cache_reuse": "project_bound",
+    "description": "vLLM 推理引擎",
+    "output_files": [
+      "vllm-*.whl"
+    ]
+  },
+  "vllm_ascend": {
+    "version": "${VLLM_ASCEND_VERSION:-v0.21.0rc1}",
+    "method": "build",
+    "cache_reuse": "device_bound",
+    "description": "vLLM Ascend 后端",
+    "output_files": [
+      "vllm_ascend-*.whl"
+    ]
+  },
+  "memfabric_zbal": {
+    "version": "${MEMFABRIC_ZBAL_VERSION:-1.1.0}",
+    "method": "build",
+    "cache_reuse": "arch_bound",
+    "description": "内存缓存",
+    "output_files": [
+      "memfabric_zbal-*.whl"
+    ]
+  },
+  "mindstudio_service_profiler": {
+    "version": "${MINDSTUDIO_SERVICE_PROFILER_VERSION:-latest}",
+    "method": "build",
+    "cache_reuse": "arch_bound",
+    "description": "MindStudio 性能分析器",
+    "output_files": [
+      "*.whl"
+    ]
+  },
+  "mooncake": {
+    "version": "${MOONCAKE_VERSION:-v0.3.8.post1}",
+    "method": "build",
+    "cache_reuse": "arch_bound",
+    "description": "Mooncake 传输引擎",
+    "output_files": [
+      "mooncake_transfer_engine-*.whl"
+    ]
+  },
+  "vllm_omni": {
+    "version": "${VLLM_OMNI_VERSION:-v0.20.0}",
+    "method": "build",
+    "cache_reuse": "project_bound",
+    "description": "vLLM Omni",
+    "output_files": [
+      "vllm_omni-*.whl"
+    ]
+  }
+}

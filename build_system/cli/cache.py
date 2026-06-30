@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Cache preparation CLI — extracted from cache.sh heredoc."""
+"""Cache preparation CLI — software.json-driven artifact discovery and preparation."""
 import os
 import sys
 import logging
@@ -22,16 +22,33 @@ def main():
 
     from build_system.core.context import BuildContext
     from build_system.execution.runner import write_ascend_install_md
-    from build_system.cli.build import artifact_prepare_tasks, prepare_artifacts
-    from build_system.artifacts.manager import list_prepare_artifacts
+    from build_system.artifacts.manager import (
+        list_prepare_artifacts,
+        discover_artifacts_from_software,
+        prepare_build_dependencies,
+        build_source_wheel_artifacts,
+        container_to_cpu_arch,
+        supported_cpu_arches,
+    )
+    from build_system.cli.build import source_artifact_env
 
     context = BuildContext(project_root)
+
+    # Determine target layers based on device type
+    if device == "gpu":
+        target_layer_indices = context.public_target_indices("gpu")
+    elif device == "all":
+        # Process all layers
+        target_layer_indices = [str(layer["index"]) for layer in context.config_data]
+    else:
+        # a2/a3/a5 use npu target chain
+        target_layer_indices = context.public_target_indices("npu")
 
     if not targets:
         targets = [
             str(layer["index"])
             for layer in context.config_data
-            if context.prepare_steps(layer["index"])
+            if str(layer["index"]) in target_layer_indices and context.prepare_steps(layer["index"])
         ]
     else:
         expanded_targets = []
@@ -42,7 +59,14 @@ def main():
                 expanded_targets.append(target)
         targets = list(dict.fromkeys(expanded_targets))
 
-    devices = context.enabled_devices() if device == "all" else [device]
+    # Determine devices to process
+    if device == "gpu":
+        devices = ["gpu"]
+    elif device == "all":
+        devices = context.enabled_devices()
+    else:
+        devices = [device]
+
     write_ascend_install_md(context, targets=targets, device=devices[0])
 
     if list_only:
@@ -88,17 +112,67 @@ def main():
             print("  ".join(str(item).ljust(widths[idx]) for idx, item in enumerate(row)))
         return
 
-    for target in targets:
-        if not context.prepare_steps(target):
-            print(f"skip layer {target}: no prepare artifacts")
+    # Software.json-driven artifact discovery and preparation
+    target_layers = [layer for layer in context.config_data if str(layer["index"]) in targets]
+    discovered = discover_artifacts_from_software(target_layers)
 
-    tasks = artifact_prepare_tasks(context, targets, arch or None, devices)
+    if not discovered["download"] and not discovered["build"]:
+        print("no cache artifacts")
+        return
+
     print(
         f"prepare cache artifacts, arch={arch or 'all'}, "
         f"devices={','.join(devices)}, cache={os.environ['ASCEND_ARTIFACT_CACHE_DIR']}",
         flush=True,
     )
-    prepare_artifacts(context, tasks, arch or None)
+
+    # Determine architectures to process
+    if arch:
+        cpu_archs = [container_to_cpu_arch(arch)]
+    else:
+        cpu_archs = supported_cpu_arches()
+
+    # Phase 1: Process all download artifacts first
+    if discovered["download"]:
+        logger.info("Phase 1: Processing %d download artifacts", len(discovered["download"]))
+        for layer_idx, artifact_name, artifact_config in discovered["download"]:
+            cache_reuse = artifact_config.get("cache_reuse", "arch_bound")
+            task_devices = devices if cache_reuse == "device_bound" else ["a2"]
+            task_archs = cpu_archs if cache_reuse != "project_bound" else [cpu_archs[0]]
+
+            for prepare_device in task_devices:
+                for cpu_arch in task_archs:
+                    logger.info(
+                        "download artifact: layer=%s artifact=%s arch=%s device=%s",
+                        layer_idx, artifact_name, cpu_arch, prepare_device
+                    )
+                    prepare_build_dependencies(
+                        layer_idx,
+                        cpu_arch if arch else None,
+                        prepare_device,
+                        steps=[artifact_name],
+                    )
+
+    # Phase 2: Process all build artifacts
+    if discovered["build"]:
+        logger.info("Phase 2: Processing %d build artifacts", len(discovered["build"]))
+        for layer_idx, artifact_name, artifact_config in discovered["build"]:
+            cache_reuse = artifact_config.get("cache_reuse", "arch_bound")
+            task_devices = devices if cache_reuse == "device_bound" else ["a2"]
+            task_archs = cpu_archs if cache_reuse != "project_bound" else [cpu_archs[0]]
+
+            for prepare_device in task_devices:
+                with source_artifact_env(context, str(layer_idx), prepare_device):
+                    for cpu_arch in task_archs:
+                        logger.info(
+                            "build artifact: layer=%s artifact=%s arch=%s device=%s",
+                            layer_idx, artifact_name, cpu_arch, prepare_device
+                        )
+                        build_source_wheel_artifacts(
+                            [artifact_name],
+                            cpu_arch,
+                            prepare_device,
+                        )
 
 
 if __name__ == "__main__":

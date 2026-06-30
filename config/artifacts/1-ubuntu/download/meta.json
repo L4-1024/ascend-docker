@@ -1,0 +1,18 @@
+{
+  "uv": {
+    "download_script": "1-ubuntu/download/uv.sh",
+    "source": {
+      "base_url": "${UV_DOWNLOAD_BASE_URL:-https://gitcode.com/gh_mirrors/uv/uv/releases/download}",
+      "url_template": "{download_base_url}/{version}/uv-{cpu_arch}-unknown-linux-gnu.tar.gz"
+    }
+  },
+  "rustup": {
+    "download_script": "1-ubuntu/download/rustup.sh"
+  },
+  "nodejs": {
+    "download_script": "1-ubuntu/download/nodejs.sh",
+    "source": {
+      "url_template": "https://nodejs.org/dist/{version}/node-{version}-linux-{node_arch}.tar.xz"
+    }
+  }
+}

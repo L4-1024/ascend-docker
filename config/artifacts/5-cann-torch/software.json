@@ -1,0 +1,58 @@
+{
+  "_comment": "Layer 5 CANN-Torch 软件清单",
+  "cann_common": {
+    "version": "${CANN_VERSION:-9.0.0}",
+    "method": "download",
+    "cache_reuse": "arch_bound",
+    "description": "CANN toolkit + NNAL",
+    "output_files": [
+      "Ascend-cann-toolkit_{version}_linux-{container_arch}.run",
+      "Ascend-cann-nnal_{version}_linux-{container_arch}.run"
+    ]
+  },
+  "torch_npu": {
+    "version": "${TORCH_NPU_VERSION:-2.11.0rc3}",
+    "method": "download",
+    "cache_reuse": "arch_bound",
+    "description": "PyTorch NPU 扩展",
+    "output_files": [
+      "torch_npu-*.whl"
+    ]
+  },
+  "torch": {
+    "version": "${TORCH_VERSION:-2.11.0}",
+    "method": "download",
+    "cache_reuse": "arch_bound",
+    "description": "PyTorch CPU CPU 版本",
+    "output_files": [
+      "torch-*.whl"
+    ]
+  },
+  "torchvision": {
+    "version": "${TORCHVISION_VERSION:-0.26.0}",
+    "method": "download",
+    "cache_reuse": "arch_bound",
+    "description": "TorchVision CPU CPU 版本",
+    "output_files": [
+      "torchvision-*.whl"
+    ]
+  },
+  "torchaudio": {
+    "version": "${TORCH_VERSION:-2.11.0}",
+    "method": "download",
+    "cache_reuse": "arch_bound",
+    "description": "TorchAudio CPU CPU 版本",
+    "output_files": [
+      "torchaudio-*.whl"
+    ]
+  },
+  "torchvision_npu": {
+    "version": "${TORCHVISION_VERSION:-0.26.0}",
+    "method": "build",
+    "cache_reuse": "arch_bound",
+    "description": "TorchVision NPU 扩展",
+    "output_files": [
+      "torchvision_npu-*.whl"
+    ]
+  }
+}

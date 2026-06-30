@@ -82,11 +82,11 @@ def artifact_cache_dir(name, artifact, cpu_arch, device="a2"):
 def artifact_cache_content(name, artifact, cpu_arch, device="a2"):
     """Return expected cache content pattern for one artifact."""
     cache_dir = artifact_cache_dir(name, artifact, cpu_arch, device)
-    required_globs = artifact.get("required_globs", [])
+    output_files = artifact.get("output_files", [])
 
-    if required_globs:
+    if output_files:
         ctx = template_context(cpu_arch, artifact, device, DEVICES)
-        return [os.path.join(cache_dir, format_template(pattern, ctx)) for pattern in required_globs]
+        return [os.path.join(cache_dir, format_template(pattern, ctx)) for pattern in output_files]
 
     return [os.path.join(cache_dir, "*")]
 
@@ -151,7 +151,7 @@ def format_template(template, context, **extra):
 def pip_wheel_glob(name, artifact):
     """Return expected wheel glob for one pip_wheel artifact."""
     del name
-    return artifact["required_globs"][0]
+    return artifact["output_files"][0]
 
 
 def source_artifact_required_wheel_patterns(artifact_name, artifact, cpu_arch, device):
@@ -160,5 +160,5 @@ def source_artifact_required_wheel_patterns(artifact_name, artifact, cpu_arch, d
     ctx = template_context(cpu_arch, artifact, device, DEVICES)
     return [
         os.path.join(cache_dir, format_template(pattern, ctx))
-        for pattern in artifact["required_globs"]
+        for pattern in artifact["output_files"]
     ]

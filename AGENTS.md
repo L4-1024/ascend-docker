@@ -17,13 +17,13 @@ Current layer targets:
 
 1. `1-ubuntu`: shared OS/tooling base. Owns Ubuntu 24.04 base packages, rustup stable, Node runtime files, prepared uv/uvx binaries, and the real `start.sh` entrypoint. This layer should remain device-agnostic.
 2. `2-python`: shared Python/Miniforge base. Owns the base conda/mamba Python environment, uv/pip configuration, CPU PyTorch package index configuration for NPU descendants, and generic Python bootstrap behavior. This layer should remain device-agnostic.
-3. `3-cuda-torch`: GPU/CUDA side branch. Owns CUDA-specific PyTorch installation only. It is not part of the NPU `npu` target chain and must not leak CUDA package/index decisions into Ascend layers.
-4. `4-ascend-torch`: shared NPU torch layer. Owns offline CANN toolkit/NNAL `.run` installation from `tmp/cann_common/${CANN_VERSION}/${TARGETARCH}/`, CPU PyTorch plus prepared `torch_npu`, MindStudio JupyterLab wheel, common NPU Python dependencies, `torchvision_npu`, yunchang, and diffusers. This is the main shared torch/CANN foundation for later NPU layers and must remain device-agnostic.
-5. `5-ascend-mind`: training/framework layer. Owns MindIE, MindSpeed, MindSpeed-MM, and Ascend training/framework dependencies that build on `ascend-torch`. Keep generic torch/CANN dependencies in layer 4 unless this layer truly owns them.
-6. `6-ascend-agent`: shared agent tooling layer. Owns stable agent CLI/tooling setup such as hermes-agent, proxy/tunnel tooling, pm2, Codex/OMX, Claude Code, OpenCode, and `sii`. It should stay device-agnostic.
-7. `7-ascend-runtime-base`: shared runtime/validation layer. Owns model validation/runtime repositories, `npu-adapter`, temporary side-by-side package exports such as `transformers==4.57.6` and `numpy==1.26.4`, third-party model assets/tools, msmodelslim, and shared frozen requirement snapshots.
-8. `8-ascend-device`: thin device-specific CANN ops layer. Owns only normalized device-bound ops installation from `tmp/cann_device_ops/${CANN_VERSION}/${TARGETARCH}/${DEVICE}/${CANN_OPS_PACKAGE}_*.run`.
-9. `9-ascend-infer`: device-specific inference engine baseline. Owns vLLM Ascend, SGLang, infer-specific requirements, and SOC-specific runtime fixes. It should stay reusable and should not publish the final release tag.
+3. `3-node`: shared agent tooling layer. Owns stable agent CLI/tooling setup such as proxy/tunnel tooling, pm2, Codex/OMX, Claude Code, and OpenCode. It should stay device-agnostic.
+4. `4-cuda-torch`: GPU/CUDA side branch. Owns CUDA-specific PyTorch installation only. It is not part of the NPU `npu` target chain and must not leak CUDA package/index decisions into Ascend layers.
+5. `5-cann-torch`: shared NPU torch layer. Owns offline CANN toolkit/NNAL `.run` installation from `tmp/cann_common/${CANN_VERSION}/${TARGETARCH}/`, CPU PyTorch plus prepared `torch_npu`, MindStudio JupyterLab wheel, common NPU Python dependencies, `torchvision_npu`, yunchang, and diffusers. This is the main shared torch/CANN foundation for later NPU layers and must remain device-agnostic.
+6. `6-python-base`: shared general Python dependency baseline. Owns the npu-*.txt grouped package installation (core, media, modeling, data-tools, dev-tools) on top of `cann-torch`. This layer should remain device-agnostic.
+7. `7-python-npu`: NPU strong-dependency layer. Owns MindIE, MindSpeed, MindSpeed-MM, vLLM Ascend, SGLang, sgl-kernel-npu, memfabric-zbal, mooncake, and other NPU-framework/inference-engine packages that build on `python-base`.
+8. `8-git-source`: shared runtime/validation layer. Owns model validation/runtime repositories, `npu-adapter`, temporary side-by-side package exports such as `transformers==4.57.6` and `numpy==1.26.4`, third-party model assets/tools, msmodelslim, and shared frozen requirement snapshots.
+9. `9-ascend-device`: thin device-specific CANN ops layer. Owns only normalized device-bound ops installation from `tmp/cann_device_ops/${CANN_VERSION}/${TARGETARCH}/${DEVICE}/${CANN_OPS_PACKAGE}_*.run`.
 10. `10-ascend-latest`: thin device-specific release patch layer. Owns day-to-day dependency fixes from `config/requirements/10-ascend-latest/latest.txt`, final image metadata, smoke-test packaging, and publishing `ascend-{device}-ubuntu:{tag}` without rebuilding the heavy infer stack.
 
 Keep changes focused on faster builds, smaller images, and maximum Docker layer reuse across devices.
@@ -42,13 +42,13 @@ Keep changes focused on faster builds, smaller images, and maximum Docker layer 
 
 ## PyTorch And NPU Rules
 
-- `config/requirements/4-ascend-torch/npu.txt` owns the PyTorch package pins for NPU images.
+- `config/requirements/6-python-base/all-layer.txt` owns the PyTorch package pins for NPU images.
 - PyTorch packages must resolve from `https://download.pytorch.org/whl/cpu/` for Ascend/NPU images.
 - Keep `https://pypi.org/simple` as a fallback index in Python/uv configuration unless there is a concrete reason to remove it.
 - `torch`, `torchvision`, and `torchaudio` are CPU wheels in NPU images.
 - `torch_npu` is not a replacement for PyTorch. It is installed after CPU PyTorch from the prepared wheel.
-- Do not use CUDA PyTorch indexes in `dockerfiles/4-ascend-torch.dockerfile`, `5-ascend-mind.dockerfile`, `6-ascend-agent.dockerfile`, `7-ascend-runtime-base.dockerfile`, `9-ascend-infer.dockerfile`, or `10-ascend-latest.dockerfile`.
-- CUDA-specific PyTorch installation belongs only in `dockerfiles/3-cuda-torch.dockerfile`.
+- Do not use CUDA PyTorch indexes in `dockerfiles/5-cann-torch.dockerfile`, `dockerfiles/7-python-npu.dockerfile`, `dockerfiles/3-node.dockerfile`, `dockerfiles/8-git-source.dockerfile`, or `dockerfiles/10-ascend-latest.dockerfile`.
+- CUDA-specific PyTorch installation belongs only in `dockerfiles/4-cuda-torch.dockerfile`.
 
 ## CANN Rules
 
@@ -85,25 +85,25 @@ Keep changes focused on faster builds, smaller images, and maximum Docker layer 
 ## Layer Reuse Guidance
 
 - Prefer extracting common content into earlier shared layers before device-specific layers.
-- The public `npu` target expands to `1,2,4,5,6,7,8,9,10`. Target `3` is a separate CUDA branch and is intentionally excluded from the NPU chain.
+- The public `npu` target expands to `1,2,3,5,6,7,8,9,10`. Target `4` is a separate CUDA branch and is intentionally excluded from the NPU chain.
 - `device_variant` is the only config marker for layers that fan out per device. Do not add compatibility aliases for old marker names.
 - Treat CANN toolkit, CANN nnal, PyTorch CPU wheels, `torch_npu`, and common Python dependencies as shared unless evidence shows a device-specific mutation.
 - Keep device-specific content limited to CANN ops packages, SOC-specific build flags, runtime metadata, and layer outputs that necessarily differ by `DEVICE`.
-- Layers 4, 5, 6, and 7 are shared across A2/A3/A5. Put reusable torch/framework/CLI/runtime dependencies before the thin device-bound layer.
-- Only layer 10 should set `release_image` for the published `ascend-{device}-ubuntu` image; layer 9 is the reusable infer baseline.
+- Layers 3, 5, 6, 7, and 8 are shared across A2/A3/A5. Put reusable torch/framework/CLI/runtime dependencies before the thin device-bound layer.
+- Only layer 10 should set `release_image` for the published `ascend-{device}-ubuntu` image; layer 9 is the reusable device ops baseline.
 - Avoid copying broad package directories when a normalized file path is enough.
-- Avoid rebuilding or reinstalling `config/requirements/4-ascend-torch/npu.txt` in later layers unless the behavior is explicitly needed.
+- Avoid rebuilding or reinstalling `config/requirements/6-python-base/all-layer.txt` in later layers unless the behavior is explicitly needed.
 - When changing `device_variant` behavior, check the split config files under `config/`, `build_system/planning/dependencies.py`, `build_system/planning/image.py`, and the multi-device tests together.
 - Keep `dockerfiles/1-ubuntu.dockerfile` responsible for base system packages, rustup stable, prepared uv binaries, and a real `start.sh` entrypoint. Later NPU layers should not add general apt packages without explicit justification.
 
 ## Dependency Notes
 
-- `config/requirements/4-ascend-torch/npu.txt` is the shared NPU install manifest and should only include grouped NPU files. Put actual shared package pins in `npu-core.txt`, `npu-media.txt`, `npu-modeling.txt`, `npu-data-tools.txt`, or `npu-dev-tools.txt`.
-- Keep one-off build helpers such as `setuptools-scm` and `nanobind` in `config/requirements/4-ascend-torch/npu-dev-tools.txt`; avoid ad hoc installs for these in later Dockerfiles.
+- `config/requirements/6-python-base/all-layer.txt` is the shared NPU install manifest and should only include grouped NPU files. Put actual shared package pins in `layer-core.txt`, `layer-media.txt`, `layer-modeling.txt`, `layer-data-tools.txt`, or `layer-dev-tools.txt`.
+- Keep one-off build helpers such as `setuptools-scm` and `nanobind` in `config/requirements/6-python-base/layer-dev-tools.txt`; avoid ad hoc installs for these in later Dockerfiles.
 - Avoid empty architecture-specific requirements files; use them only when an architecture has real package ownership that cannot be normalized through prepared wheels.
-- TorchCodec is installed from the prepared local wheel because arm64 has no matching published wheel for this stack; shared video packages such as `decord2==3.3.0` belong under `config/requirements/4-ascend-torch/npu-media.txt`.
-- `config/requirements/9-ascend-infer/ascend-infer.txt` uses `memfabric-zbal==1.1.0`; do not reintroduce `memfabric-hybrid`.
-- `triton-ascend` for Python 3.13 is installed from the prepared local cp313 wheel in layer 4, not from the old PyPI pin.
+- TorchCodec is installed from the prepared local wheel because arm64 has no matching published wheel for this stack; shared video packages such as `decord2==3.3.0` belong under `config/requirements/6-python-base/layer-media.txt`.
+- `config/requirements/7-python-npu/infer.txt` uses `memfabric-zbal==1.1.0`; do not reintroduce `memfabric-hybrid`.
+- `triton-ascend` for Python 3.13 is installed from the prepared local cp313 wheel in layer 5, not from the old PyPI pin.
 
 ## Build System Map
 
@@ -182,15 +182,15 @@ These notes capture practical fixes from the recent `CANN_VERSION=9.0.0`, `DOCKE
   - `opencompass` is not suitable in this cp313 image path because it pulls packages such as `tree-sitter-languages` whose wheels stop before cp313 and older versions conflict with existing pins. Remove or isolate it, or use a Python <=3.12 environment.
   - `msprof-analyze` can allow old `pandas` versions; pin `pandas==2.3.2` for cp313 wheels on both x86_64 and aarch64.
 
-### Layer 5: `5-ascend-mind.dockerfile`
+### Layer 7: `7-python-npu.dockerfile` (MindSpeed/MindIE section)
 
 - MindSpeed-MM `.[evaluate]` can fail on Python 3.13 because upstream pins `pandas==2.0.3`. Patch the cloned `pyproject.toml` to `pandas==2.3.2` before editable install.
 - Avoid heredocs inside backslash-continued Docker `RUN` blocks; they can produce Dockerfile parse errors such as `unknown instruction: git`. Prefer `sed -i` or a one-line `python -c`.
 
-### Layer 9: `9-ascend-infer.dockerfile`
+### Layer 7: `7-python-npu.dockerfile` (inference engine section)
 
-- Refresh requirements in the layer with `COPY config/requirements/common/* ${REQUIREMENTS_DIR}/` and `COPY config/requirements/9-ascend-infer/* ${REQUIREMENTS_DIR}/` before installing `ascend-infer.txt`; otherwise the layer may use stale `/tmp/requirements` inherited from the base image.
-- Gate cp313-incompatible wheels in `config/requirements/9-ascend-infer/ascend-infer.txt` when needed. Observed blockers include `triton-ascend==3.2.0`, `memfabric-hybrid`, and `memcache-hybrid`.
+- Refresh requirements in the layer with `COPY config/requirements/common/* ${REQUIREMENTS_DIR}/` and `COPY config/requirements/7-python-npu/* ${REQUIREMENTS_DIR}/` before installing `infer.txt`; otherwise the layer may use stale `/tmp/requirements` inherited from the base image.
+- Gate cp313-incompatible wheels in `config/requirements/7-python-npu/infer.txt` when needed. Observed blockers include `triton-ascend==3.2.0`, `memfabric-hybrid`, and `memcache-hybrid`.
 - SGLang `outlines-core` may require a modern Rust/Cargo toolchain. Ubuntu 24.04 apt Cargo 1.75 can fail with `feature edition2024 is required`; use rustup stable. If `openssl-sys` fails, add `libssl-dev` along with `pkg-config` and build tools.
 - For `sgl-kernel-npu` on CANN 9.0.0, if DeepEP build fails with missing `moe_distribute_comm_ctx.h`, build the repository's DeepEP2 path instead: `bash build.sh -a deepep2`, then `bash build.sh -a kernels`, then install `output/deep_ep*.whl` and `output/sgl_kernel_npu*.whl`.
 - For `vllm-ascend` on Python 3.13, avoid build isolation when the base image already contains the intended torch/torch_npu stack:
@@ -199,7 +199,7 @@ These notes capture practical fixes from the recent `CANN_VERSION=9.0.0`, `DOCKE
   - use `uv pip install -e . --no-build-isolation`;
   - if CMake hard-checks an older PyTorch version but the base intentionally has the current CPU PyTorch stack, patch the cloned `CMakeLists.txt` check to allow the intended version and plan runtime validation of custom ops.
 
-### Layer 6/7: `6-ascend-agent.dockerfile` and `7-ascend-runtime-base.dockerfile`
+### Layer 3/8: `3-node.dockerfile` and `8-git-source.dockerfile`
 
 - If installing `npu-adapter` on Python 3.13 pulls stale `torch==2.9.0` / `torch_npu==2.9.0rc1` pins from its `pyproject.toml`, patch/remove those pins and install with `--no-build-isolation` or `--no-deps` when the base already provides the torch stack.
 - On arm64, reinstalling `wstunnel` can trigger optional native addon rebuilds (`utf-8-validate`, `node-gyp-build`) and Node header downloads. After adjusting proxy-agent package versions, run `npm install --omit=optional --ignore-scripts` to avoid fragile optional native rebuilds.

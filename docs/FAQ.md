@@ -24,7 +24,7 @@ swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-{device}-ubuntu:{tag}
 
 ## 为什么 CANN 被拆成 common 和 device ops？
 
-CANN toolkit 和 NNAL 在 A2/A3/A5 之间可复用，归属 `4-ascend-torch`，输入路径是：
+CANN toolkit 和 NNAL 在 A2/A3/A5 之间可复用，归属 `5-cann-torch`，输入路径是：
 
 ```text
 tmp/cann_common/${CANN_VERSION}/${TARGETARCH}/

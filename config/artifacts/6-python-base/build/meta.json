@@ -1,0 +1,20 @@
+{
+  "audiotools": {
+    "version": "${AUDIOTOOLS_VERSION:-latest}",
+    "cache_reuse": "project_bound",
+    "repo": {
+      "url": "https://github.com/descriptinc/audiotools.git",
+      "depth": 1
+    },
+    "build_script": "6-python-base/build/audiotools.sh"
+  },
+  "yunchang": {
+    "version": "${YUNCHANG_VERSION:-latest}",
+    "cache_reuse": "project_bound",
+    "repo": {
+      "url": "https://gitcode.com/leland17/yunchang.git",
+      "depth": 1
+    },
+    "build_script": "6-python-base/build/yunchang.sh"
+  }
+}

@@ -1,0 +1,47 @@
+{
+  "torch_cuda": {
+    "method": "pip_wheel",
+    "version": "${TORCH_VERSION:-2.11.0}",
+    "cache_reuse": "arch_bound",
+    "build": {
+      "python_version": "${PYTHON_VERSION:-3.13}",
+      "implementation": "CPython",
+      "abi": "cp313",
+      "platform_template": "manylinux_2_28_{cpu_arch}",
+      "index_url": "https://download.pytorch.org/whl/cu130",
+      "extra_index_urls": [
+        "https://pypi.tuna.tsinghua.edu.cn/simple"
+      ]
+    }
+  },
+  "torchvision_cuda": {
+    "method": "pip_wheel",
+    "version": "${TORCHVISION_VERSION:-0.26.0}",
+    "cache_reuse": "arch_bound",
+    "build": {
+      "python_version": "${PYTHON_VERSION:-3.13}",
+      "implementation": "CPython",
+      "abi": "cp313",
+      "platform_template": "manylinux_2_28_{cpu_arch}",
+      "index_url": "https://download.pytorch.org/whl/cu130",
+      "extra_index_urls": [
+        "https://pypi.tuna.tsinghua.edu.cn/simple"
+      ]
+    }
+  },
+  "torchaudio_cuda": {
+    "method": "pip_wheel",
+    "version": "${TORCH_VERSION:-2.11.0}",
+    "cache_reuse": "arch_bound",
+    "build": {
+      "python_version": "${PYTHON_VERSION:-3.13}",
+      "implementation": "CPython",
+      "abi": "cp313",
+      "platform_template": "manylinux_2_28_{cpu_arch}",
+      "index_url": "https://download.pytorch.org/whl/cu130",
+      "extra_index_urls": [
+        "https://pypi.tuna.tsinghua.edu.cn/simple"
+      ]
+    }
+  }
+}

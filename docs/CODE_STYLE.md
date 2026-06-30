@@ -13,7 +13,7 @@
 ## Dockerfile
 
 - NPU Dockerfile 不通过 apt 安装 CANN。CANN toolkit/NNAL 从 `tmp/cann_common/...` 安装，设备 ops 从 `tmp/cann_device_ops/...` 安装。
-- NPU 镜像中的 PyTorch 使用 CPU wheel，CUDA PyTorch 只属于 `3-cuda-torch` 分支。
+- NPU 镜像中的 PyTorch 使用 CPU wheel，CUDA PyTorch 只属于 `4-cuda-torch` 分支。
 - 复杂、慢速或网络敏感的软件准备应优先进入 artifact cache 阶段，由 Dockerfile 从 `tmp/` 消费。
 - Dockerfile 路径使用 Docker `TARGETARCH`：`amd64`、`arm64`。上游 URL 需要的 `x86_64`、`aarch64` 等映射应集中在 `build_system/artifacts/manager.py` 或配置中。
 - 大目录复制应按层归属和体积控制拆分。共享内容放在设备分叉前，设备差异只放在 `device_variant` 层。

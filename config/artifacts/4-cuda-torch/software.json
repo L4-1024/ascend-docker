@@ -1,0 +1,30 @@
+{
+  "_comment": "Layer 4 CUDA-Torch 软件清单",
+  "torch_cuda": {
+    "version": "${TORCH_VERSION:-2.11.0}",
+    "method": "download",
+    "cache_reuse": "arch_bound",
+    "description": "PyTorch CUDA 版本 (pip wheel download)",
+    "output_files": [
+      "torch-*.whl"
+    ]
+  },
+  "torchvision_cuda": {
+    "version": "${TORCHVISION_VERSION:-0.26.0}",
+    "method": "download",
+    "cache_reuse": "arch_bound",
+    "description": "TorchVision CUDA 版本 (pip wheel download)",
+    "output_files": [
+      "torchvision-*.whl"
+    ]
+  },
+  "torchaudio_cuda": {
+    "version": "${TORCH_VERSION:-2.11.0}",
+    "method": "download",
+    "cache_reuse": "arch_bound",
+    "description": "TorchAudio CUDA 版本 (pip wheel download)",
+    "output_files": [
+      "torchaudio-*.whl"
+    ]
+  }
+}

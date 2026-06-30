@@ -247,13 +247,14 @@ cd ascend-docker
 | --- | --- | --- |
 | 1 | `1-ubuntu.dockerfile` | `uv`, `rustup`, `nodejs` |
 | 2 | `2-python.dockerfile` | `miniforge` |
-| 3 | `3-cuda-torch.dockerfile` | `audiotools` |
-| 4 | `4-ascend-torch.dockerfile` | `cann_common`, `torch`, `torchvision`, `torchaudio`, `diffusers`, `mindstudio_jupyter`, `torch_npu`, `triton_ascend`, `onnxruntime_cann`, `torchvision_npu`, `torchcodec`, `yunchang`, `audiotools` |
-| 5 | `5-ascend-mind.dockerfile` | `mindie_sd`, `mindspeed`, `mindspeed_mm` |
-| 6 | `6-ascend-agent.dockerfile` | `sii` |
-| 7 | `7-ascend-runtime-base.dockerfile` | 无 |
-| 8 | `8-ascend-device.dockerfile` | `cann_device_ops` |
-| 9 | `9-ascend-infer.dockerfile` | `sgl_kernel_npu`, `sglang`, `vllm`, `vllm_ascend`, `memfabric_zbal`, `mindstudio_service_profiler`, `mooncake`, `vllm_omni` |
+| 3 | `3-node.dockerfile` | 无 |
+| 4 | `4-cuda-torch.dockerfile` | `audiotools` |
+| 5 | `5-cann-torch.dockerfile` | `cann_common`, `torch`, `torchvision`, `torchaudio`, `diffusers`, `mindstudio_jupyter`, `torch_npu`, `triton_ascend`, `onnxruntime_cann`, `torchvision_npu`, `torchcodec`, `yunchang`, `audiotools` |
+| 6 | `6-python-base.dockerfile` | 无 |
+| 7 | `7-python-npu.dockerfile` | `mindie_sd`, `mindspeed`, `mindspeed_mm`, `sgl_kernel_npu`, `sglang`, `vllm`, `vllm_ascend`, `memfabric_zbal`, `mindstudio_service_profiler`, `mooncake`, `vllm_omni` |
+| 8 | `8-git-source.dockerfile` | 无 |
+| 9 | `9-ascend-device.dockerfile` | `cann_device_ops` |
+
 | 10 | `10-ascend-latest.dockerfile` | 无 |
 
 ## 目录结构
@@ -277,19 +278,21 @@ ascend-docker/
 │       │   ├── download/
 │       │   └── build/
 │       ├── ...
-│       ├── 8-ascend-device/
-│       ├── 9-ascend-infer/
+│       ├── 9-ascend-device/
+│       ├── 7-python-npu/
 │       └── 10-ascend-latest/
 ├── dockerfiles/               # Dockerfile
 │   ├── 1-ubuntu.dockerfile
 │   ├── 2-python.dockerfile
-│   ├── 3-cuda-torch.dockerfile
-│   ├── 4-ascend-torch.dockerfile
-│   ├── 5-ascend-mind.dockerfile
-│   ├── 6-ascend-agent.dockerfile
-│   ├── 7-ascend-runtime-base.dockerfile
-│   ├── 8-ascend-device.dockerfile
-│   ├── 9-ascend-infer.dockerfile
+│   ├── 4-cuda-torch.dockerfile
+│   ├── 4-cuda-torch.dockerfile
+│   ├── 5-cann-torch.dockerfile
+│   ├── 3-node.dockerfile
+│   ├── 6-python-base.dockerfile
+│   ├── 7-python-npu.dockerfile
+│   ├── 8-git-source.dockerfile
+│   ├── 9-ascend-device.dockerfile
+
 │   └── 10-ascend-latest.dockerfile
 ├── build_system/              # 镜像构建与软件缓存业务代码
 │   ├── cli/                  # CLI 入口和目标调度

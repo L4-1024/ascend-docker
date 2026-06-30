@@ -234,11 +234,12 @@ Dockerfile 的 `COPY` 只读取构建上下文中的文件。这个仓库把项�
 | a3 | Ascend A3 | `Ascend-cann-A3-ops` | `ascend910_9391` | `a3` |
 | a5 | Ascend A5 / 950 | `Ascend-cann-950-ops` | `ascend950` | `a5` |
 
-NPU 链路是 `1,2,4,5,6,7,8,9,10`。其中 `1,2,4,5,6,7` 是跨 A2/A3/A5 共享层；从 `8-ascend-device` 开始按设备分叉，后续 NPU 层继承对应设备基础镜像。
+NPU 链路是 `1,2,3,5,6,7,8,9,10`。其中 `1,2,3,5,6,7,8` 是跨 A2/A3/A5 共享层；从 `9-ascend-device` 开始按设备分叉，后续 NPU 层继承对应设备基础镜像。
 
-- `4-ascend-torch` 从离线缓存 `tmp/cann_common/${CANN_VERSION}/${TARGETARCH}/` 安装共享 CANN toolkit/NNAL，并安装 CPU PyTorch、`torch_npu` 和通用 NPU Python 依赖。
-- `8-ascend-device` 从 `tmp/cann_device_ops/${CANN_VERSION}/${TARGETARCH}/${DEVICE}/${CANN_OPS_PACKAGE}_*.run` 安装设备 CANN ops，并通过较粗粒度 split copy 控制新增层大小。
-- `9-ascend-infer` 安装推理引擎基线和 SOC 相关修复。
+- `5-cann-torch` 从离线缓存 `tmp/cann_common/${CANN_VERSION}/${TARGETARCH}/` 安装共享 CANN toolkit/NNAL，并安装 CPU PyTorch、`torch_npu` 和通用 NPU Python 依赖。
+- `9-ascend-device` 从 `tmp/cann_device_ops/${CANN_VERSION}/${TARGETARCH}/${DEVICE}/${CANN_OPS_PACKAGE}_*.run` 安装设备 CANN ops，并通过较粗粒度 split copy 控制新增层大小。
+- `7-python-npu` 安装 NPU 强依赖包（MindSpeed/MindIE + 推理引擎 vLLM/SGLang）。
+- `9-ascend-device` 安装设备 CANN ops 基线和 SOC 相关修复。和 SOC 相关修复。
 - `10-ascend-latest` 只安装轻量 release patch，刷新最终镜像元数据和冒烟验证入口，并发布最终镜像。
 
 最终发布镜像格式：

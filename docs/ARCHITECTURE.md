@@ -1,6 +1,6 @@
 # 架构设计文档
 
-ascend-docker 采用“宿主机产物缓存 + Docker 分层构建”的两阶段设计。网络下载、源码 wheel 编译、架构和设备归一化都尽量在构建前完成；Dockerfile 只消费仓库 `tmp/` 中已经准备好的本地文件，从而提高 A2/A3/A5 和 amd64/arm64 构建的复用率。
+ascend-docker 采用"宿主机产物缓存 + Docker 分层构建"的两阶段设计。网络下载、源码 wheel 编译、架构和设备归一化都尽量在构建前完成；Dockerfile 只消费仓库 `tmp/` 中已经准备好的本地文件，从而提高 A2/A3/A5 和 amd64/arm64 构建的复用率。
 
 ## 1. 镜像层链路
 
@@ -10,23 +10,25 @@ ascend-docker 采用“宿主机产物缓存 + Docker 分层构建”的两阶�
 | --- | --- | --- | --- |
 | 1 | `ubuntu` | Ubuntu 24.04、基础 apt 包、uv/uvx、rustup stable、Node.js、入口脚本 | `dockerfiles/1-ubuntu.dockerfile` |
 | 2 | `python` | Miniforge、Python 3.13、mamba/uv/pip 基础配置、NPU CPU PyTorch index | `dockerfiles/2-python.dockerfile` |
-| 3 | `cuda-torch` | GPU/CUDA 分支的 PyTorch 环境，不进入 NPU 链路 | `dockerfiles/3-cuda-torch.dockerfile` |
-| 4 | `ascend-torch` | 共享 CANN toolkit/NNAL、CPU PyTorch、torch_npu、通用 NPU Python 依赖 | `dockerfiles/4-ascend-torch.dockerfile` |
-| 5 | `ascend-mind` | MindIE、MindSpeed、MindSpeed-MM 训练和框架依赖 | `dockerfiles/5-ascend-mind.dockerfile` |
-| 6 | `ascend-agent` | hermes-agent、Codex/OMX、Claude Code、OpenCode、pm2、隧道和代理工具 | `dockerfiles/6-ascend-agent.dockerfile` |
-| 7 | `ascend-runtime-base` | 模型验证仓库、`npu-adapter`、运行时工具和共享 freeze 快照 | `dockerfiles/7-ascend-runtime-base.dockerfile` |
-| 8 | `ascend-device` | 设备相关 CANN ops，按 A2/A3/A5 分叉 | `dockerfiles/8-ascend-device.dockerfile` |
-| 9 | `ascend-infer` | vLLM、vLLM Ascend、SGLang、sgl-kernel-npu、推理依赖和 SOC 修复 | `dockerfiles/9-ascend-infer.dockerfile` |
+| 3 | `node` | Agent 工具链：Codex/OMX、Claude Code、OpenCode、pm2、隧道和代理工具 | `dockerfiles/3-node.dockerfile` |
+| 4 | `cuda-torch` | GPU/CUDA 分支的 PyTorch 环境，不进入 NPU 链路 | `dockerfiles/4-cuda-torch.dockerfile` |
+| 5 | `cann-torch` | 共享 CANN toolkit/NNAL、CPU PyTorch、torch_npu、通用 NPU Python 依赖 | `dockerfiles/5-cann-torch.dockerfile` |
+| 6 | `python-base` | 通用 Python 依赖基线（npu-*.txt 分组包） | `dockerfiles/6-python-base.dockerfile` |
+| 7 | `python-npu` | NPU 强依赖包：MindSpeed/MindIE + 推理引擎（vLLM/SGLang/sgl-kernel-npu） | `dockerfiles/7-python-npu.dockerfile` |
+| 8 | `git-source` | 模型验证仓库、`npu-adapter`、运行时工具和共享 freeze 快照 | `dockerfiles/8-git-source.dockerfile` |
+| 9 | `ascend-device` | 设备相关 CANN ops，按 A2/A3/A5 分叉 | `dockerfiles/9-ascend-device.dockerfile` |
 | 10 | `ascend-latest` | 轻量 release patch、最终镜像元数据、冒烟验证入口和发布镜像 | `dockerfiles/10-ascend-latest.dockerfile` |
 
-NPU 公共目标展开为 `1,2,4,5,6,7,8,9,10`。其中 `1,2,4,5,6,7` 是 A2/A3/A5 共享层，`8,9,10` 设置 `device_variant: true` 并按设备生成镜像。最终 release 层是第 10 层，当前配置发布 `ascend-{device}-ubuntu:${GLOBAL_TAG}`，默认 `GLOBAL_TAG=v4.0`。普通构建不默认发布 `latest`；`./build.sh release` 是独立发布动作，用 registry manifest 元数据把 a2/a3/a5 的 `latest` 指向当前版本。
+NPU 公共目标展开为 `1,2,3,5,6,7,8,9,10`。其中 `1,2,3,5,6,7,8` 是 A2/A3/A5 共享层，`9,10` 设置 `device_variant: true` 并按设备生成镜像。最终 release 层是第 10 层，当前配置发布 `ascend-{device}-ubuntu:${GLOBAL_TAG}`，默认 `GLOBAL_TAG=v4.0`。普通构建不默认发布 `latest`；`./build.sh release` 是独立发布动作，用 registry manifest 元数据把 a2/a3/a5 的 `latest` 指向当前版本。
+
+GPU 链路为 `1,2,4`，其中 `4-cuda-torch` 是独立的 GPU 分支。
 
 ## 2. 多架构与多设备
 
 - 架构维度来自 `config/manifests/architecture.json`。Dockerfile 和缓存路径使用 Docker `TARGETARCH`：`amd64`、`arm64`；下载脚本内部再映射到 `x86_64`、`aarch64`、Node/Rust 专属命名。
 - 设备维度来自 `config/manifests/devices.json`。当前支持 `a2`、`a3`、`a5`，分别对应 `Ascend-cann-910b-ops`、`Ascend-cann-A3-ops`、`Ascend-cann-950-ops` 和各自 SOC 版本。
 - 默认不指定 `--arch` 时，构建系统生成 `docker buildx build --platform linux/amd64,linux/arm64 --push ...`。指定 `--arch amd64` 或 `--arch arm64` 时生成单平台 `--load` 构建，适合本地验证。
-- `device_variant` 只用于真正设备相关的层。当前 CANN toolkit/NNAL、CPU PyTorch、torch_npu、MindSpeed、Agent 工具和 runtime 共享内容都在设备分叉之前构建。
+- `device_variant` 只用于真正设备相关的层。当前 CANN toolkit/NNAL、CPU PyTorch、torch_npu、Agent 工具和 runtime 共享内容都在设备分叉之前构建。
 
 ## 3. 构建数据流
 
@@ -47,24 +49,24 @@ Artifact 到 Dockerfile 层的归属由 `config/artifacts/<layer>/download.json`
 | --- | --- | --- |
 | 1 | `1-ubuntu.dockerfile` | `uv`, `rustup`, `nodejs` |
 | 2 | `2-python.dockerfile` | `miniforge` |
-| 3 | `3-cuda-torch.dockerfile` | `audiotools` |
-| 4 | `4-ascend-torch.dockerfile` | `cann_common`, `torch`, `torchvision`, `torchaudio`, `diffusers`, `mindstudio_jupyter`, `torch_npu`, `triton_ascend`, `onnxruntime_cann`, `torchvision_npu`, `torchcodec`, `yunchang`, `audiotools` |
-| 5 | `5-ascend-mind.dockerfile` | `mindie_sd`, `mindspeed`, `mindspeed_mm` |
-| 6 | `6-ascend-agent.dockerfile` | `sii` |
-| 7 | `7-ascend-runtime-base.dockerfile` | 无 |
-| 8 | `8-ascend-device.dockerfile` | `cann_device_ops` |
-| 9 | `9-ascend-infer.dockerfile` | `sgl_kernel_npu`, `sglang`, `vllm`, `vllm_ascend`, `memfabric_zbal`, `mindstudio_service_profiler` |
+| 3 | `3-node.dockerfile` | 无 |
+| 4 | `4-cuda-torch.dockerfile` | `audiotools` |
+| 5 | `5-cann-torch.dockerfile` | `cann_common`, `torch`, `torchvision`, `torchaudio`, `diffusers`, `mindstudio_jupyter`, `torch_npu`, `triton_ascend`, `onnxruntime_cann`, `torchvision_npu`, `torchcodec`, `yunchang`, `audiotools` |
+| 6 | `6-python-base.dockerfile` | 无 |
+| 7 | `7-python-npu.dockerfile` | `mindie_sd`, `mindspeed`, `mindspeed_mm`, `sgl_kernel_npu`, `sglang`, `vllm`, `vllm_ascend`, `memfabric_zbal`, `mindstudio_service_profiler`, `mooncake`, `vllm_omni` |
+| 8 | `8-git-source.dockerfile` | 无 |
+| 9 | `9-ascend-device.dockerfile` | `cann_device_ops` |
 | 10 | `10-ascend-latest.dockerfile` | 无 |
 
 `cache_reuse` 决定准备粒度：`project_bound` 每版本一份，`arch_bound` 每架构一份，`device_bound` 每架构每设备一份。只有 CANN device ops 和 vLLM Ascend 这类确实随设备变化的产物应使用 `device_bound`。
 
 ## 5. 依赖与环境
 
-- `config/requirements/4-ascend-torch/npu.txt` 是 NPU 共享依赖入口，实际包按 `npu-core.txt`、`npu-media.txt`、`npu-modeling.txt`、`npu-data-tools.txt`、`npu-dev-tools.txt` 分组。
+- `config/requirements/5-cann-torch/npu.txt` 是 NPU 共享依赖入口，实际包按 `npu-core.txt`、`npu-media.txt`、`npu-modeling.txt`、`npu-data-tools.txt`、`npu-dev-tools.txt` 分组。
 - NPU 镜像的 `torch`、`torchvision`、`torchaudio` 使用 CPU wheel，`torch_npu` 从本地准备好的 Ascend wheel 单独安装。
-- `config/requirements/9-ascend-infer/ascend-infer.txt` 只维护推理层额外依赖。
-- `config/requirements/10-ascend-latest/latest.txt` 是最终发布层的轻量补丁入口，支持 `[ascend-torch]`、`[ascend-mind]`、`[ascend-infer]` 和 `[all]` 分段；无分段条目安装到三个环境。
-- 镜像内 `/opt/requirements/*.txt` 保存主要 conda 环境的 pip freeze 快照；第 10 层集中导出 `ascend-torch`、`ascend-mind`、`ascend-infer` 的最终状态。
+- `config/requirements/7-python-npu/ascend-infer.txt` 只维护推理层额外依赖。
+- `config/requirements/10-ascend-latest/latest.txt` 是最终发布层的轻量补丁入口。
+- 镜像内 `/opt/requirements/*.txt` 保存主要 conda 环境的 pip freeze 快照；第 10 层集中导出 `ascend-torch`、`python-base`、`python-npu` 的最终状态。
 
 ## 6. 关键模块
 

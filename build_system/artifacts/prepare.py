@@ -19,6 +19,7 @@ from build_system.artifacts.metadata import (
     artifact_metadata,
     is_direct_download_prepare_step,
     is_source_artifact_prepare_step,
+    pip_wheel_package_spec,
     prepare_steps_for_layer,
     resolve_env_var,
     source_artifact_build_arg_value,
@@ -54,11 +55,57 @@ def _prepare_steps_for_index(index):
     return prepare_steps_for_layer(_layer_config_for_index(index))
 
 
+def _run_pip_wheel_download(name, artifact, cpu_arch, device, cache_dir):
+    """Download a pip wheel artifact using pip download."""
+    build_config = artifact.get("build", {})
+    if not build_config:
+        raise ValueError(f"pip_wheel artifact {name} missing build config")
+
+    ctx = template_context(cpu_arch, artifact, device)
+    package_spec = pip_wheel_package_spec(name, artifact, ctx)
+    platform = resolve_env_var(build_config.get("platform_template", "")).format(cpu_arch=cpu_arch)
+    python_version = resolve_env_var(build_config.get("python_version", "3.13"))
+    abi = resolve_env_var(build_config.get("abi", "cp313"))
+    index_url = resolve_env_var(build_config.get("index_url", ""))
+    extra_index_urls = [resolve_env_var(u) for u in build_config.get("extra_index_urls", [])]
+
+    cmd = [
+        sys.executable, "-m", "pip", "download",
+        "--no-deps",
+        "--only-binary", ":all:",
+        "-d", cache_dir,
+        "--platform", platform,
+        "--python-version", python_version,
+        "--implementation", build_config.get("implementation", "CPython"),
+        "--abi", abi,
+    ]
+    if index_url:
+        cmd.extend(["--index-url", index_url])
+    for url in extra_index_urls:
+        cmd.extend(["--extra-index-url", url])
+    cmd.append(package_spec)
+
+    _logger.info("pip download artifact %s: %s -> %s", name, package_spec, cache_dir)
+    result = subprocess.run(cmd, cwd=PROJECT_ROOT)
+    if result.returncode != 0:
+        raise RuntimeError(f"pip download failed for {name}: exit {result.returncode}")
+
+    output_files = artifact.get("output_files", [])
+    for pattern in output_files:
+        full_pattern = os.path.join(cache_dir, format_template(pattern, ctx))
+        if not glob.glob(full_pattern):
+            raise RuntimeError(f"pip download for {name} did not produce expected: {full_pattern}")
+
+
 def _run_direct_download_artifact(name, cpu_arch, device="a2"):
     """Execute one direct-download artifact prepare step."""
     artifact = DOWNLOAD_ARTIFACTS[name]
     cache_dir = artifact_cache_dir(name, artifact, cpu_arch, device)
     os.makedirs(cache_dir, exist_ok=True)
+
+    method = artifact.get("method", "")
+    if method == "pip_wheel":
+        return _run_pip_wheel_download(name, artifact, cpu_arch, device, cache_dir)
 
     script = artifact.get("download_script")
     if not script:
@@ -89,8 +136,8 @@ def _run_direct_download_artifact(name, cpu_arch, device="a2"):
     env["DOWNLOAD_BASE_URL"] = download_base_url
     env["DOWNLOAD_URL_TEMPLATE"] = source.get("url_template", "")
 
-    required_globs = artifact.get("required_globs", [])
-    env["WHEEL"] = format_template(required_globs[0], ctx) if required_globs else ""
+    output_files = artifact.get("output_files", [])
+    env["WHEEL"] = format_template(output_files[0], ctx) if output_files else ""
 
     release_tag = ""
     if source.get("ref"):

@@ -12,7 +12,7 @@ log_to_file=1
 targets=()
 
 usage() {
-    cat <<'EOF'
+    cat <<USAGE_END
 Prepare all build-time software artifacts into the local cache.
 
 Usage:
@@ -21,14 +21,14 @@ Usage:
 Options:
   --cache-dir DIR       Artifact cache directory. Defaults to ./tmp.
   --arch amd64|arm64    Prepare only one Docker architecture. Defaults to all.
-  --device DEVICE       Device for device-bound artifacts. Defaults to all enabled devices.
+  --device gpu|a2|a3|a5|all  Device for device-bound artifacts. Defaults to all.
   --list                List required cache artifacts without downloading/building.
   --no-log-file         Do not tee cache output into ./logs.
   -h, --help            Show this help.
 
 Environment:
   ASCEND_ARTIFACT_CACHE_DIR can also set the cache directory.
-EOF
+USAGE_END
 }
 
 while [ "$#" -gt 0 ]; do
@@ -80,6 +80,14 @@ case "$arch" in
     ""|amd64|arm64) ;;
     *)
         echo "Unsupported --arch: $arch" >&2
+        exit 2
+        ;;
+esac
+
+case "$device" in
+    gpu|a2|a3|a5|all) ;;
+    *)
+        echo "Unsupported --device: $device" >&2
         exit 2
         ;;
 esac

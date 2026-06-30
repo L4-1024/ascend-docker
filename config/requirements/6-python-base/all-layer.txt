@@ -1,0 +1,14 @@
+# Core LLM/Foundation Model dependencies (transformers, accelerate, peft, etc).
+-r layer-core.txt
+
+# Multimodal media processing packages used by validation and model workflows.
+-r layer-media.txt
+
+# Domain-specific modeling and training dependencies.
+-r layer-modeling.txt
+
+# Data access, service-client, and general runtime utility packages.
+-r layer-data-tools.txt
+
+# Evaluation, profiling, migration, and source-build helper packages.
+-r layer-dev-tools.txt

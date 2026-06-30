@@ -114,7 +114,7 @@ class BuildContext:
 
     def device_choices(self) -> List[str]:
         """返回 CLI 可接受的设备选项。"""
-        return self.enabled_devices() + ["all"]
+        return self.enabled_devices() + ["gpu", "all"]
 
     def release_device_name(self, device: str) -> str:
         """返回用于发布镜像名的设备后缀。"""

@@ -1,0 +1,39 @@
+{
+  "_comment": "Layer 6 Python-Base 软件清单",
+  "diffusers": {
+    "version": "${DIFFUSERS_VERSION:-0.38.0}",
+    "method": "download",
+    "cache_reuse": "project_bound",
+    "description": "Hugging Face Diffusion 模型库",
+    "output_files": [
+      "diffusers-*.whl"
+    ]
+  },
+  "audiotools": {
+    "version": "${AUDIOTOOLS_VERSION:-latest}",
+    "method": "build",
+    "cache_reuse": "project_bound",
+    "description": "音频处理工具集",
+    "output_files": [
+      "descript_audiotools-*.whl"
+    ]
+  },
+  "torchcodec": {
+    "version": "${TORCHCODEC_VERSION:-0.11.1}",
+    "method": "download",
+    "cache_reuse": "arch_bound",
+    "description": "PyTorch 视频解码",
+    "output_files": [
+      "torchcodec-*.whl"
+    ]
+  },
+  "yunchang": {
+    "version": "${YUNCHANG_VERSION:-latest}",
+    "method": "build",
+    "cache_reuse": "project_bound",
+    "description": "序列并行训练",
+    "output_files": [
+      "yunchang-*.whl"
+    ]
+  }
+}

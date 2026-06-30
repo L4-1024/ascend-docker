@@ -1,6 +1,6 @@
 [
     {
-        "index": 3,
+        "index": 4,
         "name": "cuda-torch",
         "type": "gpu",
         "release_image": false,

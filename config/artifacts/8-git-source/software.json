@@ -1,0 +1,35 @@
+{
+    "_comment": "Layer 8 Git-Source 软件清单",
+    
+    "_note": "此层通过 git clone 安装 workspace 仓库，无需预构建缓存",
+    "ascend_test": {
+        "version": "latest",
+        "method": "git",
+        "description": "Ascend 测试框架"
+    },
+    "efficient_ai_infrastructure": {
+        "version": "latest",
+        "method": "git",
+        "description": "高效 AI 基础设施"
+    },
+    "ascend_registry": {
+        "version": "latest",
+        "method": "git",
+        "description": "Ascend 注册表"
+    },
+    "ascend_inference": {
+        "version": "latest",
+        "method": "git",
+        "description": "Ascend 推理"
+    },
+    "npu_adapter": {
+        "version": "latest",
+        "method": "git",
+        "description": "NPU 适配器"
+    },
+    "msmodelslim": {
+        "version": "latest",
+        "method": "git",
+        "description": "模型压缩工具"
+    }
+}

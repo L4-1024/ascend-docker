@@ -33,10 +33,14 @@ def artifact_layer_dir(layer, project_root=PROJECT_ROOT):
 
 
 def load_layer_artifact_metadata(layer, project_root=PROJECT_ROOT):
-    """Load one layer's download/build artifact metadata."""
+    """Load one layer's download/build artifact metadata.
+    
+    Merges data from download/meta.json, build/meta.json, and software.json.
+    software.json serves as the index file providing version/method/cache_reuse defaults.
+    """
     layer_dir = artifact_layer_dir(layer, project_root)
     merged = {"download_artifacts": {}, "source_wheel_artifacts": {}}
-    files = (("download.json", "download_artifacts"), ("build.json", "source_wheel_artifacts"))
+    files = (("download/meta.json", "download_artifacts"), ("build/meta.json", "source_wheel_artifacts"))
     for filename, group_name in files:
         file_path = os.path.join(layer_dir, filename)
         if not os.path.exists(file_path):
@@ -47,7 +51,65 @@ def load_layer_artifact_metadata(layer, project_root=PROJECT_ROOT):
         if "download_artifacts" in layer_artifacts or "source_wheel_artifacts" in layer_artifacts:
             raise ValueError(f"{file_path} 不应嵌套 download_artifacts/source_wheel_artifacts")
         merged[group_name] = _deep_merge_json_objects(merged[group_name], layer_artifacts)
+    
+    # Merge software.json as the index file for version/method/cache_reuse/output_files
+    software_index = load_layer_software_index(layer, project_root)
+    for artifact_name, software_config in software_index.items():
+        method = software_config.get("method", "build")
+        group_name = "download_artifacts" if method == "download" else "source_wheel_artifacts"
+        
+        if artifact_name not in merged[group_name]:
+            # Artifact only in software.json, create minimal entry
+            merged[group_name][artifact_name] = dict(software_config)
+        else:
+            # Merge software.json fields into existing entry (software.json provides defaults)
+            existing = merged[group_name][artifact_name]
+            for key in ["version", "method", "cache_reuse", "description", "output_files"]:
+                if key in software_config and key not in existing:
+                    existing[key] = software_config[key]
+    
     return merged
+
+
+def load_layer_software_index(layer, project_root=PROJECT_ROOT):
+    """Load one layer's software.json index file."""
+    layer_dir = artifact_layer_dir(layer, project_root)
+    software_path = os.path.join(layer_dir, "software.json")
+    if not os.path.exists(software_path):
+        return {}
+    data = _load_json_file(software_path)
+    if not isinstance(data, dict):
+        raise ValueError(f"{software_path} 必须是字典格式")
+    # Filter out comment fields
+    return {k: v for k, v in data.items() if not k.startswith('_')}
+
+
+def discover_artifacts_from_software(layers, project_root=PROJECT_ROOT):
+    """Discover all artifacts using merged metadata (download/meta.json + build/meta.json + software.json).
+    
+    Uses load_layer_artifact_metadata to get the merged view, which correctly
+    classifies pip_wheel and url methods as downloads, and source builds as builds.
+    
+    Returns:
+        dict with 'download' and 'build' lists, each containing (layer_index, artifact_name, artifact_config) tuples
+    """
+    download_artifacts = []
+    build_artifacts = []
+    
+    for layer in layers:
+        layer_index = int(layer['index'])
+        metadata = load_layer_artifact_metadata(layer, project_root)
+        
+        for artifact_name, artifact_config in metadata.get('download_artifacts', {}).items():
+            download_artifacts.append((layer_index, artifact_name, artifact_config))
+        
+        for artifact_name, artifact_config in metadata.get('source_wheel_artifacts', {}).items():
+            build_artifacts.append((layer_index, artifact_name, artifact_config))
+    
+    return {
+        'download': download_artifacts,
+        'build': build_artifacts
+    }
 
 
 def prepare_steps_for_layer(layer):
@@ -254,12 +316,16 @@ def list_prepare_artifacts(index, target_arch=None, device="a2"):
         row_cpu_archs = [cpu_archs[0]] if art.get("cache_reuse") == "project_bound" else cpu_archs
         for cpu_arch in row_cpu_archs:
             row_device = device if art.get("cache_reuse") == "device_bound" else "a2"
+            # Determine kind from method or which group it's in
+            method = art.get("method", "")
+            kind = method if method else ("download" if step in DOWNLOAD_ARTIFACTS else "build")
+            
             rows.append({
                 "layer": int(layer["index"]),
                 "layer_name": layer.get("name", ""),
                 "artifact": step,
-                "kind": art.get("strategy", art.get("type", "")),
-                "method": art.get("method", art.get("type", "")),
+                "kind": kind,
+                "method": method or kind,
                 "cache_reuse": art.get("cache_reuse", "arch_bound"),
                 "version": artifact_cache_version(art),
                 "cpu_arch": cpu_arch,

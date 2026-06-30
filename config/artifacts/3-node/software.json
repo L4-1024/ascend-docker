@@ -1,0 +1,30 @@
+{
+    "_comment": "Layer 3 Node 软件清单",
+    
+    "_note": "此层通过 npm 安装 Node.js 包，无需预构建缓存",
+    "wstunnel": {
+        "version": "latest",
+        "method": "npm",
+        "description": "WebSocket 隧道"
+    },
+    "pm2": {
+        "version": "latest",
+        "method": "npm",
+        "description": "进程管理器"
+    },
+    "codex": {
+        "version": "latest",
+        "method": "npm",
+        "description": "OpenAI Codex CLI"
+    },
+    "claude-code": {
+        "version": "latest",
+        "method": "npm",
+        "description": "Claude Code CLI"
+    },
+    "opencode": {
+        "version": "latest",
+        "method": "npm",
+        "description": "OpenCode AI"
+    }
+}

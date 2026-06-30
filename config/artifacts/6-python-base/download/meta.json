@@ -1,0 +1,32 @@
+{
+  "diffusers": {
+    "method": "pip_wheel",
+    "version": "${DIFFUSERS_VERSION:-0.38.0}",
+    "cache_reuse": "project_bound",
+    "build": {
+      "python_version": "${PYTHON_VERSION:-3.13}",
+      "implementation": "CPython",
+      "abi": "cp313",
+      "platform_template": "manylinux_2_28_{cpu_arch}",
+      "index_url": "${NPU_CORE_PIP_EXTRA_INDEX_URL:-https://pypi.tuna.tsinghua.edu.cn/simple}",
+      "extra_index_urls": [
+        "${NPU_CORE_PIP_INDEX_URL:-https://download.pytorch.org/whl/cpu/}"
+      ]
+    }
+  },
+  "torchcodec": {
+    "method": "pip_wheel",
+    "version": "${TORCHCODEC_VERSION:-0.11.1}",
+    "cache_reuse": "arch_bound",
+    "build": {
+      "python_version": "${PYTHON_VERSION:-3.13}",
+      "implementation": "CPython",
+      "abi": "cp313",
+      "platform_template": "manylinux_2_28_{cpu_arch}",
+      "index_url": "${NPU_CORE_PIP_EXTRA_INDEX_URL:-https://pypi.tuna.tsinghua.edu.cn/simple}",
+      "extra_index_urls": [
+        "${NPU_CORE_PIP_INDEX_URL:-https://download.pytorch.org/whl/cpu/}"
+      ]
+    }
+  }
+}
