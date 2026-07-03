@@ -17,9 +17,9 @@ RUN if [ "${TARGETARCH}" = "amd64" ]; then CUDA_ARCH="x86_64"; else CUDA_ARCH="s
     wget -q https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/${CUDA_ARCH}/cuda-keyring_1.1-1_all.deb && \
     dpkg -i cuda-keyring_1.1-1_all.deb && \
     apt-get update && \
-    apt-get -y install --no-install-recommends cuda-toolkit-13-0 && \
+    DEBIAN_FRONTEND=noninteractive apt-get -y install --no-install-recommends cuda-toolkit-13-0 && \
     rm -f cuda-keyring_1.1-1_all.deb && \
-    apt-get clean && rm -rf /var/lib/apt/lists/*
+    apt-get clean && rm -rf /var/lib/apt/lists/* /var/tmp/* /tmp/*
 
 # --- 从 staging 拷贝所有脚本和软件包 ---
 COPY tmp_versions/${BUILD_VERSION}/4-cuda-torch/${TARGETARCH}/ /tmp/stage/

@@ -21,7 +21,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 
 # 更新系统软件源并安装基础依赖
 # 备份原有的软件源配置文件
-RUN mv /etc/apt/sources.list /etc/apt/sources.list.bak && \
+RUN mv /etc/apt/sources.list /etc/apt/sources.list.bak 2>/dev/null || true && \
     mkdir -p /etc/apt/sources.list.d && \
     { \
       echo 'Types: deb deb-src'; \
