@@ -2,9 +2,9 @@
 # -*- coding: utf-8 -*-
 """Stage artifacts into versioned directories for Docker builds.
 
-Creates tmp_versions/{version}/{layer}/{arch}/ with:
+Creates stage/{version}/{layer}/{arch}/ with:
 - install/ scripts copied from config/artifacts/<layer>/install/ (always overwrite)
-- package files hardlinked from tmp/<artifact>/<version>/<arch>/ (zero disk space)
+- package files hardlinked from cache/<artifact>/<version>/<arch>/ (zero disk space)
 
 Hardlinks share the same inode as source files, and Docker COPY treats them
 as regular files (unlike symlinks which are preserved as-is when copying
@@ -56,7 +56,7 @@ def stage_artifacts_for_build(
     arch: str = None,
     project_root: str = PROJECT_ROOT,
 ) -> str:
-    """Stage install scripts and packages into tmp_versions/{version}/{layer}/{arch}/.
+    """Stage install scripts and packages into stage/{version}/{layer}/{arch}/.
 
     Install scripts are copied (always overwrite).
     Package files are hardlinked (zero disk overhead).
@@ -69,10 +69,10 @@ def stage_artifacts_for_build(
         project_root: Project root directory
 
     Returns:
-        Path to the stage directory (tmp_versions/{version})
+        Path to the stage directory (stage/{version})
     """
     build_version = get_build_version(project_root)
-    stage_root = os.path.join(project_root, "tmp_versions", build_version)
+    stage_root = os.path.join(project_root, "stage", build_version)
 
     # Clean stage directory — no stale files
     if os.path.exists(stage_root):

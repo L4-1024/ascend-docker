@@ -13,7 +13,7 @@ ENV PATH=$MAMBA_INSTALL_PATH/bin:${PATH} \
     MAMBA_PKG_NAME=Miniforge3-Linux-${TARGETARCH}.sh \
     TMP_PATH=/tmp/
 
-COPY tmp/miniforge/${MINIFORGE_VERSION}/${TARGETARCH}/${MAMBA_PKG_NAME} ${TMP_PATH}
+COPY cache/miniforge/${MINIFORGE_VERSION}/${TARGETARCH}/${MAMBA_PKG_NAME} ${TMP_PATH}
 
 RUN pkg_file=${TMP_PATH}${MAMBA_PKG_NAME} && \
     bash ${pkg_file} -b -p ${MAMBA_INSTALL_PATH} && \

@@ -22,8 +22,8 @@ RUN cp -a /opt/mamba /opt/mamba-snapshot
 # Refresh NPU requirements from current build context.
 
 # --- 从 staging 拷贝所有脚本和软件包 ---
-COPY tmp_versions/${BUILD_VERSION}/7-python-npu/${TARGETARCH}/ /tmp/stage/
-COPY tmp_versions/${BUILD_VERSION}/7-python-npu/${TARGETARCH}/requirements/* ${REQUIREMENTS_DIR}/
+COPY stage/${BUILD_VERSION}/7-python-npu/${TARGETARCH}/ /tmp/stage/
+COPY stage/${BUILD_VERSION}/7-python-npu/${TARGETARCH}/requirements/* ${REQUIREMENTS_DIR}/
 RUN \
     PYTHON_VERSION=${PYTHON_VERSION} /tmp/stage/install/install_training.sh && \
     PYTHON_VERSION=${PYTHON_VERSION} /tmp/stage/install/install_toolkit.sh && \

@@ -6,11 +6,12 @@ set -euo pipefail
 # uv 不会自动识别 conda base 环境，显式指定 mamba 解释器作为安装目标
 export UV_PYTHON=/opt/mamba/bin/python
 
+STAGE_DIR="${STAGE_DIR:-/tmp/stage}"
 REQUIREMENTS_DIR="${REQUIREMENTS_DIR:-${STAGE_DIR}/requirements}"
 
 echo "=== Layer 6: Installing multi-version dependencies ==="
 
-mkdir -p "/workspace/pypi-multi-version"
+mkdir -p "/opt/pip/multi-version"
 if [ -f "${REQUIREMENTS_DIR}/multi-version.txt" ]; then
     while IFS= read -r requirement; do
         requirement="${requirement%%#*}"

@@ -1,6 +1,6 @@
 # 架构设计文档
 
-ascend-docker 采用"宿主机产物缓存 + Docker 分层构建"的两阶段设计。网络下载、源码 wheel 编译、架构和设备归一化都尽量在构建前完成；Dockerfile 只消费仓库 `tmp/` 中已经准备好的本地文件，从而提高 A2/A3/A5 和 amd64/arm64 构建的复用率。
+ascend-docker 采用"宿主机产物缓存 + Docker 分层构建"的两阶段设计。网络下载、源码 wheel 编译、架构和设备归一化都尽量在构建前完成；Dockerfile 只消费仓库 `cache/` 中已经准备好的本地文件，从而提高 A2/A3/A5 和 amd64/arm64 构建的复用率。
 
 ## 1. 镜像层链路
 
@@ -34,9 +34,9 @@ GPU 链路为 `1,2,4`，其中 `4-cuda-torch` 是独立的 GPU 分支。
 
 1. `build_system/cli/build.py` 解析目标、架构、设备和并行参数。
 2. `build_system/core/context.py` 读取层级、设备、架构和 artifact 配置。
-3. `build_system/artifacts/manager.py` 按 `config/artifacts/<layer>/download.json` 与 `build.json` 准备本地缓存。直接下载、pip wheel 下载和源码 wheel 构建都会归一化到 `tmp/<artifact>/<version>/<arch>/...`。
+3. `build_system/artifacts/manager.py` 按 `config/artifacts/<layer>/download.json` 与 `build.json` 准备本地缓存。直接下载、pip wheel 下载和源码 wheel 构建都会归一化到 `cache/<artifact>/<version>/<arch>/...`。
 4. `build_system/planning/image.py` 生成镜像名、base 镜像、build args、registry cache 和 buildx 命令。
-5. Docker BuildKit 以仓库根目录作为 build context，Dockerfile 通过 `COPY tmp/...` 消费准备好的缓存文件。
+5. Docker BuildKit 以仓库根目录作为 build context，Dockerfile 通过 `COPY cache/...` 消费准备好的缓存文件。
 6. `--push` 多架构构建把各平台镜像层和 manifest list 推送到 SWR；registry cache 通过 `--cache-from/--cache-to` 复用。
 
 远端 ARM builder 本地磁盘上的文件不会自动进入 `COPY` 输入。需要被 Dockerfile 消费的文件必须存在于发起构建机器的 build context 中，或由 BuildKit 缓存/输出机制显式提供。

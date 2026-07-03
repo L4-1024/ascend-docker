@@ -36,7 +36,7 @@ build script, and validate exported wheels.
 
 ## `download.json`
 
-Download artifacts prepare existing files under `tmp/` before Docker build.
+Download artifacts prepare existing files under `cache/` before Docker build.
 
 ### JSONC Shape
 
@@ -58,7 +58,7 @@ Download artifacts prepare existing files under `tmp/` before Docker build.
       // Required for "url". Path under config/artifacts/.
       // The script receives ARTIFACT_*, CPU_ARCH, CONTAINER_ARCH, DEVICE,
       // PROJECT_ROOT, SOFTWARE_PATH, DOWNLOAD_URL, DOWNLOAD_URL_TEMPLATE, and
-      // DOWNLOAD_BASE_URL. It must download and normalize files into the tmp/
+      // DOWNLOAD_BASE_URL. It must download and normalize files into the cache/
       // path consumed by the owning Dockerfile.
       "download_script": "1-ubuntu/download/tool.sh",
 
@@ -120,7 +120,7 @@ fallback, manifest parsing, and install layout live in
 
 ### Cache Naming Standard
 
-All offline artifacts are prepared under the repository-local `tmp/` directory
+All offline artifacts are prepared under the repository-local `cache/` directory
 before Docker build. Dockerfiles consume these paths through build context
 `COPY`, so the cache name is part of the build contract.
 
@@ -136,50 +136,50 @@ converted during preparation; Dockerfiles should consume only normalized
 
 General rules:
 
-- Every prepared artifact uses `tmp/<artifact_name>/<version>/<arch>/`.
+- Every prepared artifact uses `cache/<artifact_name>/<version>/<arch>/`.
 - `device_bound` artifacts add one device segment:
-  `tmp/<artifact_name>/<version>/<arch>/<device>/`.
+  `cache/<artifact_name>/<version>/<arch>/<device>/`.
 - `version` is the resolved artifact version. Artifacts without an upstream
   pinned version use a stable logical value such as `latest` or `stable`.
 - Direct binary, archive, wheel, `pip_wheel`, and source-built wheel artifacts
   all write into this standard directory. Files keep their original upstream
   filenames unless the Dockerfile intentionally consumes a normalized name.
 - CANN toolkit and NNAL are the `arch_bound` `cann_common` package set:
-  `tmp/cann_common/<CANN_VERSION>/<arch>/`.
+  `cache/cann_common/<CANN_VERSION>/<arch>/`.
 - Dockerfiles should consume only these normalized paths.
 
 Current cache paths:
 
 | Artifact | cache_reuse | Cache path |
 | --- | --- | --- |
-| `uv` | arch_bound | `tmp/uv/${UV_VERSION}/{amd64,arm64}/uv`, `uvx` |
-| `rustup` | arch_bound | `tmp/rustup/stable/{amd64,arm64}/rust/` |
-| `nodejs` | arch_bound | `tmp/nodejs/${NODEJS_VERSION}/{amd64,arm64}/bin/node` |
-| `miniforge` | arch_bound | `tmp/miniforge/latest/{amd64,arm64}/Miniforge3-Linux-{amd64,arm64}.sh` |
-| `cann_common` | arch_bound | `tmp/cann_common/${CANN_VERSION}/{amd64,arm64}/Ascend-cann-*.run` |
-| `torch` | arch_bound | `tmp/torch/${TORCH_VERSION}/{amd64,arm64}/torch-*.whl` |
-| `torchvision` | arch_bound | `tmp/torchvision/${TORCHVISION_VERSION}/{amd64,arm64}/torchvision-*.whl` |
-| `torchaudio` | arch_bound | `tmp/torchaudio/${TORCH_VERSION}/{amd64,arm64}/torchaudio-*.whl` |
-| `diffusers` | project_bound | `tmp/diffusers/${DIFFUSERS_VERSION}/diffusers-*.whl` |
-| `mindstudio_jupyter` | arch_bound | `tmp/mindstudio_jupyter/${MINDSTUDIO_JUPYTER_VERSION}/{amd64,arm64}/mindstudio_insight_jupyterlab-*.whl` |
-| `torch_npu` | arch_bound | `tmp/torch_npu/${TORCH_NPU_VERSION}/{amd64,arm64}/torch_npu-*.whl` |
-| `triton_ascend` | arch_bound | `tmp/triton_ascend/${TRITON_ASCEND_VERSION}/{amd64,arm64}/triton_ascend-*.whl` |
-| `onnxruntime_cann` | arch_bound | `tmp/onnxruntime_cann/${ONNXRUNTIME_CANN_VERSION}/{amd64,arm64}/onnxruntime_cann-*.whl` |
-| `torchvision_npu` | arch_bound | `tmp/torchvision_npu/${TORCHVISION_VERSION}/{amd64,arm64}/torchvision_npu*.whl` |
-| `torchcodec` | arch_bound | `tmp/torchcodec/${TORCHCODEC_VERSION}/{amd64,arm64}/torchcodec-*.whl` |
-| `yunchang` | project_bound | `tmp/yunchang/latest/yunchang-*.whl` |
-| `audiotools` | project_bound | `tmp/audiotools/latest/descript_audiotools-*.whl` |
-| `mindie_sd` | arch_bound | `tmp/mindie_sd/${MINDIE_VERSION}/{amd64,arm64}/mindiesd-*.whl` |
-| `mindspeed` | project_bound | `tmp/mindspeed/${MINDSPEED_CORE_VERSION}/mindspeed-*.whl` |
-| `mindspeed_mm` | project_bound | `tmp/mindspeed_mm/${MINDSPEED_VERSION}/mindspeed_mm-*.whl` |
-| `sii` | project_bound | `tmp/sii/latest/sii` |
-| `cann_device_ops` | device_bound | `tmp/cann_device_ops/${CANN_VERSION}/{amd64,arm64}/{a2,a3,a5}/Ascend-cann-*-ops_*.run` |
-| `sgl_kernel_npu` | arch_bound | `tmp/sgl_kernel_npu/latest/{amd64,arm64}/deep_ep*.whl`, `sgl_kernel_npu*.whl` |
-| `sglang` | project_bound | `tmp/sglang/${SGLANG_VERSION}/sglang-*.whl` |
-| `vllm` | project_bound | `tmp/vllm/${VLLM_VERSION}/vllm-*.whl` |
-| `vllm_ascend` | device_bound | `tmp/vllm_ascend/${VLLM_ASCEND_VERSION}/{amd64,arm64}/{a2,a3,a5}/vllm_ascend-*.whl` |
-| `memfabric_zbal` | arch_bound | `tmp/memfabric_zbal/${MEMFABRIC_ZBAL_VERSION}/{amd64,arm64}/memfabric_zbal-*.whl` |
-| `mindstudio_service_profiler` | arch_bound | `tmp/mindstudio_service_profiler/latest/{amd64,arm64}/*.whl` |
+| `uv` | arch_bound | `cache/uv/${UV_VERSION}/{amd64,arm64}/uv`, `uvx` |
+| `rustup` | arch_bound | `cache/rustup/stable/{amd64,arm64}/rust/` |
+| `nodejs` | arch_bound | `cache/nodejs/${NODEJS_VERSION}/{amd64,arm64}/bin/node` |
+| `miniforge` | arch_bound | `cache/miniforge/latest/{amd64,arm64}/Miniforge3-Linux-{amd64,arm64}.sh` |
+| `cann_common` | arch_bound | `cache/cann_common/${CANN_VERSION}/{amd64,arm64}/Ascend-cann-*.run` |
+| `torch` | arch_bound | `cache/torch/${TORCH_VERSION}/{amd64,arm64}/torch-*.whl` |
+| `torchvision` | arch_bound | `cache/torchvision/${TORCHVISION_VERSION}/{amd64,arm64}/torchvision-*.whl` |
+| `torchaudio` | arch_bound | `cache/torchaudio/${TORCH_VERSION}/{amd64,arm64}/torchaudio-*.whl` |
+| `diffusers` | project_bound | `cache/diffusers/${DIFFUSERS_VERSION}/diffusers-*.whl` |
+| `mindstudio_jupyter` | arch_bound | `cache/mindstudio_jupyter/${MINDSTUDIO_JUPYTER_VERSION}/{amd64,arm64}/mindstudio_insight_jupyterlab-*.whl` |
+| `torch_npu` | arch_bound | `cache/torch_npu/${TORCH_NPU_VERSION}/{amd64,arm64}/torch_npu-*.whl` |
+| `triton_ascend` | arch_bound | `cache/triton_ascend/${TRITON_ASCEND_VERSION}/{amd64,arm64}/triton_ascend-*.whl` |
+| `onnxruntime_cann` | arch_bound | `cache/onnxruntime_cann/${ONNXRUNTIME_CANN_VERSION}/{amd64,arm64}/onnxruntime_cann-*.whl` |
+| `torchvision_npu` | arch_bound | `cache/torchvision_npu/${TORCHVISION_VERSION}/{amd64,arm64}/torchvision_npu*.whl` |
+| `torchcodec` | arch_bound | `cache/torchcodec/${TORCHCODEC_VERSION}/{amd64,arm64}/torchcodec-*.whl` |
+| `yunchang` | project_bound | `cache/yunchang/latest/yunchang-*.whl` |
+| `audiotools` | project_bound | `cache/audiotools/latest/descript_audiotools-*.whl` |
+| `mindie_sd` | arch_bound | `cache/mindie_sd/${MINDIE_VERSION}/{amd64,arm64}/mindiesd-*.whl` |
+| `mindspeed` | project_bound | `cache/mindspeed/${MINDSPEED_CORE_VERSION}/mindspeed-*.whl` |
+| `mindspeed_mm` | project_bound | `cache/mindspeed_mm/${MINDSPEED_VERSION}/mindspeed_mm-*.whl` |
+| `sii` | project_bound | `cache/sii/latest/sii` |
+| `cann_device_ops` | device_bound | `cache/cann_device_ops/${CANN_VERSION}/{amd64,arm64}/{a2,a3,a5}/Ascend-cann-*-ops_*.run` |
+| `sgl_kernel_npu` | arch_bound | `cache/sgl_kernel_npu/latest/{amd64,arm64}/deep_ep*.whl`, `sgl_kernel_npu*.whl` |
+| `sglang` | project_bound | `cache/sglang/${SGLANG_VERSION}/sglang-*.whl` |
+| `vllm` | project_bound | `cache/vllm/${VLLM_VERSION}/vllm-*.whl` |
+| `vllm_ascend` | device_bound | `cache/vllm_ascend/${VLLM_ASCEND_VERSION}/{amd64,arm64}/{a2,a3,a5}/vllm_ascend-*.whl` |
+| `memfabric_zbal` | arch_bound | `cache/memfabric_zbal/${MEMFABRIC_ZBAL_VERSION}/{amd64,arm64}/memfabric_zbal-*.whl` |
+| `mindstudio_service_profiler` | arch_bound | `cache/mindstudio_service_profiler/latest/{amd64,arm64}/*.whl` |
 
 When adding a new artifact, choose one of these shapes and make the Dockerfile
 `COPY` path match the normalized cache path exactly.

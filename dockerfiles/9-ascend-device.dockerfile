@@ -14,7 +14,7 @@ ARG CANN_OPS_PACKAGE=place_holder
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 # --- 从 staging 拷贝所有脚本和软件包 ---
-COPY tmp_versions/${BUILD_VERSION}/9-ascend-device/${TARGETARCH}/ /tmp/stage/
+COPY stage/${BUILD_VERSION}/9-ascend-device/${TARGETARCH}/ /tmp/stage/
 
 RUN \
     CANN_VERSION=${CANN_VERSION} CANN_OPS_PACKAGE=${CANN_OPS_PACKAGE} /tmp/stage/install/install.sh && \

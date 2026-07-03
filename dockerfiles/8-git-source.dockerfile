@@ -14,7 +14,7 @@ SHELL ["/bin/bash", "-c"]
 ENV PATH=/opt/mamba/bin:${PATH}
 
 # --- 从 staging 拷贝安装脚本（层 8 无软件包，仅有 git clone 脚本） ---
-COPY tmp_versions/${BUILD_VERSION}/8-git-source/${TARGETARCH}/ /tmp/stage/
+COPY stage/${BUILD_VERSION}/8-git-source/${TARGETARCH}/ /tmp/stage/
 RUN /tmp/stage/install/install.sh
 
 COPY config/artifacts/8-git-source/test/ /opt/smoke-tests/8-git-source/

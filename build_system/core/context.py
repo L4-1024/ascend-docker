@@ -79,7 +79,7 @@ class BuildContext:
 
     @property
     def tmp_dir(self) -> str:
-        return os.path.join(self.project_root, "tmp")
+        return os.path.join(self.project_root, "cache")
 
     @property
     def logs_dir(self) -> str:

@@ -22,7 +22,7 @@ from build_system.config.loader import load_json_object_with_includes as _load_j
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(os.path.dirname(SCRIPT_DIR))
-SOFTWARE_PATH = os.path.abspath(os.environ.get("ASCEND_ARTIFACT_CACHE_DIR", os.path.join(PROJECT_ROOT, "tmp")))
+SOFTWARE_PATH = os.path.abspath(os.environ.get("ASCEND_ARTIFACT_CACHE_DIR", os.path.join(PROJECT_ROOT, "cache")))
 
 CACHE_REUSE_MODES = {"project_bound", "arch_bound", "device_bound"}
 DOWNLOAD_ARTIFACT_METHODS = {"pip_wheel", "url"}

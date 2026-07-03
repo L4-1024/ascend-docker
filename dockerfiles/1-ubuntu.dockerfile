@@ -116,11 +116,11 @@ RUN stdbuf -oL -eL bash -c 'apt-get update && DEBIAN_FRONTEND=noninteractive apt
 
 ## Python 3.13 下部分依赖无 wheel 时需要源码构建，Ubuntu 24.04 apt 的 cargo 版本不足以支持 edition2024。
 # 复制构建脚本按 TARGETARCH 预处理好的 Rust 工具文件
-COPY tmp/rustup/${RUSTUP_VERSION}/${TARGETARCH}/rust/ /usr/share/rust/
+COPY cache/rustup/${RUSTUP_VERSION}/${TARGETARCH}/rust/ /usr/share/rust/
 # 复制构建脚本按 TARGETARCH 预处理好的 uv 工具文件
-COPY tmp/uv/${UV_VERSION}/${TARGETARCH}/ /usr/local/bin/
+COPY cache/uv/${UV_VERSION}/${TARGETARCH}/ /usr/local/bin/
 # 复制构建脚本按 TARGETARCH 预处理好的 Node.js 工具文件
-COPY tmp/nodejs/${NODEJS_VERSION}/${TARGETARCH}/ /usr/share/node-linux-${TARGETARCH}
+COPY cache/nodejs/${NODEJS_VERSION}/${TARGETARCH}/ /usr/share/node-linux-${TARGETARCH}
 ENV CARGO_HOME=/usr/share/rust/cargo \
     CARGO_REGISTRIES_CRATES_IO_PROTOCOL=sparse \
     PATH=$PATH:/usr/share/node-linux-${TARGETARCH}/bin:/usr/share/rust/bin

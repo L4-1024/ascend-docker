@@ -36,7 +36,7 @@ print_help() {
     echo "  --dry-run                    只输出构建计划，不下载依赖且不执行 docker build"
     echo "  --force                      即使目标镜像已存在也强制重新构建"
     echo "  --skip-cache                 跳过 Phase 1 缓存准备（假设缓存已就绪）"
-    echo "  --skip-stage                 跳过 Phase 2 staging（假设 tmp_versions 已就绪）"
+    echo "  --skip-stage                 跳过 Phase 2 staging（假设 stage 已就绪）"
     echo "  -h, --help                   显示帮助信息并退出"
     echo ""
 }
@@ -176,79 +176,55 @@ fi
 
 # ── Multi-node native builder ─────────────────────────────────────
 # 双节点原生构建: amd64 走本机, arm64 走远程 ARM 服务器原生执行(不再 QEMU 模拟)。
-# ARM 节点 SSH 端点由环境变量 ARM64_NODE_SSH 提供(回退 global-config.json 的 build.arm64_node_ssh)。
+# ARM 节点 SSH 端点由环境变量 ARM64_NODE_SSH 提供(仅在 builder 需要创建/重建时需要, 详见函数内说明)。
 # 节点按平台 pinning: 本机仅 linux/amd64, 远程仅 linux/arm64 —— 本机不声明 arm64 即不会回退 QEMU。
 # 不强制 --bootstrap: buildx 按目标平台惰性启动各节点 buildkitd, 故 -a amd64 单架构构建不要求 ARM 在线;
 # 仅 arm64/多架构构建会拉起远程 buildkitd, ARM 不可达时该次构建失败(符合"直接替换, 不回退 QEMU")。
-resolve_env_placeholder() {
-    # 展开 ${VAR} 与 ${VAR:-default} 形式的占位符(用于读取 global-config.json 中的占位值)
-    local val="$1"
-    while [[ "$val" =~ (.*)\$\{([A-Za-z_][A-Za-z0-9_]*)(:-([^}]*))?\}(.*) ]]; do
-        local pre="${BASH_REMATCH[1]}" name="${BASH_REMATCH[2]}" default="${BASH_REMATCH[4]}" post="${BASH_REMATCH[5]}"
-        local repl="${!name:-$default}"
-        val="${pre}${repl}${post}"
-    done
-    printf '%s' "$val"
-}
-
 ensure_multi_node_builder() {
     local builder_name="multi-arch-builder"
-    local ctx_name="arm64-node"
 
-    # 1. 解析 ARM SSH 端点: env 优先, 回退 global-config.json
-    local arm_ssh="${ARM64_NODE_SSH:-}"
-    if [ -z "$arm_ssh" ] && command -v jq >/dev/null 2>&1; then
-        local cfg="$PROJECT_ROOT/config/artifacts/global-config.json"
-        if [ -f "$cfg" ]; then
-            local raw
-            raw=$(jq -r '.build.arm64_node_ssh // empty' "$cfg" 2>/dev/null || true)
-            arm_ssh="$(resolve_env_placeholder "$raw")"
-        fi
+    # 1. 若 builder 已存在且为双节点原生配置(含 ssh:// 远程节点), 直接复用 —— 无需 ARM64_NODE_SSH。
+    #    这使 builder 一次初始化后, 后续构建不再依赖 ARM64_NODE_SSH 环境变量。
+    local inspect_out ep_count has_ssh_node
+    inspect_out=$(docker buildx inspect "$builder_name" 2>/dev/null || true)
+    # 注意: grep -c 在 0 匹配时返回退出码 1, 在 set -e 下会杀死脚本, 故加 || true
+    ep_count=$(printf '%s\n' "$inspect_out" | grep -c 'Endpoint:' || true); ep_count=${ep_count:-0}
+    has_ssh_node=$(printf '%s\n' "$inspect_out" | grep -cE 'Endpoint:[[:space:]]*ssh://' || true); has_ssh_node=${has_ssh_node:-0}
+    if [ "$ep_count" -ge 2 ] && [ "$has_ssh_node" -ge 1 ]; then
+        docker buildx use "$builder_name" >/dev/null 2>&1 || true
+        return 0
     fi
+
+    # 2. builder 不存在或配置不正确, 需要(重新)创建: 必须提供 ARM64_NODE_SSH
+    local arm_ssh="${ARM64_NODE_SSH:-}"
     if [ -z "$arm_ssh" ]; then
-        echo "错误: 未配置 ARM64 原生节点 SSH 端点。" >&2
-        echo "   请设置 ARM64_NODE_SSH=ssh://user@host[:port] (或在 config/artifacts/global-config.json 的 build.arm64_node_ssh 配置)" >&2
+        echo "错误: multi-arch-builder 未初始化为双节点原生 builder, 需要 ARM64_NODE_SSH 来创建。" >&2
+        echo "   首次初始化请运行: ARM64_NODE_SSH=ssh://user@arm-host[:port] ./build.sh ..." >&2
+        echo "   (builder 创建成功后, 后续构建无需再设置 ARM64_NODE_SSH)" >&2
         exit 1
     fi
+    # 归一化: 允许简写 "arm" 或 "user@host", 缺协议前缀时补 ssh://
+    case "$arm_ssh" in
+        *://*) ;;
+        *) arm_ssh="ssh://${arm_ssh}" ;;
+    esac
 
-    # 2. 写 buildkitd.toml (含 docker.io 镜像源), 创建时通过 --buildkitd-config 注入两个节点
-    mkdir -p "$PROJECT_ROOT/logs"
-    local bk_config="$PROJECT_ROOT/logs/buildkitd.toml"
+    # 3. buildkitd.toml (docker.io 镜像源), 创建时通过 --buildkitd-config 注入两个节点。
+    #    用临时文件, 创建完即删 (配置已烘焙进 buildkitd 容器, 运行时不再读取)。
+    local bk_config
+    bk_config=$(mktemp) || { echo "错误: 无法创建临时 buildkitd 配置文件" >&2; exit 1; }
+    trap 'rm -f "$bk_config"' EXIT
     cat > "$bk_config" <<'EOF'
 # BuildKit registry configuration for China mainland
 [registry."docker.io"]
   mirrors = ["docker.1ms.run", "docker.m.daocloud.io", "mirror.azure.cn"]
 EOF
 
-    # 3. 幂等创建/更新远程 docker context (endpoint 变化时重建)
-    local cur_ep
-    cur_ep=$(docker context inspect "$ctx_name" --format '{{.Endpoints.docker.Host}}' 2>/dev/null || true)
-    if [ -n "$cur_ep" ] && [ "$cur_ep" != "$arm_ssh" ]; then
-        docker context rm "$ctx_name" >/dev/null 2>&1 || true
-        cur_ep=""
-    fi
-    if [ -z "$cur_ep" ]; then
-        docker context create "$ctx_name" --docker "host=$arm_ssh" >/dev/null 2>&1 || {
-            echo "错误: 创建远程 docker context 失败: $ctx_name -> $arm_ssh" >&2
-            exit 1
-        }
-    fi
-
-    # 4. 探测现有 builder 是否已是期望的双节点配置(2 节点 + 含 arm64-node endpoint)
-    local inspect_out ep_count has_arm_node
-    inspect_out=$(docker buildx inspect "$builder_name" 2>/dev/null || true)
-    # 注意: grep -c 在 0 匹配时返回退出码 1, 在 set -e 下会杀死脚本, 故加 || true
-    ep_count=$(printf '%s\n' "$inspect_out" | grep -c 'Endpoint:' || true)
-    has_arm_node=$(printf '%s\n' "$inspect_out" | grep -c "Endpoint:[[:space:]]*${ctx_name}" || true)
-    ep_count=${ep_count:-0}
-    has_arm_node=${has_arm_node:-0}
-
-    if [ "$ep_count" -eq 2 ] && [ "$has_arm_node" -ge 1 ]; then
-        docker buildx use "$builder_name" >/dev/null 2>&1 || true
-        return 0
-    fi
+    # 4. 清理旧方案残留的 docker context (现已改用 raw ssh:// endpoint, 不再依赖 context)
+    docker context rm arm64-node >/dev/null 2>&1 || true
 
     # 5. 重建 builder: 本机节点 pin amd64 + 远程节点 pin arm64
+    #    远程节点直接用 ssh:// endpoint (不走 docker context, 避免 context 状态丢失导致 node 失联)
     echo "创建双节点原生 builder ${builder_name} (amd64 本机 + arm64 ${arm_ssh})..."
     docker buildx rm "$builder_name" >/dev/null 2>&1 || true
     docker buildx create \
@@ -271,17 +247,19 @@ EOF
         --buildkitd-config "$bk_config" \
         --platform linux/arm64 \
         --node "${builder_name}1" \
-        "$ctx_name" >/dev/null 2>&1 || {
-            echo "错误: 追加远程 arm64 节点失败 (context=$ctx_name, endpoint=$arm_ssh)" >&2
+        "$arm_ssh" >/dev/null 2>&1 || {
+            echo "错误: 追加远程 arm64 节点失败 (endpoint=$arm_ssh)" >&2
             exit 1
         }
+    rm -f "$bk_config"
+    trap - EXIT
     docker buildx use "$builder_name" >/dev/null 2>&1 || true
 }
 
 ensure_multi_node_builder
 
 # ── Prepare cache directory ───────────────────────────────────────
-cache_dir="${ASCEND_ARTIFACT_CACHE_DIR:-$PROJECT_ROOT/tmp}"
+cache_dir="${ASCEND_ARTIFACT_CACHE_DIR:-$PROJECT_ROOT/cache}"
 mkdir -p "$cache_dir"
 export ASCEND_ARTIFACT_CACHE_DIR="$(cd "$cache_dir" && pwd)"
 
@@ -310,10 +288,10 @@ if [ "$skip_cache" -eq 0 ] && [ "$dry_run" -eq 0 ]; then
     fi
 fi
 
-# ── Phase 2: Staging (hardlinks into tmp_versions) ────────────────
+# ── Phase 2: Staging (hardlinks into stage) ────────────────
 if [ "$skip_stage" -eq 0 ] && [ "$dry_run" -eq 0 ]; then
     echo "============================================================"
-    echo "Phase 2/3: Staging artifacts into tmp_versions/"
+    echo "Phase 2/3: Staging artifacts into stage/"
     echo "============================================================"
     mkdir -p "$PROJECT_ROOT/logs/stage"
     stage_log="$PROJECT_ROOT/logs/stage/run.log"

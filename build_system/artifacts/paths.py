@@ -72,11 +72,11 @@ def artifact_cache_dir(name, artifact, cpu_arch, device="a2"):
     cache_reuse = artifact.get("cache_reuse", "arch_bound")
 
     if cache_reuse == "project_bound":
-        return os.path.join(PROJECT_ROOT, "tmp", name, version)
+        return os.path.join(PROJECT_ROOT, "cache", name, version)
     elif cache_reuse == "device_bound":
-        return os.path.join(PROJECT_ROOT, "tmp", name, version, cpu_to_container_arch(cpu_arch), device)
+        return os.path.join(PROJECT_ROOT, "cache", name, version, cpu_to_container_arch(cpu_arch), device)
     else:
-        return os.path.join(PROJECT_ROOT, "tmp", name, version, cpu_to_container_arch(cpu_arch))
+        return os.path.join(PROJECT_ROOT, "cache", name, version, cpu_to_container_arch(cpu_arch))
 
 
 def artifact_cache_content(name, artifact, cpu_arch, device="a2"):

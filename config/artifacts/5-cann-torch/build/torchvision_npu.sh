@@ -11,7 +11,7 @@ else
 fi
 
 for candidate in \
-    /host_tmp/torch_npu/${TORCH_NPU_VERSION}/${TARGETARCH}/torch_npu-*${torch_npu_suffix}.whl; do
+    /host_cache/torch_npu/${TORCH_NPU_VERSION}/${TARGETARCH}/torch_npu-*${torch_npu_suffix}.whl; do
     if [ -f "${candidate}" ]; then
         torch_npu_wheel="${candidate}"
         break

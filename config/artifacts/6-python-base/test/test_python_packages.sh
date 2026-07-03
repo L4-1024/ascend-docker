@@ -12,6 +12,8 @@ packages = [
     'torch', 'torchvision', 'torchaudio',
     'diffusers',
     'yunchang',
+    'torchcodec',
+    'audiotools',
 ]
 failed = []
 for pkg in packages:
@@ -23,22 +25,15 @@ for pkg in packages:
         print(f'❌ {pkg}: {e}')
         failed.append(pkg)
 
-# torchcodec may need special handling
-try:
-    import torchcodec
-    print(f'✅ torchcodec: {torchcodec.__version__}')
-except ImportError:
-    print('⚠️  torchcodec not importable (may need special runtime)')
-
 if failed:
     print(f'Failed packages: {failed}')
     exit(1)
 "
 
 # multi-version packages
-if [ -d "/workspace/pypi-multi-version" ]; then
+if [ -d "/opt/pip/multi-version" ]; then
     echo "✅ multi-version directory exists"
-    ls /workspace/pypi-multi-version/ | head -5
+    ls /opt/pip/multi-version/ | head -5
 else
     echo "⚠️  multi-version directory not found (may be empty)"
 fi

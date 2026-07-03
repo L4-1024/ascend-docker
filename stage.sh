@@ -4,7 +4,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$SCRIPT_DIR"
 
-cache_dir="${ASCEND_ARTIFACT_CACHE_DIR:-$PROJECT_ROOT/tmp}"
+cache_dir="${ASCEND_ARTIFACT_CACHE_DIR:-$PROJECT_ROOT/cache}"
 arch=""
 device="a2"
 log_to_file=1
@@ -17,7 +17,7 @@ Usage:
   ./stage.sh [options]
 
 Options:
-  --cache-dir DIR       Artifact cache directory. Defaults to ./tmp.
+  --cache-dir DIR       Artifact cache directory. Defaults to ./cache.
   --arch amd64|arm64    Stage only one Docker architecture. Defaults to all.
   --device gpu|a2|a3|a5 Device type for staging. Defaults to a2.
   --no-log-file         Do not tee stage output into ./logs.
@@ -27,7 +27,7 @@ Environment:
   ASCEND_ARTIFACT_CACHE_DIR can also set the cache directory.
   GLOBAL_TAG overrides the build version (defaults to v4.1).
 
-This script creates tmp_versions/{version}/{layer}/{arch}/ directories with symlinks
+This script creates stage/{version}/{layer}/{arch}/ directories with symlinks
 pointing to cached packages for each Docker layer build.
 STAGE_EOF
 }

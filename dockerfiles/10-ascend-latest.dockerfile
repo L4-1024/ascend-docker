@@ -16,8 +16,8 @@ ARG DEST_IMAGE=place_holder \
 SHELL ["/bin/bash", "-c"]
 
 # --- 从 staging 拷贝安装脚本（层 10 无软件包，仅有 latest 补丁脚本） ---
-COPY tmp_versions/${BUILD_VERSION}/10-ascend-latest/${TARGETARCH}/ /tmp/stage/
-COPY tmp_versions/${BUILD_VERSION}/10-ascend-latest/${TARGETARCH}/requirements/* ${REQUIREMENTS_DIR}/
+COPY stage/${BUILD_VERSION}/10-ascend-latest/${TARGETARCH}/ /tmp/stage/
+COPY stage/${BUILD_VERSION}/10-ascend-latest/${TARGETARCH}/requirements/* ${REQUIREMENTS_DIR}/
 RUN /tmp/stage/install/install.sh
 
 # 安装 smoke test 工具
@@ -31,8 +31,8 @@ RUN chmod 755 /usr/local/bin/ascend-layer-tests
 
 # 镜像元信息
 RUN mkdir -p /etc/Ascend
-COPY tmp/image.info /etc/Ascend/image.info
-COPY tmp/ascend_install.md /opt/ascend_install.md
+COPY cache/image.info /etc/Ascend/image.info
+COPY cache/ascend_install.md /opt/ascend_install.md
 
 COPY config/artifacts/10-ascend-latest/test/ /opt/smoke-tests/10-ascend-latest/
 

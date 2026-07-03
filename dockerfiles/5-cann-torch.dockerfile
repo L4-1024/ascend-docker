@@ -12,7 +12,7 @@ ARG TARGETARCH BUILD_VERSION CANN_VERSION
 RUN cp -a /opt/mamba /opt/mamba-snapshot
 
 # --- 从 staging 拷贝所有脚本和软件包（符号链接自动解析） ---
-COPY tmp_versions/${BUILD_VERSION}/5-cann-torch/${TARGETARCH}/ /tmp/stage/
+COPY stage/${BUILD_VERSION}/5-cann-torch/${TARGETARCH}/ /tmp/stage/
 
 RUN export TARGETARCH=${TARGETARCH} && \
     export CANN_VERSION=${CANN_VERSION} && \

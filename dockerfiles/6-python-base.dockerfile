@@ -12,7 +12,7 @@ ARG TARGETARCH BUILD_VERSION
 RUN cp -a /opt/mamba /opt/mamba-snapshot
 
 # --- 从 staging 拷贝所有脚本和软件包 ---
-COPY tmp_versions/${BUILD_VERSION}/6-python-base/${TARGETARCH}/ /tmp/stage/
+COPY stage/${BUILD_VERSION}/6-python-base/${TARGETARCH}/ /tmp/stage/
 
 RUN /tmp/stage/install/install_deps.sh && \
     /tmp/stage/install/install_multi_version.sh

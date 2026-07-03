@@ -1,8 +1,8 @@
 # 忽略临时文件
 /tmp*/
 /temp*/
-tmp_versions/
-tmp/
+stage/
+cache/
 /logs/
 
 # 忽略构建产物

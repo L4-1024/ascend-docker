@@ -50,9 +50,9 @@
   <text class="label" x="255" y="195">build_runner</text>
   <text class="tiny" x="255" y="215">prepare、跳过、日志</text>
   <rect class="box2" x="50" y="255" width="370" height="115"/>
-  <text class="label" x="60" y="280">tmp/ 本地产物缓存</text>
-  <text class="tiny" x="60" y="303">tmp/{sw}/{ver}/{TARGETARCH}/</text>
-  <text class="tiny" x="60" y="324">tmp/cann_device_ops/{ver}/</text>
+  <text class="label" x="60" y="280">cache/ 本地产物缓存</text>
+  <text class="tiny" x="60" y="303">cache/{sw}/{ver}/{TARGETARCH}/</text>
+  <text class="tiny" x="60" y="324">cache/cann_device_ops/{ver}/</text>
   <text class="tiny" x="60" y="345">{ARCH}/{DEVICE}/*.run</text>
   <path class="line" d="M225 117 L245 117"/>
   <path class="line" d="M332 149 L332 170"/>

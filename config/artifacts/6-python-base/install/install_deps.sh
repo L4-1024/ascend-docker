@@ -12,12 +12,19 @@ REQUIREMENTS_DIR="${REQUIREMENTS_DIR:-${STAGE_DIR}/requirements}"
 echo "=== Layer 6: Installing CPU PyTorch and general Python deps ==="
 
 # --- 先安装 staging wheel（torchcodec, yunchang, audiotools, diffusers） ---
-for whl in torchcodec-*.whl yunchang-*.whl descript_audiotools-*.whl diffusers-*.whl; do
-    if compgen -G "${STAGE_DIR}/${whl}" > /dev/null; then
-        uv pip install "${STAGE_DIR}/${whl}" --no-cache-dir
-    fi
+shopt -s nullglob
+wheels=()
+for pattern in torchcodec-*.whl yunchang-*.whl descript_audiotools-*.whl diffusers-*.whl; do
+    for f in "${STAGE_DIR}/${pattern}"; do
+        wheels+=("$f")
+    done
 done
-uv cache clean
+shopt -u nullglob
+
+if [ ${#wheels[@]} -gt 0 ]; then
+    uv pip install "${wheels[@]}" --no-cache-dir
+    uv cache clean
+fi
 
 # --- 通用 Python 依赖 ---
 uv pip install -r "${REQUIREMENTS_DIR}/all-layer.txt" \

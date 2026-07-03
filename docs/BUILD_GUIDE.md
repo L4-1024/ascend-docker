@@ -203,22 +203,22 @@ python -m build_system.cli.build --arch arm64 npu
 
 ### 4.4 COPY 与 build context 数据流
 
-Dockerfile 的 `COPY` 只读取构建上下文中的文件。这个仓库把项目根目录作为 build context，因此 `tmp/` 下的本地准备产物必须先在发起构建的机器上存在。
+Dockerfile 的 `COPY` 只读取构建上下文中的文件。这个仓库把项目根目录作为 build context，因此 `cache/` 下的本地准备产物必须先在发起构建的机器上存在。
 
 典型流程：
 
-1. `prepare` 步骤把依赖准备到 `tmp/`，例如 `tmp/cann_common/9.0.0/amd64/`、`tmp/torch_npu/2.11.0rc3/amd64/`、`tmp/torch_npu/2.11.0rc3/arm64/`。
+1. `prepare` 步骤把依赖准备到 `cache/`，例如 `cache/cann_common/9.0.0/amd64/`、`cache/torch_npu/2.11.0rc3/amd64/`、`cache/torch_npu/2.11.0rc3/arm64/`。
 2. 发起端执行 `docker buildx build`，BuildKit 接收 Dockerfile 和 build context 内容。
-3. amd64 子构建执行 `COPY tmp/torch_npu/${TORCH_NPU_VERSION}/${TARGETARCH}/...` 时，`TARGETARCH=amd64`，消费 `tmp/torch_npu/2.11.0rc3/amd64/`。
-4. arm64 子构建执行同一条 `COPY` 时，`TARGETARCH=arm64`，消费 `tmp/torch_npu/2.11.0rc3/arm64/`。
-5. 源码 wheel 和下载产物按 artifact 元数据决定是否增加设备目录，例如 `tmp/vllm_ascend/${VLLM_ASCEND_VERSION}/${TARGETARCH}/${DEVICE}/...`。
+3. amd64 子构建执行 `COPY cache/torch_npu/${TORCH_NPU_VERSION}/${TARGETARCH}/...` 时，`TARGETARCH=amd64`，消费 `cache/torch_npu/2.11.0rc3/amd64/`。
+4. arm64 子构建执行同一条 `COPY` 时，`TARGETARCH=arm64`，消费 `cache/torch_npu/2.11.0rc3/arm64/`。
+5. 源码 wheel 和下载产物按 artifact 元数据决定是否增加设备目录，例如 `cache/vllm_ascend/${VLLM_ASCEND_VERSION}/${TARGETARCH}/${DEVICE}/...`。
 
 这意味着远端 ARM 构建节点本地磁盘上有某个文件并不足够；除非它也进入发起端 build context 或由 BuildKit 缓存/输出机制准备，否则 Dockerfile 的 `COPY` 看不到它。
 
 离线缓存命名遵循以下规则：
 
-- 普通缓存目录统一为 `tmp/<artifact_name>/<version>/<arch>/`。
-- 设备相关缓存目录统一为 `tmp/<artifact_name>/<version>/<arch>/<device>/`。
+- 普通缓存目录统一为 `cache/<artifact_name>/<version>/<arch>/`。
+- 设备相关缓存目录统一为 `cache/<artifact_name>/<version>/<arch>/<device>/`。
 - 架构目录使用 Docker `TARGETARCH`：`amd64`、`arm64`。
 - wheel、`.run`、二进制和解压型工具都放在该目录下，保留原始文件名或 Dockerfile 消费的稳定子目录。
 
@@ -236,8 +236,8 @@ Dockerfile 的 `COPY` 只读取构建上下文中的文件。这个仓库把项�
 
 NPU 链路是 `1,2,3,5,6,7,8,9,10`。其中 `1,2,3,5,6,7,8` 是跨 A2/A3/A5 共享层；从 `9-ascend-device` 开始按设备分叉，后续 NPU 层继承对应设备基础镜像。
 
-- `5-cann-torch` 从离线缓存 `tmp/cann_common/${CANN_VERSION}/${TARGETARCH}/` 安装共享 CANN toolkit/NNAL，并安装 CPU PyTorch、`torch_npu` 和通用 NPU Python 依赖。
-- `9-ascend-device` 从 `tmp/cann_device_ops/${CANN_VERSION}/${TARGETARCH}/${DEVICE}/${CANN_OPS_PACKAGE}_*.run` 安装设备 CANN ops，并通过较粗粒度 split copy 控制新增层大小。
+- `5-cann-torch` 从离线缓存 `cache/cann_common/${CANN_VERSION}/${TARGETARCH}/` 安装共享 CANN toolkit/NNAL，并安装 CPU PyTorch、`torch_npu` 和通用 NPU Python 依赖。
+- `9-ascend-device` 从 `cache/cann_device_ops/${CANN_VERSION}/${TARGETARCH}/${DEVICE}/${CANN_OPS_PACKAGE}_*.run` 安装设备 CANN ops，并通过较粗粒度 split copy 控制新增层大小。
 - `7-python-npu` 安装 NPU 强依赖包（MindSpeed/MindIE + 推理引擎 vLLM/SGLang）。
 - `9-ascend-device` 安装设备 CANN ops 基线和 SOC 相关修复。和 SOC 相关修复。
 - `10-ascend-latest` 只安装轻量 release patch，刷新最终镜像元数据和冒烟验证入口，并发布最终镜像。
@@ -300,7 +300,7 @@ swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a5-ubuntu:{tag}
 
 ### 5.4 构建文档
 
-构建完成后，会生成 `tmp/ascend_install.md` 文件，记录镜像信息及软件清单。
+构建完成后，会生成 `cache/ascend_install.md` 文件，记录镜像信息及软件清单。
 
 ## 6. 常见问题
 

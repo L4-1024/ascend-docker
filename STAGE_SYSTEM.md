@@ -7,7 +7,7 @@ The stage system prepares versioned package directories for Docker builds, organ
 ## Directory Structure
 
 ```
-tmp_versions/
+stage/
 └── {version}/                    # e.g., v4.1
     ├── {layer}/                  # e.g., 1-ubuntu, 5-cann-torch
     │   ├── amd64/               # Architecture-specific packages
@@ -143,24 +143,24 @@ Detailed build configuration for source artifacts:
 1. **Phase 1: Download Artifacts**
    - Process all artifacts with `method: download`
    - Execute download scripts or pip download
-   - Store in `tmp/{artifact}/{version}/{arch}/`
+   - Store in `cache/{artifact}/{version}/{arch}/`
 
 2. **Phase 2: Build Artifacts**
    - Process all artifacts with `method: build`
    - Execute build scripts in Docker containers
-   - Store in `tmp/{artifact}/{version}/{arch}/`
+   - Store in `cache/{artifact}/{version}/{arch}/`
 
 ## Staging Process Flow
 
 1. Load `software.json` for each target layer
 2. For each artifact:
-   - Locate cached files in `tmp/{artifact}/{version}/{arch}/`
-   - Create symlinks in `tmp_versions/{version}/{layer}/{arch}/` pointing to `tmp/` cache
+   - Locate cached files in `cache/{artifact}/{version}/{arch}/`
+   - Create symlinks in `stage/{version}/{layer}/{arch}/` pointing to `cache/` cache
    - Flatten directory structure (no artifact subdirectories)
 
 ## Benefits
 
-1. **Unified COPY**: Dockerfiles can use simple `COPY tmp_versions/{version}/{layer}/{arch}/* /dest/`
+1. **Unified COPY**: Dockerfiles can use simple `COPY stage/{version}/{layer}/{arch}/* /dest/`
 2. **Version Isolation**: Different versions coexist without conflicts
 3. **Architecture Separation**: amd64 and arm64 packages kept separate
 4. **Device Flexibility**: GPU and NPU builds use different layer chains
@@ -187,20 +187,20 @@ Detailed build configuration for source artifacts:
 
 ### From Old Structure
 
-Old: `tmp/{artifact}/{version}/{arch}/{artifact_name}/files`
-New: `tmp_versions/{version}/{layer}/{arch}/files` (flattened symlinks to `tmp/`)
+Old: `cache/{artifact}/{version}/{arch}/{artifact_name}/files`
+New: `stage/{version}/{layer}/{arch}/files` (flattened symlinks to `cache/`)
 
 ### Dockerfile Updates
 
 Old:
 ```dockerfile
-COPY tmp/torch/${TORCH_VERSION}/${TARGETARCH}/*.whl /tmp/
-COPY tmp/torchvision/${TORCHVISION_VERSION}/${TARGETARCH}/*.whl /tmp/
+COPY cache/torch/${TORCH_VERSION}/${TARGETARCH}/*.whl /cache/
+COPY cache/torchvision/${TORCHVISION_VERSION}/${TARGETARCH}/*.whl /cache/
 ```
 
 New:
 ```dockerfile
-COPY tmp_versions/${BUILD_VERSION}/5-cann-torch/${TARGETARCH}/*.whl /tmp/
+COPY stage/${BUILD_VERSION}/5-cann-torch/${TARGETARCH}/*.whl /cache/
 ```
 
 ## Troubleshooting
@@ -215,7 +215,7 @@ If stage reports missing artifacts:
 ### Build Failures
 
 If Docker build fails:
-1. Check staged files: `ls -la tmp_versions/{version}/{layer}/{arch}/`
+1. Check staged files: `ls -la stage/{version}/{layer}/{arch}/`
 2. Verify Dockerfile COPY paths match staged structure
 3. Check build args are correctly passed
 

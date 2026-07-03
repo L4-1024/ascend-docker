@@ -22,7 +22,7 @@ RUN if [ "${TARGETARCH}" = "amd64" ]; then CUDA_ARCH="x86_64"; else CUDA_ARCH="s
     apt-get clean && rm -rf /var/lib/apt/lists/* /var/tmp/* /tmp/*
 
 # --- 从 staging 拷贝所有脚本和软件包 ---
-COPY tmp_versions/${BUILD_VERSION}/4-cuda-torch/${TARGETARCH}/ /tmp/stage/
+COPY stage/${BUILD_VERSION}/4-cuda-torch/${TARGETARCH}/ /tmp/stage/
 RUN /tmp/stage/install/install.sh
 
 COPY config/artifacts/4-cuda-torch/test/ /opt/smoke-tests/4-cuda-torch/

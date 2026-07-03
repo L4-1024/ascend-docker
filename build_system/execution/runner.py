@@ -269,7 +269,7 @@ def generate_build_report(context: BuildContext, results: Dict[str, bool],
 
 
 def _stage_layer_artifacts(context: BuildContext, plan: ImageBuildPlan) -> None:
-    """Stage artifacts for one layer into tmp_versions/{version}/{layer}/{arch}/."""
+    """Stage artifacts for one layer into stage/{version}/{layer}/{arch}/."""
     try:
         from build_system.stage import stage_artifacts_for_build
         

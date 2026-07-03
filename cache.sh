@@ -4,7 +4,7 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$SCRIPT_DIR"
 
-cache_dir="${ASCEND_ARTIFACT_CACHE_DIR:-$PROJECT_ROOT/tmp}"
+cache_dir="${ASCEND_ARTIFACT_CACHE_DIR:-$PROJECT_ROOT/cache}"
 arch=""
 device="all"
 list_only=0
@@ -19,7 +19,7 @@ Usage:
   ./cache.sh [options] [target ...]
 
 Options:
-  --cache-dir DIR       Artifact cache directory. Defaults to ./tmp.
+  --cache-dir DIR       Artifact cache directory. Defaults to ./cache.
   --arch amd64|arm64    Prepare only one Docker architecture. Defaults to all.
   --device gpu|a2|a3|a5|all  Device for device-bound artifacts. Defaults to all.
   --list                List required cache artifacts without downloading/building.

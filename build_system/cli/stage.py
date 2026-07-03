@@ -55,7 +55,7 @@ def main():
     )
 
     logger.info(f"Staging complete: {stage_root}")
-    logger.info(f"Directory structure: tmp_versions/{{version}}/{{layer}}/{{arch}}/ (hardlinks to tmp/)")
+    logger.info(f"Directory structure: stage/{{version}}/{{layer}}/{{arch}}/ (hardlinks to cache/)")
 
 
 if __name__ == "__main__":

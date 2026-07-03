@@ -33,15 +33,15 @@ shutil.copy2(src_file, dst_file)
 
 **inode 对比**（软件包相同 = 硬链接）：
 ```bash
-$ ls -i tmp/torch/2.11.0/amd64/torch-*.whl \
-       tmp_versions/v4.1/5-cann-torch/amd64/torch-*.whl
-8783358 tmp/torch/2.11.0/amd64/torch-2.11.0+cpu-*.whl
-8783358 tmp_versions/v4.1/5-cann-torch/amd64/torch-2.11.0+cpu-*.whl
+$ ls -i cache/torch/2.11.0/amd64/torch-*.whl \
+       stage/v4.1/5-cann-torch/amd64/torch-*.whl
+8783358 cache/torch/2.11.0/amd64/torch-2.11.0+cpu-*.whl
+8783358 stage/v4.1/5-cann-torch/amd64/torch-2.11.0+cpu-*.whl
 ```
 
 **安装脚本**（独立文件）：
 ```bash
-$ ls -la tmp_versions/v4.1/5-cann-torch/amd64/install/
+$ ls -la stage/v4.1/5-cann-torch/amd64/install/
 -rwxr-xr-x 1 root root  976 Jul  3 06:11 install_cann.sh  # link count = 1
 ```
 
@@ -49,9 +49,9 @@ $ ls -la tmp_versions/v4.1/5-cann-torch/amd64/install/
 ```bash
 $ docker build -f test.dockerfile .
 # 容器内
-$ ls -la /tmp/stage/install/
+$ ls -la /cache/stage/install/
 -rwxr-xr-x 1 root root  976 Jul  3 06:11 install_cann.sh  # ✅ 普通文件
-$ head -3 /tmp/stage/install/install_cann.sh
+$ head -3 /cache/stage/install/install_cann.sh
 #!/usr/bin/env bash
 # software: cann_common
 ```
