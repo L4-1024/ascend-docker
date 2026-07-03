@@ -8,18 +8,13 @@ FROM ${BASE_IMAGE} AS installer
 
 ARG TARGETARCH BUILD_VERSION
 
-ENV REQUIREMENTS_DIR=/tmp/requirements
-RUN mkdir -p ${REQUIREMENTS_DIR}
-
 # 快照当前 /opt/mamba，用于后续提取增量
 RUN cp -a /opt/mamba /opt/mamba-snapshot
 
-
 # --- 从 staging 拷贝所有脚本和软件包 ---
 COPY tmp_versions/${BUILD_VERSION}/6-python-base/${TARGETARCH}/ /tmp/stage/
-COPY tmp_versions/${BUILD_VERSION}/6-python-base/${TARGETARCH}/requirements/* ${REQUIREMENTS_DIR}/
-RUN \
-    /tmp/stage/install/install_deps.sh && \
+
+RUN /tmp/stage/install/install_deps.sh && \
     /tmp/stage/install/install_multi_version.sh
 
 # 提取增量文件（相比 base image 的 /opt/mamba）
@@ -30,12 +25,12 @@ RUN rsync -a --compare-dest=/opt/mamba-snapshot/ /opt/mamba/ /opt/mamba-delta/ &
 ARG BASE_IMAGE=place_holder
 FROM ${BASE_IMAGE}
 
-ARG DEST_IMAGE=place_holder \
+ARG TARGETARCH DEST_IMAGE=place_holder \
     AUTHOR=place_holder
 
 # 复制更新后的 mamba base 环境
 COPY --from=installer /opt/mamba-delta /opt/mamba
-COPY --from=installer /workspace/pypi-multi-version /workspace/pypi-multi-version
+COPY --from=installer /opt/pip/multi-version /opt/pip/multi-version
 
 COPY config/artifacts/6-python-base/test/ /opt/smoke-tests/6-python-base/
 

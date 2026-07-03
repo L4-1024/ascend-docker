@@ -38,6 +38,10 @@ SYSTEM_PARAM_WITH_ARCH = [
 AUTHOR = "'Liao lile'"
 MULTI_ARCH_PLATFORMS = ["linux/amd64", "linux/arm64"]
 
+# 双节点原生 builder 名(build.sh 的 ensure_multi_node_builder 创建)。
+# 显式传 --builder, 避免并行构建下依赖全局 `buildx use` 的竞态。
+BUILDER_NAME = os.environ.get("BUILDX_BUILDER", "multi-arch-builder")
+
 
 @dataclass(frozen=True)
 class ImageBuildPlan:
@@ -283,7 +287,7 @@ def create_image_build_plan(
 
     # Build base docker command
     docker_cmd = (
-        ["docker", "buildx", "build"]
+        ["docker", "buildx", "build", "--builder", BUILDER_NAME]
         + system_params_for_arch(arch)
         + build_cache_params(context, target_str, arch, device)
         + image_build_params

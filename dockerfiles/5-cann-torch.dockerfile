@@ -29,7 +29,9 @@ RUN rsync -a --compare-dest=/opt/mamba-snapshot/ /opt/mamba/ /opt/mamba-delta/ &
 ARG BASE_IMAGE=place_holder
 FROM ${BASE_IMAGE}
 
-ARG TARGETARCH AUTHOR CANN_VERSION
+ARG TARGETARCH DEST_IMAGE=place_holder \
+    AUTHOR=place_holder \
+    CANN_VERSION
 
 # 复制 mamba base 环境（包含 Python 3.13 + torch_npu 等）
 COPY --from=installer /opt/mamba-delta /opt/mamba
@@ -73,4 +75,5 @@ RUN export CANN_VERSION=${CANN_VERSION} && bash /tmp/runtime_config.sh && rm -rf
 
 COPY config/artifacts/5-cann-torch/test/ /opt/smoke-tests/5-cann-torch/
 
-LABEL authors="Liao lile"
+LABEL name="${DEST_IMAGE}" \
+      authors="${AUTHOR}"

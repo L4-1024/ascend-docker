@@ -20,7 +20,4 @@ uv pip install "${STAGE_DIR}"/torch_npu-*.whl --no-cache-dir
 uv pip install "${STAGE_DIR}"/torchvision_npu-*.whl --no-cache-dir
 uv cache clean
 
-# 清理
-rm -rf "${STAGE_DIR}"
-
 echo "=== Layer 5: CPU PyTorch + NPU extensions installation complete ==="

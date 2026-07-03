@@ -1,5 +1,8 @@
 {
     "source_artifact_build_base": "swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:${SOURCE_ARTIFACT_BUILD_BASE_VERSION:-v3.7}",
+    "build": {
+        "arm64_node_ssh": "${ARM64_NODE_SSH:-}"
+    },
     "image_coordinates": {
         "global_tag": {
             "version": "${GLOBAL_TAG:-v4.1}",

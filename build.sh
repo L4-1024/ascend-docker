@@ -91,64 +91,6 @@ prepare_docker_config() {
 prepare_docker_config
 
 
-# ── Configure BuildKit registry mirrors ──────────────────────────
-configure_buildkit_mirrors() {
-    local builder_name="${1:-multi-arch-builder}"
-    
-    # Check if using docker-container driver
-    local driver
-    driver=$(docker buildx inspect "$builder_name" 2>/dev/null | grep "Driver:" | awk '{print $2}')
-    
-    if [ "$driver" != "docker-container" ]; then
-        return 0
-    fi
-    
-    # Find all BuildKit containers for this builder
-    local buildkit_containers
-    buildkit_containers=$(docker ps --format '{{.Names}}' | grep "buildx_buildkit_${builder_name}" || true)
-    
-    if [ -z "$buildkit_containers" ]; then
-        echo "警告: 未找到 BuildKit 容器，跳过 mirror 配置" >&2
-        return 0
-    fi
-    
-    # Create BuildKit config with mirrors (matching Docker daemon mirrors)
-    local buildkit_config
-    buildkit_config=$(cat <<EOF
-# BuildKit registry configuration for China mainland
-[registry."docker.io"]
-  mirrors = ["docker.1ms.run", "docker.m.daocloud.io", "mirror.azure.cn"]
-EOF
-)
-    
-    # Copy config to all BuildKit containers
-    # 注意：BuildKit 不支持 SIGHUP 重载配置，需要重启容器才能生效
-    # 但重启会影响正在进行的构建，所以只在首次配置时重启
-    while IFS= read -r buildkit_container; do
-        [ -z "$buildkit_container" ] && continue
-        
-        # 检查配置是否已存在且相同
-        local existing_config
-        existing_config=$(docker exec "$buildkit_container" cat /etc/buildkit/buildkitd.toml 2>/dev/null || echo "")
-        
-        if [ "$existing_config" = "$buildkit_config" ]; then
-            echo "BuildKit registry mirrors 已配置: $buildkit_container"
-            continue
-        fi
-        
-        # 写入新配置
-        echo "$buildkit_config" | docker exec -i "$buildkit_container" sh -c 'mkdir -p /etc/buildkit && cat > /etc/buildkit/buildkitd.toml'
-        
-        # 重启容器使配置生效
-        echo "重启 BuildKit 容器以应用配置: $buildkit_container"
-        docker restart "$buildkit_container" >/dev/null 2>&1
-        sleep 2
-        
-        echo "已配置 BuildKit registry mirrors: $buildkit_container"
-    done <<< "$buildkit_containers"
-    
-}
-
 if [ "$#" -eq 0 ] || [[ "$1" == "-h" ]] || [[ "$1" == "--help" ]]; then
     print_help
     exit 0
@@ -232,13 +174,111 @@ if [ "${#targets[@]}" -gt 0 ]; then
 fi
 
 
-# 始终使用 docker-container driver 的 builder 以支持 registry cache
-# 如果 multi-arch-builder 不存在，创建它
-if ! docker buildx inspect multi-arch-builder >/dev/null 2>&1; then
-    echo "创建 multi-arch-builder (docker-container driver)..."
-    docker buildx create         --name multi-arch-builder         --driver docker-container         --driver-opt env.BUILDKIT_PROGRESS=plain         --use         >/dev/null 2>&1 || true
-fi
-docker buildx use multi-arch-builder >/dev/null 2>&1 || true
+# ── Multi-node native builder ─────────────────────────────────────
+# 双节点原生构建: amd64 走本机, arm64 走远程 ARM 服务器原生执行(不再 QEMU 模拟)。
+# ARM 节点 SSH 端点由环境变量 ARM64_NODE_SSH 提供(回退 global-config.json 的 build.arm64_node_ssh)。
+# 节点按平台 pinning: 本机仅 linux/amd64, 远程仅 linux/arm64 —— 本机不声明 arm64 即不会回退 QEMU。
+# 不强制 --bootstrap: buildx 按目标平台惰性启动各节点 buildkitd, 故 -a amd64 单架构构建不要求 ARM 在线;
+# 仅 arm64/多架构构建会拉起远程 buildkitd, ARM 不可达时该次构建失败(符合"直接替换, 不回退 QEMU")。
+resolve_env_placeholder() {
+    # 展开 ${VAR} 与 ${VAR:-default} 形式的占位符(用于读取 global-config.json 中的占位值)
+    local val="$1"
+    while [[ "$val" =~ (.*)\$\{([A-Za-z_][A-Za-z0-9_]*)(:-([^}]*))?\}(.*) ]]; do
+        local pre="${BASH_REMATCH[1]}" name="${BASH_REMATCH[2]}" default="${BASH_REMATCH[4]}" post="${BASH_REMATCH[5]}"
+        local repl="${!name:-$default}"
+        val="${pre}${repl}${post}"
+    done
+    printf '%s' "$val"
+}
+
+ensure_multi_node_builder() {
+    local builder_name="multi-arch-builder"
+    local ctx_name="arm64-node"
+
+    # 1. 解析 ARM SSH 端点: env 优先, 回退 global-config.json
+    local arm_ssh="${ARM64_NODE_SSH:-}"
+    if [ -z "$arm_ssh" ] && command -v jq >/dev/null 2>&1; then
+        local cfg="$PROJECT_ROOT/config/artifacts/global-config.json"
+        if [ -f "$cfg" ]; then
+            local raw
+            raw=$(jq -r '.build.arm64_node_ssh // empty' "$cfg" 2>/dev/null || true)
+            arm_ssh="$(resolve_env_placeholder "$raw")"
+        fi
+    fi
+    if [ -z "$arm_ssh" ]; then
+        echo "错误: 未配置 ARM64 原生节点 SSH 端点。" >&2
+        echo "   请设置 ARM64_NODE_SSH=ssh://user@host[:port] (或在 config/artifacts/global-config.json 的 build.arm64_node_ssh 配置)" >&2
+        exit 1
+    fi
+
+    # 2. 写 buildkitd.toml (含 docker.io 镜像源), 创建时通过 --buildkitd-config 注入两个节点
+    mkdir -p "$PROJECT_ROOT/logs"
+    local bk_config="$PROJECT_ROOT/logs/buildkitd.toml"
+    cat > "$bk_config" <<'EOF'
+# BuildKit registry configuration for China mainland
+[registry."docker.io"]
+  mirrors = ["docker.1ms.run", "docker.m.daocloud.io", "mirror.azure.cn"]
+EOF
+
+    # 3. 幂等创建/更新远程 docker context (endpoint 变化时重建)
+    local cur_ep
+    cur_ep=$(docker context inspect "$ctx_name" --format '{{.Endpoints.docker.Host}}' 2>/dev/null || true)
+    if [ -n "$cur_ep" ] && [ "$cur_ep" != "$arm_ssh" ]; then
+        docker context rm "$ctx_name" >/dev/null 2>&1 || true
+        cur_ep=""
+    fi
+    if [ -z "$cur_ep" ]; then
+        docker context create "$ctx_name" --docker "host=$arm_ssh" >/dev/null 2>&1 || {
+            echo "错误: 创建远程 docker context 失败: $ctx_name -> $arm_ssh" >&2
+            exit 1
+        }
+    fi
+
+    # 4. 探测现有 builder 是否已是期望的双节点配置(2 节点 + 含 arm64-node endpoint)
+    local inspect_out ep_count has_arm_node
+    inspect_out=$(docker buildx inspect "$builder_name" 2>/dev/null || true)
+    # 注意: grep -c 在 0 匹配时返回退出码 1, 在 set -e 下会杀死脚本, 故加 || true
+    ep_count=$(printf '%s\n' "$inspect_out" | grep -c 'Endpoint:' || true)
+    has_arm_node=$(printf '%s\n' "$inspect_out" | grep -c "Endpoint:[[:space:]]*${ctx_name}" || true)
+    ep_count=${ep_count:-0}
+    has_arm_node=${has_arm_node:-0}
+
+    if [ "$ep_count" -eq 2 ] && [ "$has_arm_node" -ge 1 ]; then
+        docker buildx use "$builder_name" >/dev/null 2>&1 || true
+        return 0
+    fi
+
+    # 5. 重建 builder: 本机节点 pin amd64 + 远程节点 pin arm64
+    echo "创建双节点原生 builder ${builder_name} (amd64 本机 + arm64 ${arm_ssh})..."
+    docker buildx rm "$builder_name" >/dev/null 2>&1 || true
+    docker buildx create \
+        --name "$builder_name" \
+        --driver docker-container \
+        --driver-opt env.BUILDKIT_PROGRESS=plain \
+        --buildkitd-config "$bk_config" \
+        --platform linux/amd64 \
+        --node "${builder_name}0" \
+        unix:///var/run/docker.sock \
+        --use >/dev/null 2>&1 || {
+            echo "错误: 创建本机 amd64 节点失败" >&2
+            exit 1
+        }
+    docker buildx create \
+        --append \
+        --name "$builder_name" \
+        --driver docker-container \
+        --driver-opt env.BUILDKIT_PROGRESS=plain \
+        --buildkitd-config "$bk_config" \
+        --platform linux/arm64 \
+        --node "${builder_name}1" \
+        "$ctx_name" >/dev/null 2>&1 || {
+            echo "错误: 追加远程 arm64 节点失败 (context=$ctx_name, endpoint=$arm_ssh)" >&2
+            exit 1
+        }
+    docker buildx use "$builder_name" >/dev/null 2>&1 || true
+}
+
+ensure_multi_node_builder
 
 # ── Prepare cache directory ───────────────────────────────────────
 cache_dir="${ASCEND_ARTIFACT_CACHE_DIR:-$PROJECT_ROOT/tmp}"
@@ -298,8 +338,9 @@ if [ "$skip_stage" -eq 0 ] && [ "$dry_run" -eq 0 ]; then
     fi
 fi
 
-# ── Configure BuildKit mirrors ─────────────────────────────────
-configure_buildkit_mirrors
+# ── BuildKit mirrors ─────────────────────────────────────────────
+# registry mirror 已在 ensure_multi_node_builder 中通过 --buildkitd-config 注入两个节点,
+# 无需事后 docker exec 配置(远程节点容器本机不可见, 旧方式触达不到)。
 
 # ── Phase 3: Docker build ────────────────────────────────────────
 echo "============================================================"

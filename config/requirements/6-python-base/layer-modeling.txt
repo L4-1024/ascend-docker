@@ -41,4 +41,3 @@ mmengine==0.10.7
 ray
 
 # Sequence/context parallel training helper used by diffusion or transformer workloads.
-yunchang
