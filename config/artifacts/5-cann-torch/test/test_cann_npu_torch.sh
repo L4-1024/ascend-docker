@@ -51,6 +51,7 @@ PYTHON=$(find_python)
 echo "Using Python: $PYTHON"
 
 # torch_npu
+# 过滤 CANN 内存分配器的 padding 警告（不影响功能）
 $PYTHON -c "
 import sys
 failed = []
@@ -84,6 +85,6 @@ if 'torch' not in failed and 'torch_npu' not in failed:
 if failed:
     print(f'Failed imports: {failed}')
     sys.exit(1)
-"
+" 2> >(grep -v 'NPUCachingAllocator' >&2)
 
 echo "=== Layer 5: CANN + NPU PyTorch OK ==="
