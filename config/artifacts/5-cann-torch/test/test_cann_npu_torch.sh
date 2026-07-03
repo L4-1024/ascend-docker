@@ -17,7 +17,14 @@ fi
 # npu-smi
 if command -v npu-smi &>/dev/null; then
     echo "✅ npu-smi available"
-    npu-smi info -t board -i 0 2>/dev/null | head -5 || echo "⚠️  No NPU device accessible"
+    # 动态检测第一个可用的NPU设备ID
+    FIRST_NPU_ID=$(npu-smi info -l 2>/dev/null | grep -E '^\| [0-9]+' | head -1 | awk '{print $2}')
+    if [ -n "$FIRST_NPU_ID" ]; then
+        echo "✅ Detected NPU device ID: $FIRST_NPU_ID"
+        npu-smi info -t board -i "$FIRST_NPU_ID" 2>/dev/null | head -5 || echo "⚠️  Failed to query NPU device $FIRST_NPU_ID"
+    else
+        echo "⚠️  No NPU device found"
+    fi
 else
     echo "⚠️  npu-smi not in PATH (may need source set_env.sh)"
 fi
