@@ -93,7 +93,8 @@ def write_ascend_install_md(
     """生成 ascend_install.md 文件，记录镜像信息及软件清单。"""
     os.makedirs(context.tmp_dir, exist_ok=True)
     md_path = os.path.join(context.tmp_dir, "ascend_install.md")
-    selected_targets = list(targets or context.all_indices())
+    all_indices_set = set(context.all_indices())
+    selected_targets = [t for t in (targets or context.all_indices()) if t in all_indices_set]
     selected_layers = [context.get_config(target) for target in selected_targets]
 
     with open(md_path, "w", encoding="utf-8") as f:
@@ -166,11 +167,16 @@ def execute_build_plan(context: BuildContext, plan: ImageBuildPlan) -> bool:
 
     try:
         with open(log_path, "a", encoding="utf-8") as log_file:
+            # Set DOCKER_BUILDKIT=1 to ensure BuildKit features work
+            build_env = os.environ.copy()
+            build_env["DOCKER_BUILDKIT"] = "1"
+            
             result = subprocess.run(
                 plan.docker_cmd,
                 stdout=log_file,
                 stderr=log_file,
                 check=False,
+                env=build_env,
             )
             timestamp = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime())
             log_file.write(f"\n--- 构建结果 [{timestamp}] ---\n")
@@ -213,14 +219,14 @@ def build_single_image(
     if should_skip_existing_image(plan, arch, force):
         return True
 
-    if prepare:
-        with prepare_environment(context, target, device):
+    with prepare_environment(context, target, device):
+        if prepare:
             prepare_build_dependencies(
                 int(target),
                 arch,
                 device,
             )
-    return execute_build_plan(context, plan)
+        return execute_build_plan(context, plan)
 
 
 def generate_build_report(context: BuildContext, results: Dict[str, bool], 
@@ -265,7 +271,7 @@ def generate_build_report(context: BuildContext, results: Dict[str, bool],
 def _stage_layer_artifacts(context: BuildContext, plan: ImageBuildPlan) -> None:
     """Stage artifacts for one layer into tmp_versions/{version}/{layer}/{arch}/."""
     try:
-        from build_system.staging import stage_artifacts_for_build
+        from build_system.stage import stage_artifacts_for_build
         
         target_layers = [plan.target]
         device = plan.device
@@ -279,12 +285,12 @@ def _stage_layer_artifacts(context: BuildContext, plan: ImageBuildPlan) -> None:
                     arch = platform.split("/")[1]
                 break
         
-        staging_root = stage_artifacts_for_build(
+        stage_root = stage_artifacts_for_build(
             target_layers=target_layers,
             device=device,
             arch=arch,
             project_root=context.project_root,
         )
-        logger.info("Staged artifacts for layer %s: %s", plan.target, staging_root)
+        logger.info("Staged artifacts for layer %s: %s", plan.target, stage_root)
     except Exception as e:
         logger.warning("Failed to stage artifacts for layer %s: %s", plan.target, e)

@@ -431,6 +431,10 @@ def main():
         print(json.dumps(dry_run_plan(build_targets, args.arch, devices), ensure_ascii=False, indent=2))
         return
 
+    # Docker build (Phase 3 — cache and stage are handled by build.sh)
+    logger.info("=" * 60)
+    logger.info("Building Docker images")
+    logger.info("=" * 60)
     source_artifact_preparer = make_source_artifact_preparer(BUILD_CONTEXT)
 
     if args.device == "all" and args.parallel:

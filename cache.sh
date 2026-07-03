@@ -112,23 +112,12 @@ run_cache() {
 }
 
 if [ "$log_to_file" = "1" ]; then
-    mkdir -p "$PROJECT_ROOT/logs"
-    timestamp="$(date +%Y%m%d_%H%M%S)"
-    target_label="all"
-    if [ "${#targets[@]}" -gt 0 ]; then
-        target_label="$(printf '%s-' "${targets[@]}")"
-        target_label="${target_label%-}"
-        target_label="${target_label//[^A-Za-z0-9_.-]/_}"
-    fi
-    log_file="$PROJECT_ROOT/logs/run-cache-${target_label}-${timestamp}.out"
-    rc_file="${log_file%.out}.rc"
-    current_link="$PROJECT_ROOT/logs/current-cache-${target_label}.ts"
-    printf '%s\n' "$log_file" > "$current_link"
+    mkdir -p "$PROJECT_ROOT/logs/cache"
+    log_file="$PROJECT_ROOT/logs/cache/run.log"
     set +e
-    run_cache 2>&1 | tee "$log_file"
+    run_cache 2>&1 | tee -a "$log_file"
     rc=${PIPESTATUS[0]}
     set -e
-    printf '%s\n' "$rc" > "$rc_file"
     exit "$rc"
 else
     run_cache

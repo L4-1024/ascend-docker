@@ -11,7 +11,7 @@ log_to_file=1
 
 usage() {
     cat <<'STAGE_EOF'
-Stage cached artifacts into versioned package directories for Docker builds.
+Symlink cached artifacts into versioned package directories for Docker builds.
 
 Usage:
   ./stage.sh [options]
@@ -27,8 +27,8 @@ Environment:
   ASCEND_ARTIFACT_CACHE_DIR can also set the cache directory.
   GLOBAL_TAG overrides the build version (defaults to v4.1).
 
-This script creates tmp_versions/{version}/{layer}/{arch}/ directories
-containing all packages needed for each Docker layer build.
+This script creates tmp_versions/{version}/{layer}/{arch}/ directories with symlinks
+pointing to cached packages for each Docker layer build.
 STAGE_EOF
 }
 
@@ -100,17 +100,12 @@ run_stage() {
 }
 
 if [ "$log_to_file" = "1" ]; then
-    mkdir -p "$PROJECT_ROOT/logs"
-    timestamp="$(date +%Y%m%d_%H%M%S)"
-    log_file="$PROJECT_ROOT/logs/run-stage-${device}-${timestamp}.out"
-    rc_file="${log_file%.out}.rc"
-    current_link="$PROJECT_ROOT/logs/current-stage-${device}.ts"
-    printf '%s\n' "$log_file" > "$current_link"
+    mkdir -p "$PROJECT_ROOT/logs/stage"
+    log_file="$PROJECT_ROOT/logs/stage/run.log"
     set +e
-    run_stage 2>&1 | tee "$log_file"
+    run_stage 2>&1 | tee -a "$log_file"
     rc=${PIPESTATUS[0]}
     set -e
-    printf '%s\n' "$rc" > "$rc_file"
     exit "$rc"
 else
     run_stage
