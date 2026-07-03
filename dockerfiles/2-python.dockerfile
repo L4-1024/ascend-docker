@@ -21,10 +21,6 @@ RUN pkg_file=${TMP_PATH}${MAMBA_PKG_NAME} && \
     mamba clean -a -y && \
     rm -rf ${MAMBA_INSTALL_PATH}/pkgs
 
-# 升级 base 环境的 Python 版本到指定预期版本
-RUN mamba install -n base python=${PYTHON_VERSION} -y && \
-    mamba clean -a -y
-
 ### runtime 镜像
 ARG BASE_IMAGE=place_holder
 FROM ${BASE_IMAGE}
@@ -74,6 +70,10 @@ url = "https://pypi.tuna.tsinghua.edu.cn/simple"
 [[index]]
 url = "https://download.pytorch.org/whl/cpu/"
 EOF
+
+# 升级 base 环境的 Python 版本到指定预期版本
+RUN mamba install -n base python=${PYTHON_VERSION} -y && \
+    mamba clean -a -y
 
 # 拷贝本层 smoke test 脚本
 COPY config/artifacts/2-python/test/ /opt/smoke-tests/2-python/

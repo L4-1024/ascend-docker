@@ -16,7 +16,7 @@ uv pip install "${STAGE_DIR}"/torchvision-*.whl --no-cache-dir
 uv pip install "${STAGE_DIR}"/torchaudio-*.whl --no-cache-dir
 
 # --- NPU 扩展 ---
-uv pip install "${STAGE_DIR}"/torch_npu-*.whl --no-deps --no-cache-dir
+uv pip install "${STAGE_DIR}"/torch_npu-*.whl --no-cache-dir
 uv pip install "${STAGE_DIR}"/torchvision_npu-*.whl --no-cache-dir
 uv cache clean
 
