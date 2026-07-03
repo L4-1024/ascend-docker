@@ -1,17 +1,16 @@
 #!/usr/bin/env bash
-# Layer 8: Git-Source 安装脚本
+# software: (无，software.json 为空)
 # 克隆并安装 workspace 仓库（验证框架、推理仓库、模型工具等）
 set -euo pipefail
 
 WORKSPACE="${WORKSPACE:-/workspace}"
-WORKSPACE_STAGE="${WORKSPACE_STAGE:-/opt/ascend-workspace-stage}"
+WORKSPACE_STAGE="/tmp/workspace-stage"
 
-echo "=== Layer 8: Cloning and installing workspace repos ==="
+echo "=== Layer 8: Cloning workspace repos ==="
 
-# --- 清理并创建临时目录 ---
+# --- 准备临时目录 ---
 rm -rf "${WORKSPACE_STAGE}"
-mkdir -p "${WORKSPACE_STAGE}/ascend-sact"
-mkdir -p "${WORKSPACE_STAGE}/thirdparty"
+mkdir -p "${WORKSPACE_STAGE}/ascend-sact" "${WORKSPACE_STAGE}/thirdparty"
 
 # --- 克隆 Ascend-SACT 仓库 ---
 echo ">>> Cloning Ascend-SACT repos..."

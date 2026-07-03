@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Layer 10: Latest 补丁层安装脚本
-# 应用 latest.txt 中的版本更新
+# software: (无，latest 补丁层)
+# 应用 latest.txt 中的版本更新 + 生成 pip freeze 基线
 set -euo pipefail
 
 REQUIREMENTS_DIR="${REQUIREMENTS_DIR:-/tmp/requirements}"
@@ -9,7 +9,7 @@ echo "=== Layer 10: Applying latest patches ==="
 
 # 生成 pip freeze 基线
 mkdir -p /opt/requirements
-/opt/mamba/envs/ascend-torch/bin/pip freeze > /opt/requirements/ascend-torch-base.txt
+/opt/mamba/bin/pip freeze > /opt/requirements/ascend-torch-base.txt
 cp /opt/requirements/ascend-torch-base.txt /opt/requirements/python-base-base.txt
 cp /opt/requirements/ascend-torch-base.txt /opt/requirements/python-npu-base.txt
 
@@ -25,7 +25,7 @@ if [ -s "${latest_file}" ] && grep -Ev '^\s*(#|$)' "${latest_file}" >/dev/null; 
         /^\[[^]]+\][[:space:]]*$/ { next }
         { print >> out }' "${latest_file}"
     if grep -Ev '^\s*(#|$)' "${patch_file}" >/dev/null; then
-        uv pip install --python "/opt/mamba/envs/ascend-torch/bin/python" \
+        uv pip install --python "/opt/mamba/bin/python" \
             -r "${patch_file}" \
             --exclude "${REQUIREMENTS_DIR}/exclude.txt"
         uv cache clean
@@ -37,7 +37,7 @@ else
 fi
 
 # 生成最终 pip freeze
-/opt/mamba/envs/ascend-torch/bin/pip freeze > /opt/requirements/ascend-torch.txt
+/opt/mamba/bin/pip freeze > /opt/requirements/ascend-torch.txt
 cp /opt/requirements/ascend-torch.txt /opt/requirements/python-base.txt
 cp /opt/requirements/ascend-torch.txt /opt/requirements/python-npu.txt
 
