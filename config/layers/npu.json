@@ -1,24 +1,11 @@
 [
     {
-        "index": 3,
-        "name": "node",
-        "type": "npu",
-        "release_image": false,
-        "tag": "${DOCKER_TAG:-}",
-        "base": {
-            "index": 2,
-            "tag": "${DOCKER_TAG:-}"
-        },
-        "device_variant": false
-    },
-    {
         "index": 5,
         "name": "cann-torch",
         "type": "npu",
         "release_image": false,
         "tag": "${DOCKER_TAG:-}",
         "arg": {
-            "MAMBA_ENV": "${MAMBA_ENV:-ascend-torch}",
             "PYTHON_VERSION": "${PYTHON_VERSION:-3.13}"
         },
         "base": {
