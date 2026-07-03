@@ -35,7 +35,7 @@ for repo in "${repos[@]}"; do
 done
 
 # Check Python packages installed from repos
-PYTHON="/opt/mamba/envs/ascend-torch/bin/python"
+PYTHON="/opt/mamba/bin/python"
 $PYTHON -c "
 import importlib
 for pkg in ['ascend_test', 'npu_adapter']:

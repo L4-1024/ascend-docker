@@ -13,7 +13,6 @@
     "source_artifact_build_args": [
         "CANN_VERSION",
         "PYTHON_VERSION",
-        "MAMBA_ENV",
         "TORCH_VERSION",
         "TORCH_NPU_VERSION",
         "MINDIE_VERSION",

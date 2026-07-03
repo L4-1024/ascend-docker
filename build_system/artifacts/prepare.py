@@ -211,7 +211,7 @@ def _build_source_wheel_artifact_single(name, cpu_arch, device):
         "--build-arg", f"SOURCE_REF={ref}",
         "--build-arg", f"SOURCE_ARTIFACT_MANIFEST={manifest}",
     ]
-    for arg_name in ["CANN_VERSION", "PYTHON_VERSION", "MAMBA_ENV", "TORCH_VERSION",
+    for arg_name in ["CANN_VERSION", "PYTHON_VERSION", "TORCH_VERSION",
                      "TORCH_NPU_VERSION", "MINDIE_VERSION", "DEVICE"]:
         arg_value = source_artifact_build_arg_value(arg_name, device, layers)
         if arg_value:

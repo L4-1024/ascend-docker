@@ -20,8 +20,8 @@ else
     exit 1
 fi
 
-# python in ascend-torch env
-PYTHON="/opt/mamba/envs/ascend-torch/bin/python"
+# python in base mamba env
+PYTHON="/opt/mamba/bin/python"
 if [ -x "$PYTHON" ]; then
     echo "✅ python: $($PYTHON --version)"
 else

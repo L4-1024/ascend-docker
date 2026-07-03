@@ -3,8 +3,8 @@
 # 安装 CUDA PyTorch 系列 wheel + 设置 CUDA 环境变量
 set -euo pipefail
 
-# Activate conda base environment for uv pip
-source /opt/mamba/etc/profile.d/conda.sh && conda activate base
+# uv 不会自动识别 conda base 环境，显式指定 mamba 解释器作为安装目标
+export UV_PYTHON=/opt/mamba/bin/python
 
 STAGE_DIR="${STAGE_DIR:-/tmp/stage}"
 

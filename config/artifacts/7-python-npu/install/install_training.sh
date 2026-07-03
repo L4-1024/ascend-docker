@@ -3,8 +3,8 @@
 # 安装 MindSpeed + MindSpeed-MM + MindIE-SD 训练框架 wheel 及依赖
 set -euo pipefail
 
-# Activate conda base environment for uv pip
-source /opt/mamba/etc/profile.d/conda.sh && conda activate base
+# uv 不会自动识别 conda base 环境，显式指定 mamba 解释器作为安装目标
+export UV_PYTHON=/opt/mamba/bin/python
 
 STAGE_DIR="${STAGE_DIR:-/tmp/stage}"
 REQUIREMENTS_DIR="${REQUIREMENTS_DIR:-/tmp/requirements}"
@@ -14,7 +14,9 @@ echo "=== Layer 7: Installing training frameworks (MindSpeed/MindIE) ==="
 
 export LD_LIBRARY_PATH=/usr/local/Ascend/driver/:$LD_LIBRARY_PATH
 export LD_LIBRARY_PATH=/usr/local/Ascend/driver/lib64/driver/:$LD_LIBRARY_PATH
+set +u
 source /usr/local/Ascend/ascend-toolkit/set_env.sh
+set -u
 
 mindspeed_mm_wheel=$(find "${STAGE_DIR}" -maxdepth 1 -name 'mindspeed_mm-*.whl' | head -n 1)
 uv pip install "${STAGE_DIR}"/mindspeed-*.whl "${mindspeed_mm_wheel}" "${STAGE_DIR}"/mindiesd-*.whl \

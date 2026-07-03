@@ -2,7 +2,7 @@
 # Layer 6 smoke test: general Python packages
 set -euo pipefail
 
-PYTHON="/opt/mamba/envs/ascend-torch/bin/python"
+PYTHON="/opt/mamba/bin/python"
 
 echo "=== Layer 6: Testing general Python packages ==="
 

@@ -3,8 +3,8 @@
 # 预装 stage wheel + 通用 Python 依赖 (all-layer.txt) + audiotools/diffusers wheel
 set -euo pipefail
 
-# Activate conda base environment for uv pip
-source /opt/mamba/etc/profile.d/conda.sh && conda activate base
+# uv 不会自动识别 conda base 环境，显式指定 mamba 解释器作为安装目标
+export UV_PYTHON=/opt/mamba/bin/python
 
 STAGE_DIR="${STAGE_DIR:-/tmp/stage}"
 REQUIREMENTS_DIR="${REQUIREMENTS_DIR:-/tmp/requirements}"

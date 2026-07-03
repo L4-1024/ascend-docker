@@ -262,7 +262,6 @@ def source_artifact_environment(context, target, device="common", step=None):
     for key, value in build_args.items():
         resolved_value = resolve_env_var(value)
         values[key] = resolved_value or extract_default_version(context.software_data, key)
-    values.setdefault("MAMBA_ENV", "ascend-torch")
     return values
 
 

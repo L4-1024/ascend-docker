@@ -2,7 +2,7 @@
 # Layer 5 smoke test: CANN + torch_npu
 set -euo pipefail
 
-PYTHON="/opt/mamba/envs/ascend-torch/bin/python"
+PYTHON="/opt/mamba/bin/python"
 
 echo "=== Layer 5: Testing CANN + NPU PyTorch ==="
 

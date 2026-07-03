@@ -12,13 +12,12 @@ ARG DEST_IMAGE=place_holder \
     AUTHOR=place_holder
 
 # Refresh only the small patch manifest from the current build context.
-COPY config/requirements/common/* ${REQUIREMENTS_DIR}/
-COPY config/requirements/10-ascend-latest/latest.txt ${REQUIREMENTS_DIR}/latest.txt
 
 SHELL ["/bin/bash", "-c"]
 
 # --- 从 staging 拷贝安装脚本（层 10 无软件包，仅有 latest 补丁脚本） ---
 COPY tmp_versions/${BUILD_VERSION}/10-ascend-latest/${TARGETARCH}/ /tmp/stage/
+COPY tmp_versions/${BUILD_VERSION}/10-ascend-latest/${TARGETARCH}/requirements/* ${REQUIREMENTS_DIR}/
 RUN /tmp/stage/install/install.sh
 
 # 安装 smoke test 工具

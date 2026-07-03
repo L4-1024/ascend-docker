@@ -211,8 +211,7 @@ def parse_checks(raw: str, skip_device: bool) -> list[str]:
 def detect_default_python() -> str:
     candidates = [
         os.environ.get("ASCEND_SMOKE_PYTHON"),
-        "/opt/mamba/envs/ascend-infer/bin/python",
-        "/opt/mamba/envs/ascend-torch/bin/python",
+        "/opt/mamba/bin/python",
         sys.executable,
     ]
     for candidate in candidates:

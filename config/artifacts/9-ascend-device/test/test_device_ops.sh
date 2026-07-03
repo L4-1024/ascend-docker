@@ -2,7 +2,7 @@
 # Layer 9 smoke test: device CANN ops
 set -euo pipefail
 
-PYTHON="/opt/mamba/envs/ascend-torch/bin/python"
+PYTHON="/opt/mamba/bin/python"
 
 echo "=== Layer 9: Testing device CANN ops ==="
 

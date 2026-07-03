@@ -2,7 +2,7 @@
 # Layer 10 smoke test: latest patches + pip freeze
 set -euo pipefail
 
-PYTHON="/opt/mamba/envs/ascend-torch/bin/python"
+PYTHON="/opt/mamba/bin/python"
 
 echo "=== Layer 10: Testing latest patches ==="
 
@@ -11,16 +11,16 @@ echo "--- pip check ---"
 $PYTHON -m pip check 2>&1 | head -10 || true
 
 # pip freeze baseline exists
-if [ -f "/opt/requirements/ascend-torch-base.txt" ]; then
+if [ -f "/opt/requirements/pip.txt" ]; then
     echo "✅ pip freeze baseline exists"
-    echo "   baseline packages: $(wc -l < /opt/requirements/ascend-torch-base.txt)"
+    echo "   baseline packages: $(wc -l < /opt/requirements/pip.txt)"
 else
     echo "⚠️  pip freeze baseline not found"
 fi
 
-if [ -f "/opt/requirements/ascend-torch.txt" ]; then
+if [ -f "/opt/requirements/pip.txt" ]; then
     echo "✅ pip freeze final exists"
-    echo "   final packages: $(wc -l < /opt/requirements/ascend-torch.txt)"
+    echo "   final packages: $(wc -l < /opt/requirements/pip.txt)"
 else
     echo "⚠️  pip freeze final not found"
 fi

@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euxo pipefail
 
+export UV_PYTHON=/opt/mamba/bin/python
+
 torch_npu_wheel=
 if [ "${TARGETARCH}" = "amd64" ]; then
     torch_npu_suffix=x86_64

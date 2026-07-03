@@ -7,11 +7,6 @@ REQUIREMENTS_DIR="${REQUIREMENTS_DIR:-/tmp/requirements}"
 
 echo "=== Layer 10: Applying latest patches ==="
 
-# 生成 pip freeze 基线
-mkdir -p /opt/requirements
-/opt/mamba/bin/pip freeze > /opt/requirements/ascend-torch-base.txt
-cp /opt/requirements/ascend-torch-base.txt /opt/requirements/python-base-base.txt
-cp /opt/requirements/ascend-torch-base.txt /opt/requirements/python-npu-base.txt
 
 # 应用 latest.txt 补丁
 latest_file="${REQUIREMENTS_DIR}/latest.txt"
@@ -37,9 +32,7 @@ else
 fi
 
 # 生成最终 pip freeze
-/opt/mamba/bin/pip freeze > /opt/requirements/ascend-torch.txt
-cp /opt/requirements/ascend-torch.txt /opt/requirements/python-base.txt
-cp /opt/requirements/ascend-torch.txt /opt/requirements/python-npu.txt
+/opt/mamba/bin/pip freeze > /opt/requirements/pip.txt
 
 # 安装 smoke test 工具
 mkdir -p /opt/ascend-smoke /usr/local/bin

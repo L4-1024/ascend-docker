@@ -17,7 +17,7 @@ print_help() {
     echo "  2        叠加python镜像构建"
     echo "  3        叠加node工具层"
     echo "  4        叠加cuda镜像构建（GPU）"
-    echo "  5        叠加cann镜像构建，并提供ascend-torch环境"
+    echo "  5        叠加cann镜像构建"
     echo "  6        叠加python-base共享依赖"
     echo "  7        叠加ascend mind系列软件镜像构建"
     echo "  8        叠加验证与临时导出等共享runtime内容"
@@ -270,7 +270,7 @@ if [ "$skip_cache" -eq 0 ] && [ "$dry_run" -eq 0 ]; then
     fi
 fi
 
-# ── Phase 2: Staging (symlinks into tmp_versions) ────────────────
+# ── Phase 2: Staging (hardlinks into tmp_versions) ────────────────
 if [ "$skip_stage" -eq 0 ] && [ "$dry_run" -eq 0 ]; then
     echo "============================================================"
     echo "Phase 2/3: Staging artifacts into tmp_versions/"

@@ -2,7 +2,7 @@
 # Layer 7 smoke test: NPU inference frameworks
 set -euo pipefail
 
-PYTHON="/opt/mamba/envs/ascend-torch/bin/python"
+PYTHON="/opt/mamba/bin/python"
 
 echo "=== Layer 7: Testing NPU inference frameworks ==="
 

@@ -2,11 +2,15 @@
 # -*- coding: utf-8 -*-
 """Stage artifacts into versioned directories for Docker builds.
 
-Creates tmp_versions/{version}/{layer}/{arch}/ with symlinks to:
-- install/ scripts from config/artifacts/<layer>/install/
-- package files from tmp/<artifact>/<version>/<arch>/
+Creates tmp_versions/{version}/{layer}/{arch}/ with:
+- install/ scripts copied from config/artifacts/<layer>/install/ (always overwrite)
+- package files hardlinked from tmp/<artifact>/<version>/<arch>/ (zero disk space)
 
-Dockerfiles use a single COPY --follow-symlinks to get everything.
+Hardlinks share the same inode as source files, and Docker COPY treats them
+as regular files (unlike symlinks which are preserved as-is when copying
+directories).
+
+Dockerfiles use a single COPY to get everything.
 """
 import os
 import shutil
@@ -54,8 +58,9 @@ def stage_artifacts_for_build(
 ) -> str:
     """Stage install scripts and packages into tmp_versions/{version}/{layer}/{arch}/.
 
-    Creates symlinks to both install/ scripts and package files.
-    Dockerfiles use COPY --follow-symlinks to resolve symlinks during build.
+    Install scripts are copied (always overwrite).
+    Package files are hardlinked (zero disk overhead).
+    Docker COPY treats both as regular files.
 
     Args:
         target_layers: List of layer indices to stage
@@ -105,6 +110,7 @@ def stage_artifacts_for_build(
 
             # Stage install scripts
             _stage_install_scripts(layer_name, stage_dir, project_root)
+            _stage_requirements(layer_name, stage_dir, project_root)
 
             # Stage package files
             if all_artifacts:
@@ -129,7 +135,7 @@ def _stage_install_scripts(
     stage_dir: str,
     project_root: str,
 ):
-    """Symlink install/ scripts to stage directory."""
+    """Copy install/ scripts to stage directory (always overwrite)."""
     layer_src = os.path.join(project_root, "config", "artifacts", layer_name)
     install_src = os.path.join(layer_src, "install")
 
@@ -145,19 +151,10 @@ def _stage_install_scripts(
             continue
 
         dst_file = os.path.join(dst_install, filename)
-        rel_path = os.path.relpath(os.path.abspath(src_file),
-                                   os.path.abspath(dst_install))
-
-        if os.path.islink(dst_file):
-            if os.readlink(dst_file) == rel_path:
-                logger.debug("  Script symlink already correct: %s", filename)
-                continue
-            os.remove(dst_file)
-        elif os.path.exists(dst_file):
-            os.remove(dst_file)
-
-        os.symlink(rel_path, dst_file)
-        logger.info("  Staged install/%s (symlink)", filename)
+        
+        # Always copy (overwrite if exists)
+        shutil.copy2(src_file, dst_file)
+        logger.info("  Staged install/%s (copy)", filename)
 
 
 def _stage_single_artifact(
@@ -187,7 +184,7 @@ def _stage_single_artifact(
         # Build context for template substitution
         ctx = template_context(cpu_arch, artifact_config, device)
 
-        # Find and symlink all matching files
+        # Find and hardlink all matching files
         files_staged = 0
         for pattern in output_files:
             full_pattern = os.path.join(cache_dir, format_template(pattern, ctx))
@@ -201,29 +198,32 @@ def _stage_single_artifact(
                 if not os.path.isfile(src_file):
                     continue
 
-                # Symlink to stage directory (flatten, no subdirectory)
+                # Hardlink to stage directory (flatten, no subdirectory)
                 filename = os.path.basename(src_file)
                 dst_file = os.path.join(stage_dir, filename)
 
-                # Calculate relative path from stage_dir to src_file
-                abs_src = os.path.abspath(src_file)
-                abs_stage_dir = os.path.abspath(stage_dir)
-                rel_path = os.path.relpath(abs_src, abs_stage_dir)
-
-                if os.path.islink(dst_file):
-                    if os.readlink(dst_file) == rel_path:
-                        logger.debug("  Package symlink already correct: %s", filename)
+                # Check if hardlink already exists and points to same inode
+                if os.path.exists(dst_file):
+                    if os.path.samefile(src_file, dst_file):
+                        logger.debug("  Package hardlink already correct: %s", filename)
                         files_staged += 1
                         continue
                     os.remove(dst_file)
-                elif os.path.exists(dst_file):
-                    logger.info("  Replacing regular file with symlink: %s", filename)
-                    os.remove(dst_file)
                 else:
-                    logger.info("  Staging %s (relative symlink)", filename)
+                    logger.info("  Staging %s (hardlink)", filename)
 
-                os.symlink(rel_path, dst_file)
-                files_staged += 1
+                # Resolve symlink if needed (hardlink the target, not the symlink)
+                actual_src = os.path.realpath(src_file)
+                
+                # Create hardlink (shares inode, zero disk space)
+                try:
+                    os.link(actual_src, dst_file)
+                    files_staged += 1
+                except OSError as e:
+                    # Fallback to copy if hardlink fails (e.g., cross-device)
+                    logger.warning("  Hardlink failed for %s, falling back to copy: %s", filename, e)
+                    shutil.copy2(actual_src, dst_file)
+                    files_staged += 1
 
         if files_staged == 0:
             logger.warning("No files staged for %s", artifact_name)
@@ -231,3 +231,47 @@ def _stage_single_artifact(
     except Exception as e:
         logger.error("Failed to stage %s: %s", artifact_name, e)
         raise
+
+
+def _stage_requirements(
+    layer_name: str,
+    stage_dir: str,
+    project_root: str,
+):
+    """Copy requirements files to stage directory.
+    
+    Copies config/requirements/common/* and config/requirements/<layer>/* 
+    into stage_dir/requirements/.
+    """
+    # Extract layer index from layer_name (e.g., "6-python-base" -> "6")
+    layer_idx = layer_name.split("-")[0]
+    
+    requirements_dst = os.path.join(stage_dir, "requirements")
+    os.makedirs(requirements_dst, exist_ok=True)
+    
+    files_copied = 0
+    
+    # Copy common requirements
+    common_src = os.path.join(project_root, "config", "requirements", "common")
+    if os.path.isdir(common_src):
+        for filename in os.listdir(common_src):
+            src_file = os.path.join(common_src, filename)
+            if os.path.isfile(src_file):
+                dst_file = os.path.join(requirements_dst, filename)
+                shutil.copy2(src_file, dst_file)
+                logger.info("  Staged requirements/common/%s (copy)", filename)
+                files_copied += 1
+    
+    # Copy layer-specific requirements
+    layer_src = os.path.join(project_root, "config", "requirements", layer_name)
+    if os.path.isdir(layer_src):
+        for filename in os.listdir(layer_src):
+            src_file = os.path.join(layer_src, filename)
+            if os.path.isfile(src_file):
+                dst_file = os.path.join(requirements_dst, filename)
+                shutil.copy2(src_file, dst_file)
+                logger.info("  Staged requirements/%s/%s (copy)", layer_name, filename)
+                files_copied += 1
+    
+    if files_copied == 0:
+        logger.debug("  No requirements files for layer %s", layer_name)

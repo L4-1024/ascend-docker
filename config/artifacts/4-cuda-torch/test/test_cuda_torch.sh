@@ -2,7 +2,7 @@
 # Layer 4 smoke test: CUDA PyTorch
 set -euo pipefail
 
-PYTHON="/opt/mamba/envs/ascend-torch/bin/python"
+PYTHON="/opt/mamba/bin/python"
 
 echo "=== Layer 4: Testing CUDA PyTorch ==="
 

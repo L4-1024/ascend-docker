@@ -6,22 +6,18 @@
 ARG BASE_IMAGE=place_holder
 FROM ${BASE_IMAGE} AS installer
 
-ARG TARGETARCH
-ARG BUILD_VERSION=place_holder
-ARG PYTHON_VERSION=place_holder
-
-SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+ARG TARGETARCH BUILD_VERSION
 
 ENV REQUIREMENTS_DIR=/tmp/requirements
 RUN mkdir -p ${REQUIREMENTS_DIR}
 
 # 快照当前 /opt/mamba，用于后续提取增量
 RUN cp -a /opt/mamba /opt/mamba-snapshot
-COPY config/requirements/common/* ${REQUIREMENTS_DIR}/
-COPY config/requirements/6-python-base/* ${REQUIREMENTS_DIR}/
+
 
 # --- 从 staging 拷贝所有脚本和软件包 ---
 COPY tmp_versions/${BUILD_VERSION}/6-python-base/${TARGETARCH}/ /tmp/stage/
+COPY tmp_versions/${BUILD_VERSION}/6-python-base/${TARGETARCH}/requirements/* ${REQUIREMENTS_DIR}/
 RUN \
     /tmp/stage/install/install_deps.sh && \
     /tmp/stage/install/install_multi_version.sh
