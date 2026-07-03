@@ -3,6 +3,9 @@
 # 安装 MindSpeed + MindSpeed-MM + MindIE-SD 训练框架 wheel 及依赖
 set -euo pipefail
 
+# Activate conda base environment for uv pip
+source /opt/mamba/etc/profile.d/conda.sh && conda activate base
+
 STAGE_DIR="${STAGE_DIR:-/tmp/stage}"
 REQUIREMENTS_DIR="${REQUIREMENTS_DIR:-/tmp/requirements}"
 PYTHON_VERSION="${PYTHON_VERSION:?PYTHON_VERSION is required}"

@@ -4,6 +4,9 @@
 # 安装推理引擎 + 兼容性补丁 + pip check 验证
 set -euo pipefail
 
+# Activate conda base environment for uv pip
+source /opt/mamba/etc/profile.d/conda.sh && conda activate base
+
 STAGE_DIR="${STAGE_DIR:-/tmp/stage}"
 REQUIREMENTS_DIR="${REQUIREMENTS_DIR:-/tmp/requirements}"
 

@@ -3,6 +3,9 @@
 # 克隆并安装 workspace 仓库（验证框架、推理仓库、模型工具等）
 set -euo pipefail
 
+# Activate conda base environment for uv pip
+source /opt/mamba/etc/profile.d/conda.sh && conda activate base
+
 WORKSPACE="${WORKSPACE:-/workspace}"
 WORKSPACE_STAGE="/tmp/workspace-stage"
 

@@ -3,6 +3,9 @@
 # 从 multi-version.txt 安装指定版本的包到独立目录
 set -euo pipefail
 
+# Activate conda base environment for uv pip
+source /opt/mamba/etc/profile.d/conda.sh && conda activate base
+
 REQUIREMENTS_DIR="${REQUIREMENTS_DIR:-/tmp/requirements}"
 
 echo "=== Layer 6: Installing multi-version dependencies ==="

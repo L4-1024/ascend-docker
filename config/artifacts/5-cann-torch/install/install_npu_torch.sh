@@ -3,6 +3,9 @@
 # 安装 CPU PyTorch + NPU 扩展
 set -euo pipefail
 
+# Activate conda base environment for uv pip
+source /opt/mamba/etc/profile.d/conda.sh && conda activate base
+
 STAGE_DIR="${STAGE_DIR:-/tmp/stage}"
 
 echo "=== Layer 5: Installing CPU PyTorch + NPU extensions ==="

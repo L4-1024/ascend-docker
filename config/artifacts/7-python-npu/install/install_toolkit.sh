@@ -3,6 +3,9 @@
 # 安装 NPU 工具包 wheel + 推理引擎基础依赖 (infer.txt) + Mooncake native libraries
 set -euo pipefail
 
+# Activate conda base environment for uv pip
+source /opt/mamba/etc/profile.d/conda.sh && conda activate base
+
 STAGE_DIR="${STAGE_DIR:-/tmp/stage}"
 REQUIREMENTS_DIR="${REQUIREMENTS_DIR:-/tmp/requirements}"
 
