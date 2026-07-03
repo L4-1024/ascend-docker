@@ -13,34 +13,49 @@ def main():
     project_root = os.environ.get("_STAGE_PROJECT_ROOT", os.getcwd())
     arch = os.environ.get("_STAGE_ARCH", "")
     device = os.environ.get("_STAGE_DEVICE", "a2")
+    targets_raw = os.environ.get("_STAGE_TARGETS", "")
 
     if project_root not in sys.path:
         sys.path.insert(0, project_root)
 
     from build_system.core.context import BuildContext
-    from build_system.staging import stage_artifacts_for_build
+    from build_system.stage import stage_artifacts_for_build
 
     context = BuildContext(project_root)
 
-    # Determine target layers based on device type
-    if device == "gpu":
-        target_layers = context.public_target_indices("gpu")
+    # Parse targets
+    targets = [t for t in targets_raw.split("\x1f") if t] if targets_raw else []
+
+    # Determine target layers
+    if targets:
+        # Expand targets to layer indices
+        expanded_targets = []
+        for target in targets:
+            if target in context.public_targets():
+                expanded_targets.extend(context.public_target_indices(target))
+            else:
+                expanded_targets.append(target)
+        target_layers = list(dict.fromkeys(expanded_targets))
     else:
-        # a2/a3/a5 all use npu target chain
-        target_layers = context.public_target_indices("npu")
+        # Default: determine based on device type
+        if device == "gpu":
+            target_layers = context.public_target_indices("gpu")
+        else:
+            # a2/a3/a5 all use npu target chain
+            target_layers = context.public_target_indices("npu")
 
     logger.info(f"Staging artifacts for device={device}, arch={arch or 'all'}")
     logger.info(f"Target layers: {target_layers}")
 
-    staging_root = stage_artifacts_for_build(
+    stage_root = stage_artifacts_for_build(
         target_layers=target_layers,
         device=device,
         arch=arch or None,
         project_root=project_root,
     )
 
-    logger.info(f"Staging complete: {staging_root}")
-    logger.info(f"Directory structure: tmp_versions/{{version}}/{{layer}}/{{arch}}/")
+    logger.info(f"Staging complete: {stage_root}")
+    logger.info(f"Directory structure: tmp_versions/{{version}}/{{layer}}/{{arch}}/ (symlinks to tmp/)")
 
 
 if __name__ == "__main__":

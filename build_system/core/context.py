@@ -83,7 +83,7 @@ class BuildContext:
 
     @property
     def logs_dir(self) -> str:
-        return os.path.join(self.project_root, "logs")
+        return os.path.join(self.project_root, "logs", "build")
 
     def dockerfile_path(self, filename: str) -> str:
         return os.path.join(self.project_root, "dockerfiles", filename)

@@ -2,7 +2,7 @@
 
 ## Overview
 
-The staging system prepares versioned package directories for Docker builds, organizing all artifacts by version, layer, and architecture. This enables unified COPY operations in Dockerfiles and supports both GPU and NPU device types.
+The stage system prepares versioned package directories for Docker builds, organizing all artifacts by version, layer, and architecture. This enables unified COPY operations in Dockerfiles and supports both GPU and NPU device types.
 
 ## Directory Structure
 
@@ -57,7 +57,7 @@ Download and build all required artifacts:
 
 ### 2. Stage Artifacts
 
-Copy cached artifacts to versioned directories:
+Symlink cached artifacts into versioned directories:
 
 ```bash
 # Stage for NPU (a2 device)
@@ -155,7 +155,7 @@ Detailed build configuration for source artifacts:
 1. Load `software.json` for each target layer
 2. For each artifact:
    - Locate cached files in `tmp/{artifact}/{version}/{arch}/`
-   - Copy to `tmp_versions/{version}/{layer}/{arch}/`
+   - Create symlinks in `tmp_versions/{version}/{layer}/{arch}/` pointing to `tmp/` cache
    - Flatten directory structure (no artifact subdirectories)
 
 ## Benefits
@@ -170,7 +170,7 @@ Detailed build configuration for source artifacts:
 
 ### Key Modules
 
-- `build_system/staging/preparer.py`: Staging logic
+- `build_system/stage/preparer.py`: Staging logic
 - `build_system/cli/stage.py`: Stage CLI entry point
 - `build_system/cli/cache.py`: Cache CLI with device support
 - `build_system/artifacts/metadata.py`: Artifact metadata loading
@@ -188,7 +188,7 @@ Detailed build configuration for source artifacts:
 ### From Old Structure
 
 Old: `tmp/{artifact}/{version}/{arch}/{artifact_name}/files`
-New: `tmp_versions/{version}/{layer}/{arch}/files` (flattened)
+New: `tmp_versions/{version}/{layer}/{arch}/files` (flattened symlinks to `tmp/`)
 
 ### Dockerfile Updates
 
@@ -207,7 +207,7 @@ COPY tmp_versions/${BUILD_VERSION}/5-cann-torch/${TARGETARCH}/*.whl /tmp/
 
 ### Missing Artifacts
 
-If staging reports missing artifacts:
+If stage reports missing artifacts:
 1. Run `./cache.sh --list --device {device}` to check cache status
 2. Run `./cache.sh --device {device}` to download/build missing artifacts
 3. Re-run `./stage.sh --device {device}`
