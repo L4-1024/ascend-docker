@@ -1,11 +1,10 @@
 ARG BASE_IMAGE=place_holder
-FROM ${BASE_IMAGE} AS builder
+FROM ${BASE_IMAGE} AS installer
 
 ARG TARGETARCH
 ARG SOURCE_ARTIFACT=place_holder
 ARG CANN_VERSION=place_holder
 ARG PYTHON_VERSION=place_holder
-ARG MAMBA_ENV=ascend-torch
 ARG TORCH_VERSION=place_holder
 ARG TORCH_NPU_VERSION=place_holder
 ARG MINDIE_VERSION=place_holder
@@ -25,12 +24,9 @@ ENV OUT_DIR=/out
 ENV MAMBA_INSTALL_PATH=/opt/mamba
 ENV PATH=${MAMBA_INSTALL_PATH}/bin:${PATH}
 
+# 确保 base 环境有目标 Python 版本
 RUN command -v uv >/dev/null && \
-    command -v mamba >/dev/null && \
-    if ! mamba env list | awk '{print $1}' | grep -qx "${MAMBA_ENV}"; then \
-      mamba create -n ${MAMBA_ENV} --clone base -y; \
-    fi && \
-    mamba clean -a -y
+    uv python install ${PYTHON_VERSION} 2>/dev/null || true
 
 COPY config/artifacts/ /usr/local/share/source-artifacts/
 COPY config/requirements/common/* /tmp/requirements/
@@ -39,7 +35,7 @@ COPY config/requirements/7-python-npu/* /tmp/requirements/
 
 RUN --mount=from=host_tmp,target=/host_tmp,readonly <<'BASH'
 set -euo pipefail
-mamba run -n "${MAMBA_ENV}" /bin/bash -o pipefail <<'INNER'
+/bin/bash -o pipefail <<'INNER'
 set -euo pipefail
 export CMAKE_PREFIX_PATH="${CMAKE_PREFIX_PATH:-}"
 export LD_LIBRARY_PATH="${LD_LIBRARY_PATH:-}"
@@ -58,7 +54,7 @@ source_ascend_env /usr/local/Ascend/ascend-toolkit/set_env.sh
 source_ascend_env /usr/local/Ascend/nnal/atb/set_env.sh
 source_ascend_env /usr/local/Ascend/nnal/asdsip/set_env.sh
 if [ "${TARGETARCH}" = "amd64" ]; then export CANN_ARCH_DIR=x86_64-linux; else export CANN_ARCH_DIR=aarch64-linux; fi
-export LD_LIBRARY_PATH=/opt/mamba/envs/${MAMBA_ENV}/lib:/usr/local/Ascend/cann-${CANN_VERSION}/${CANN_ARCH_DIR}/lib64:${LD_LIBRARY_PATH:-}
+export LD_LIBRARY_PATH=/opt/mamba/lib:/usr/local/Ascend/cann-${CANN_VERSION}/${CANN_ARCH_DIR}/lib64:${LD_LIBRARY_PATH:-}
 mkdir -p "${OUT_DIR}" "${WORKSPACE}"
 python - <<'PY'
 import json
@@ -169,4 +165,4 @@ INNER
 BASH
 
 FROM scratch AS output
-COPY --from=builder /out/ /
+COPY --from=installer /out/ /

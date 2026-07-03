@@ -186,5 +186,8 @@ RUN echo "source /usr/local/Ascend/ascend-toolkit/set_env.sh" >> /home/ma-user/.
 ENTRYPOINT ["/usr/local/bin/start.sh"]
 CMD ["/bin/bash"]
 
+# 拷贝本层 smoke test 脚本
+COPY config/artifacts/1-ubuntu/test/ /opt/smoke-tests/1-ubuntu/
+
 LABEL name="${DEST_IMAGE}" \
       authors="${AUTHOR}"

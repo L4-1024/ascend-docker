@@ -2,7 +2,7 @@
 ## 参考 https://github.com/docker/buildx/releases
 
 ARG BASE_IMAGE=place_holder
-FROM ${BASE_IMAGE} AS builder
+FROM ${BASE_IMAGE} AS installer
 
 ARG TARGETARCH  # Docker Buildx自动注入的架构变量,值为amd64/arm64等
 ARG MINIFORGE_VERSION=place_holder
@@ -36,9 +36,7 @@ ENV PATH=${MAMBA_INSTALL_PATH}/bin:${PATH} \
     UV_HTTP_TIMEOUT=120
 RUN echo "export PATH=/opt/mamba/bin:${PATH}" >> /etc/profile.d/myenv.sh
 
-COPY --from=builder ${MAMBA_INSTALL_PATH} ${MAMBA_INSTALL_PATH}
-COPY config/scripts/materialize_conda_env_hooks.sh /usr/local/bin/materialize_conda_env_hooks.sh
-COPY config/scripts/materialize_conda_site_package_symlinks.sh /usr/local/bin/materialize_conda_site_package_symlinks.sh
+COPY --from=installer ${MAMBA_INSTALL_PATH} ${MAMBA_INSTALL_PATH}
 
 RUN echo 'always_copy: false' > ~/.condarc && \
     echo 'allow_softlinks: true' >> ~/.condarc && \
@@ -50,10 +48,9 @@ RUN echo 'always_copy: false' > ~/.condarc && \
     rm -f ${MAMBA_INSTALL_PATH}/.condarc && \
     echo 'export TERMINFO=/usr/share/terminfo' >> ~/.bashrc && \
     conda init bash && eval "$(mamba shell hook --shell bash)" && \
-    conda config --prepend channels https://mirrors.tuna.tsinghua.edu.cn/anaconda/cloud/conda-forge/ && \
-    conda config --add channels https://mirrors.tuna.tsinghua.edu.cn/anaconda/pkgs/main/ && \
-    conda config --add channels https://mirrors.tuna.tsinghua.edu.cn/anaconda/pkgs/r/ && \
-    chmod +x /usr/local/bin/materialize_conda_env_hooks.sh /usr/local/bin/materialize_conda_site_package_symlinks.sh && \
+    conda config --add channels https://mirrors.aliyun.com/anaconda/pkgs/main/linux-64 && \
+    conda config --add channels https://mirrors.aliyun.com/anaconda/pkgs/r/linux-64 && \
+    conda config --add channels https://mirrors.aliyun.com/anaconda/cloud/conda-forge/linux-64 && \
     pip3 config set global.index https://mirrors.huaweicloud.com/repository/pypi && \
     pip3 config set global.index-url https://mirrors.huaweicloud.com/repository/pypi/simple && \
     pip3 config set global.trusted-host mirrors.huaweicloud.com
@@ -66,12 +63,15 @@ index-strategy = "unsafe-best-match"  # 策略：只在第一个匹配的索引�
 url = "https://mirrors.huaweicloud.com/repository/pypi/simple"
 default = true  # 设为默认主源
 [[index]]
-url = "https://pypi.tuna.tsinghua.edu.cn/simple"
-[[index]]
 url = "https://mirrors.aliyun.com/pypi/simple/"
+[[index]]
+url = "https://pypi.tuna.tsinghua.edu.cn/simple"
 [[index]]
 url = "https://download.pytorch.org/whl/cpu/"
 EOF
+
+# 拷贝本层 smoke test 脚本
+COPY config/artifacts/2-python/test/ /opt/smoke-tests/2-python/
 
 LABEL name="${DEST_IMAGE}" \
       authors="${AUTHOR}"

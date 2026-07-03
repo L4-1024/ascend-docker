@@ -20,10 +20,11 @@ RUN wget -q https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/
     apt-get -y install cuda-toolkit-13-0 && \
     rm -f cuda-keyring_1.1-1_all.deb
 
-# --- 从 staging 安装 CUDA PyTorch ---
-COPY tmp_versions/${BUILD_VERSION}/4-cuda-torch/${TARGETARCH}/ /tmp/staging/
-COPY config/scripts/install/install_layer4_cuda_torch.sh /tmp/install_layer.sh
-RUN chmod +x /tmp/install_layer.sh && /tmp/install_layer.sh && rm -f /tmp/install_layer.sh
+# --- 从 staging 拷贝所有脚本和软件包 ---
+COPY tmp_versions/${BUILD_VERSION}/4-cuda-torch/${TARGETARCH}/ /tmp/stage/
+RUN /tmp/stage/install/install.sh
+
+COPY config/artifacts/4-cuda-torch/test/ /opt/smoke-tests/4-cuda-torch/
 
 LABEL name="${DEST_IMAGE}" \
       authors="${AUTHOR}"
