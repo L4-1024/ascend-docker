@@ -5,9 +5,6 @@
         "type": "npu",
         "release_image": false,
         "tag": "${DOCKER_TAG:-}",
-        "arg": {
-            "PYTHON_VERSION": "${PYTHON_VERSION:-3.13}"
-        },
         "base": {
             "index": 3,
             "tag": "${DOCKER_TAG:-}"

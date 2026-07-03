@@ -6,6 +6,7 @@ FROM ${BASE_IMAGE} AS installer
 
 ARG TARGETARCH  # Docker Buildx自动注入的架构变量,值为amd64/arm64等
 ARG MINIFORGE_VERSION=place_holder
+ARG PYTHON_VERSION=place_holder
 
 ENV MAMBA_INSTALL_PATH=/opt/mamba
 ENV PATH=$MAMBA_INSTALL_PATH/bin:${PATH} \
@@ -19,6 +20,10 @@ RUN pkg_file=${TMP_PATH}${MAMBA_PKG_NAME} && \
     rm -f ${pkg_file} && \
     mamba clean -a -y && \
     rm -rf ${MAMBA_INSTALL_PATH}/pkgs
+
+# 升级 base 环境的 Python 版本到指定预期版本
+RUN mamba install -n base python=${PYTHON_VERSION} -y && \
+    mamba clean -a -y
 
 ### runtime 镜像
 ARG BASE_IMAGE=place_holder

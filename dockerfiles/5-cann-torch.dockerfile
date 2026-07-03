@@ -6,13 +6,10 @@
 ARG BASE_IMAGE=place_holder
 FROM ${BASE_IMAGE} AS installer
 
-ARG TARGETARCH BUILD_VERSION CANN_VERSION PYTHON_VERSION
+ARG TARGETARCH BUILD_VERSION CANN_VERSION
 
-# 升级 base 环境的 Python 版本到指定预期的
 # 快照当前 /opt/mamba，用于后续提取增量
 RUN cp -a /opt/mamba /opt/mamba-snapshot
-RUN mamba install -n base python=${PYTHON_VERSION} -y && \
-    mamba clean -a -y
 
 # --- 从 staging 拷贝所有脚本和软件包（符号链接自动解析） ---
 COPY tmp_versions/${BUILD_VERSION}/5-cann-torch/${TARGETARCH}/ /tmp/stage/

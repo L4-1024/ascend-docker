@@ -1,6 +1,6 @@
 [
     {
-        "_comment": "index+name\u5b57\u6bb5\u7528\u4e8e\u62fc\u63a5\u627e\u5230\u5bf9\u5e94\u7684\u6784\u5efadockerfile\u6587\u4ef6;name+tag\u5b57\u6bb5\u7528\u4e8e\u62fc\u63a5\u5f53\u524d\u7684\u955c\u50cf\u540d\u79f0;tag\u5b57\u6bb5\u5982\u679c\u4e0d\u5b58\u5728\u6216\u8005\u4e3a\u7a7a,\u5219\u6709\u9ed8\u8ba4\u503c,\u5728\u6784\u5efa\u811a\u672c\u4e2d\u5b9a\u4e49; index\u4e0d\u4e3a1\u65f6,base\u955c\u50cf\u57fa\u4e8eindex\u7d22\u5f15\u7684\u955c\u50cf, base\u4e2d\u7684tag\u5b57\u6bb5\u53ef\u4ee5\u6307\u5b9a\u5bf9\u5e94\u7684\u7248\u672c;",
+        "_comment": "index+name字段用于拼接找到对应的构建dockerfile文件;name+tag字段用于拼接当前的镜像名称;tag字段如果不存在或者为空,则有默认值,在构建脚本中定义; index不为1时,base镜像基于index索引的镜像, base中的tag字段可以指定对应的版本;",
         "index": 1,
         "name": "ubuntu",
         "type": "common",
@@ -16,6 +16,9 @@
         "base": {
             "index": 1,
             "tag": "${DOCKER_TAG:-}"
+        },
+        "arg": {
+            "PYTHON_VERSION": "${PYTHON_VERSION:-3.13}"
         }
     },
     {

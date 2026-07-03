@@ -8,9 +8,6 @@
         "base": {
             "index": 2,
             "tag": "${DOCKER_TAG:-}"
-        },
-        "arg": {
-            "PYTHON_VERSION": "${PYTHON_VERSION:-3.13}"
         }
     }
 ]
