@@ -22,24 +22,36 @@ done
 
 if [ ${#toolkit_wheels[@]} -gt 0 ]; then
     uv pip install "${toolkit_wheels[@]}" \
-        --exclude "${REQUIREMENTS_DIR}/exclude.txt" --no-cache-dir
+        --exclude "${REQUIREMENTS_DIR}/npu-exclude.txt" --no-cache-dir
 fi
 uv cache clean
 
 # --- 推理引擎基础依赖 ---
 uv pip install -r "${REQUIREMENTS_DIR}/infer.txt" \
-    --exclude "${REQUIREMENTS_DIR}/exclude.txt"
+    --exclude "${REQUIREMENTS_DIR}/npu-exclude.txt"
 uv cache clean
 
 # --- Mooncake native libraries ---
 mooncake_tarball=$(find "${STAGE_DIR}" -maxdepth 1 -name 'mooncake-native-*.tar.gz' | head -n 1)
+mooncake_native_installed=false
 if [ -n "${mooncake_tarball}" ] && [ -s "${mooncake_tarball}" ]; then
     file_count=$(tar -tzf "${mooncake_tarball}" 2>/dev/null | grep -cv '^\./\?$' || true)
     if [ "${file_count}" -gt 0 ]; then
         echo "Installing mooncake native libraries (${file_count} files)"
         tar -xzf "${mooncake_tarball}" -C /usr/local
         ldconfig
+        mooncake_native_installed=true
     fi
+fi
+
+# Ensure mooncake directories always exist so the Dockerfile COPY succeeds
+# even when the native build did not produce files (e.g. arm64).
+if [ "${mooncake_native_installed}" = false ]; then
+    echo "Mooncake native tarball missing or empty; creating placeholder directories"
+    mkdir -p /usr/local/include/mooncake
+    mkdir -p /usr/local/lib
+    touch /usr/local/lib/.mooncake-lib-placeholder
+    touch /usr/local/lib/libmooncake-no-native.so
 fi
 
 echo "=== Layer 7: NPU toolkit + inference base deps installation complete ==="

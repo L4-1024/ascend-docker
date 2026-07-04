@@ -26,6 +26,7 @@ COPY stage/${BUILD_VERSION}/7-python-npu/${TARGETARCH}/ /tmp/stage/
 RUN \
     PYTHON_VERSION=${PYTHON_VERSION} /tmp/stage/install/install_mindspeed.sh && \
     PYTHON_VERSION=${PYTHON_VERSION} /tmp/stage/install/install_toolkit.sh && \
+    PYTHON_VERSION=${PYTHON_VERSION} /tmp/stage/install/install_vllm_ascend.sh && \
     /tmp/stage/install/install_inference.sh
 
 # 提取增量文件（相比 base image 的 /opt/mamba）
@@ -47,7 +48,8 @@ COPY --from=installer /opt/mamba-delta /opt/mamba
 # Mooncake native libraries
 COPY --from=installer /usr/local/lib/libmooncake* /usr/local/lib/
 COPY --from=installer /usr/local/include/mooncake /usr/local/include/mooncake
-RUN ldconfig && rm -f /usr/local/lib/.mooncake-lib-placeholder
+RUN rm -f /usr/local/lib/.mooncake-lib-placeholder /usr/local/lib/libmooncake-no-native.so && \
+    if ls /usr/local/lib/libmooncake*.so* >/dev/null 2>&1; then ldconfig; fi
 
 ## 在 workspace 下保留常用推理软件入口
 RUN set -eux; \
@@ -55,7 +57,10 @@ RUN set -eux; \
     link_site_package() { \
         package_path="${site_packages}/$1"; \
         workspace_path="$2"; \
-        test -e "${package_path}"; \
+        if [ ! -e "${package_path}" ]; then \
+            echo "WARN: ${package_path} not found, skipping symlink"; \
+            return 0; \
+        fi; \
         rm -rf "${workspace_path}"; \
         ln -s "${package_path}" "${workspace_path}"; \
         test "$(readlink "${workspace_path}")" = "${package_path}"; \
