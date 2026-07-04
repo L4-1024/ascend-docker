@@ -23,7 +23,9 @@
             "DIFFUSERS_VERSION": "${DIFFUSERS_VERSION:-0.38.0}",
             "AUDIOTOOLS_VERSION": "${AUDIOTOOLS_VERSION:-latest}",
             "TORCHCODEC_VERSION": "${TORCHCODEC_VERSION:-0.11.1}",
-            "YUNCHANG_VERSION": "${YUNCHANG_VERSION:-latest}"
+            "YUNCHANG_VERSION": "${YUNCHANG_VERSION:-latest}",
+            "VLLM_VERSION": "${VLLM_VERSION:-v0.21.0}",
+            "VLLM_OMNI_VERSION": "${VLLM_OMNI_VERSION:-v0.20.0}"
         },
         "base": {
             "index": 5,

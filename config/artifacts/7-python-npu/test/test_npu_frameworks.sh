@@ -14,7 +14,6 @@ packages = [
     'triton_ascend',
     'onnxruntime_cann',
     'sglang',
-    'vllm',
     'vllm_ascend',
     'memfabric_zbal',
     'mooncake',

@@ -14,7 +14,8 @@ RUN cp -a /opt/mamba /opt/mamba-snapshot
 # --- 从 staging 拷贝所有脚本和软件包 ---
 COPY stage/${BUILD_VERSION}/6-python-base/${TARGETARCH}/ /tmp/stage/
 
-RUN /tmp/stage/install/install_deps.sh && \
+RUN /tmp/stage/install/install_vllm.sh && \ 
+    /tmp/stage/install/install_deps.sh && \
     /tmp/stage/install/install_multi_version.sh
 
 # 提取增量文件（相比 base image 的 /opt/mamba）
@@ -26,11 +27,28 @@ ARG BASE_IMAGE=place_holder
 FROM ${BASE_IMAGE}
 
 ARG TARGETARCH DEST_IMAGE=place_holder \
-    AUTHOR=place_holder
+    AUTHOR=place_holder \
+    PYTHON_VERSION=3.13 \
+    WORKSPACE=/workspace
 
 # 复制更新后的 mamba base 环境
 COPY --from=installer /opt/mamba-delta /opt/mamba
 COPY --from=installer /opt/pip/multi-version /opt/pip/multi-version
+
+# 在 workspace 下保留常用推理软件入口
+RUN set -eux; \
+    site_packages="/opt/mamba/lib/python${PYTHON_VERSION}/site-packages"; \
+    link_site_package() { \
+        package_path="${site_packages}/$1"; \
+        workspace_path="$2"; \
+        test -e "${package_path}"; \
+        rm -rf "${workspace_path}"; \
+        ln -s "${package_path}" "${workspace_path}"; \
+        test "$(readlink "${workspace_path}")" = "${package_path}"; \
+    }; \
+    mkdir -p "${WORKSPACE}"; \
+    link_site_package vllm "${WORKSPACE}/vllm"; \
+    link_site_package vllm_omni "${WORKSPACE}/vllm_omni"
 
 COPY config/artifacts/6-python-base/test/ /opt/smoke-tests/6-python-base/
 

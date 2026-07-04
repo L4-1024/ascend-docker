@@ -35,5 +35,23 @@
     "output_files": [
       "yunchang-*.whl"
     ]
+  },
+  "vllm": {
+    "version": "${VLLM_VERSION:-v0.21.0}",
+    "method": "build",
+    "cache_reuse": "project_bound",
+    "description": "vLLM 推理引擎",
+    "output_files": [
+      "vllm-*.whl"
+    ]
+  },
+  "vllm_omni": {
+    "version": "${VLLM_OMNI_VERSION:-v0.20.0}",
+    "method": "build",
+    "cache_reuse": "project_bound",
+    "description": "vLLM Omni",
+    "output_files": [
+      "vllm_omni-*.whl"
+    ]
   }
 }

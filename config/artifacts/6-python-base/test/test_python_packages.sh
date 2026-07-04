@@ -14,6 +14,8 @@ packages = [
     'yunchang',
     'torchcodec',
     'audiotools',
+    'vllm',
+    'vllm_omni',
 ]
 failed = []
 for pkg in packages:

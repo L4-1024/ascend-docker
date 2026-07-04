@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# software: sglang, vllm, vllm_ascend, memfabric_zbal, mooncake (transfer engine),
-#           sgl_kernel_npu, mindstudio_service_profiler, vllm_omni
+# software: sglang, vllm_ascend, memfabric_zbal, mooncake (transfer engine),
+#           sgl_kernel_npu, mindstudio_service_profiler
 # 安装推理引擎 + 兼容性补丁 + pip check 验证
 set -euo pipefail
 
@@ -8,24 +8,20 @@ set -euo pipefail
 export UV_PYTHON=/opt/mamba/bin/python
 
 STAGE_DIR="${STAGE_DIR:-/tmp/stage}"
-REQUIREMENTS_DIR="${REQUIREMENTS_DIR:-/tmp/requirements}"
+REQUIREMENTS_DIR="${REQUIREMENTS_DIR:-${STAGE_DIR}/requirements}"
 
 echo "=== Layer 7: Installing inference engines ==="
 
 # --- 推理引擎安装 ---
 exclude_file="${REQUIREMENTS_DIR}/exclude.txt"
 sglang_wheel=$(find "${STAGE_DIR}" -maxdepth 1 -name 'sglang-*.whl' | head -n 1)
-vllm_wheel=$(find "${STAGE_DIR}" -maxdepth 1 -name 'vllm-*.whl' | grep -v 'vllm_ascend\|vllm_omni' | head -n 1)
 
 test -n "${sglang_wheel}"
-test -n "${vllm_wheel}"
 
-uv pip install "${vllm_wheel}[audio]" --exclude "${exclude_file}" --no-cache-dir
 uv pip install "${STAGE_DIR}"/memfabric_zbal-*.whl --exclude "${exclude_file}" --no-cache-dir
 uv pip install "${STAGE_DIR}"/vllm_ascend-*.whl --exclude "${exclude_file}" --no-cache-dir
 uv pip install "${STAGE_DIR}"/mooncake_transfer_engine-*.whl --exclude "${exclude_file}" --no-cache-dir
 uv pip install "${sglang_wheel}[all_npu]" --exclude "${exclude_file}" --no-cache-dir
-uv pip install "${STAGE_DIR}"/vllm_omni-*.whl --exclude "${exclude_file}" --no-cache-dir
 
 # 验证 cache_dit 可用
 python -c 'import importlib.util; assert importlib.util.find_spec("cache_dit") is not None'

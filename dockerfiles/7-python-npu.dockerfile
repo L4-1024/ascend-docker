@@ -23,7 +23,6 @@ RUN cp -a /opt/mamba /opt/mamba-snapshot
 
 # --- 从 staging 拷贝所有脚本和软件包 ---
 COPY stage/${BUILD_VERSION}/7-python-npu/${TARGETARCH}/ /tmp/stage/
-COPY stage/${BUILD_VERSION}/7-python-npu/${TARGETARCH}/requirements/* ${REQUIREMENTS_DIR}/
 RUN \
     PYTHON_VERSION=${PYTHON_VERSION} /tmp/stage/install/install_training.sh && \
     PYTHON_VERSION=${PYTHON_VERSION} /tmp/stage/install/install_toolkit.sh && \
@@ -62,9 +61,7 @@ RUN set -eux; \
         test "$(readlink "${workspace_path}")" = "${package_path}"; \
     }; \
     mkdir -p "${WORKSPACE}" "${WORKSPACE}/sgl-kernel-npu"; \
-    link_site_package vllm "${WORKSPACE}/vllm"; \
     link_site_package vllm_ascend "${WORKSPACE}/vllm-ascend"; \
-    link_site_package vllm_omni "${WORKSPACE}/vllm-omni"; \
     link_site_package sglang "${WORKSPACE}/sglang"; \
     link_site_package mooncake "${WORKSPACE}/mooncake"; \
     link_site_package ms_service_profiler "${WORKSPACE}/mindstudio_service_profiler"; \

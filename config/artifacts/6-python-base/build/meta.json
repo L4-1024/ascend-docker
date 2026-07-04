@@ -16,5 +16,23 @@
       "depth": 1
     },
     "build_script": "6-python-base/build/yunchang.sh"
+  },
+  "vllm": {
+    "version": "${VLLM_VERSION:-v0.21.0}",
+    "cache_reuse": "project_bound",
+    "repo": {
+      "url": "https://gitcode.com/GitHub_Trending/vl/vllm.git",
+      "ref": "{version}"
+    },
+    "build_script": "6-python-base/build/vllm.sh"
+  },
+  "vllm_omni": {
+    "version": "${VLLM_OMNI_VERSION:-v0.20.0}",
+    "cache_reuse": "project_bound",
+    "repo": {
+      "url": "https://gitcode.com/gh_mirrors/vl/vllm-omni.git",
+      "ref": "{version}"
+    },
+    "build_script": "6-python-base/build/vllm_omni.sh"
   }
 }

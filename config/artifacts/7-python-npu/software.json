@@ -73,15 +73,6 @@
       "sglang-*.whl"
     ]
   },
-  "vllm": {
-    "version": "${VLLM_VERSION:-v0.21.0}",
-    "method": "build",
-    "cache_reuse": "project_bound",
-    "description": "vLLM 推理引擎",
-    "output_files": [
-      "vllm-*.whl"
-    ]
-  },
   "vllm_ascend": {
     "version": "${VLLM_ASCEND_VERSION:-v0.21.0rc1}",
     "method": "build",
@@ -116,15 +107,6 @@
     "description": "Mooncake 传输引擎",
     "output_files": [
       "mooncake_transfer_engine-*.whl"
-    ]
-  },
-  "vllm_omni": {
-    "version": "${VLLM_OMNI_VERSION:-v0.20.0}",
-    "method": "build",
-    "cache_reuse": "project_bound",
-    "description": "vLLM Omni",
-    "output_files": [
-      "vllm_omni-*.whl"
     ]
   }
 }
