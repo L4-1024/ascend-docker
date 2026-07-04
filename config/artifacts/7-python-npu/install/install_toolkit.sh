@@ -12,12 +12,18 @@ REQUIREMENTS_DIR="${REQUIREMENTS_DIR:-${STAGE_DIR}/requirements}"
 echo "=== Layer 7: Installing NPU toolkit and inference base deps ==="
 
 # --- NPU 工具包 ---
-for whl in mindstudio_insight_jupyterlab-*.whl onnxruntime_cann-*.whl triton_ascend-*.whl; do
-    if compgen -G "${STAGE_DIR}/${whl}" > /dev/null; then
-        uv pip install "${STAGE_DIR}/${whl}" \
-            --exclude "${REQUIREMENTS_DIR}/exclude.txt" --no-cache-dir
-    fi
+# 使用 find 收集所有匹配的 wheel 文件
+toolkit_wheels=()
+for pattern in mindstudio_insight_jupyterlab-*.whl onnxruntime_cann-*.whl triton_ascend-*.whl; do
+    while IFS= read -r -d '' wheel; do
+        toolkit_wheels+=("$wheel")
+    done < <(find "${STAGE_DIR}" -maxdepth 1 -name "$pattern" -print0 2>/dev/null)
 done
+
+if [ ${#toolkit_wheels[@]} -gt 0 ]; then
+    uv pip install "${toolkit_wheels[@]}" \
+        --exclude "${REQUIREMENTS_DIR}/exclude.txt" --no-cache-dir
+fi
 uv cache clean
 
 # --- 推理引擎基础依赖 ---
