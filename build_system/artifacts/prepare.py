@@ -1,3 +1,4 @@
+import re
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """Artifact download and source wheel build execution."""
@@ -8,7 +9,6 @@ import logging
 import shlex
 import stat
 import glob
-import json
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from build_system.artifacts.metadata import (
@@ -112,7 +112,7 @@ def _run_direct_download_artifact(name, cpu_arch, device="a2"):
         _logger.warning("artifact %s has no download_script, skipping", name)
         return
 
-    script_path = os.path.join(PROJECT_ROOT, "config", "artifacts", script)
+    script_path = os.path.join(PROJECT_ROOT, "config", "layers", script)
     if not os.path.exists(script_path):
         raise FileNotFoundError(f"download script not found: {script_path}")
 
@@ -173,6 +173,29 @@ def _validate_source_artifacts(artifact_names, cpu_arch, device):
         raise RuntimeError("源码构建批次未全部成功；已缓存成功产物。 " + "；".join(missing))
 
 
+
+def _extract_version_vars_from_script(script_path):
+    """从 build script 中提取版本变量（如 ${CANN_VERSION}, ${TORCH_VERSION}）"""
+    import os
+    full_path = os.path.join(PROJECT_ROOT, "config", "layers", script_path)
+    try:
+        with open(full_path, 'r') as f:
+            content = f.read()
+        
+        # 匹配 ${VAR_NAME} 或 ${VAR_NAME:-default} 形式
+        pattern = r'\$\{([A-Z_]+)(?::-[^}]*)?\}'
+        matches = re.findall(pattern, content)
+        
+        # 过滤出版本变量（排除系统变量和内部变量）
+        exclude = {'OUT_DIR', 'SOURCE_DIR', 'TARGETARCH', 'SCRIPT_DIR', 
+                   'WHEEL_PATH', 'TORCH_NPU_WHEEL', 'TORCH_NPU_SUFFIX',
+                   'CANN_ARCH_DIR', 'PYTHON', 'SOURCE_ARTIFACT_VERSION'}
+        version_vars = sorted(set(m for m in matches if m not in exclude))
+        
+        return version_vars
+    except FileNotFoundError:
+        return []
+
 def _build_source_wheel_artifact_single(name, cpu_arch, device):
     """Build one source wheel artifact using Docker."""
     artifact = SOURCE_WHEEL_ARTIFACTS[name]
@@ -188,15 +211,6 @@ def _build_source_wheel_artifact_single(name, cpu_arch, device):
 
     _logger.info("building source artifact %s from %s ref=%s", name, repo_url, ref)
 
-    manifest = json.dumps([{
-        "name": name,
-        "version": resolve_env_var(artifact.get("version", "")),
-        "script": build_script,
-        "repo": repo_url,
-        "ref": ref,
-        "depth": repo.get("depth", ""),
-    }])
-
     base_image = resolve_env_var(DEFAULT_SOURCE_ARTIFACT_BASE_IMAGE)
 
     from build_system.config.loader import load_config_data
@@ -209,27 +223,31 @@ def _build_source_wheel_artifact_single(name, cpu_arch, device):
         "--build-arg", f"SOURCE_ARTIFACT_SCRIPT={build_script}",
         "--build-arg", f"SOURCE_REPO={repo_url}",
         "--build-arg", f"SOURCE_REF={ref}",
-        "--build-arg", f"SOURCE_ARTIFACT_MANIFEST={manifest}",
+        "--build-arg", f"SOURCE_DEPTH={repo.get('depth', '')}",
     ]
-    for arg_name in ["CANN_VERSION", "PYTHON_VERSION", "TORCH_VERSION",
-                     "TORCH_NPU_VERSION", "MINDIE_VERSION", "DEVICE"]:
+    # 从 build script 中动态提取需要的版本变量
+    version_vars = _extract_version_vars_from_script(build_script)
+    for arg_name in version_vars:
         arg_value = source_artifact_build_arg_value(arg_name, device, layers)
         if arg_value:
             build_args.extend(["--build-arg", f"{arg_name}={arg_value}"])
 
-    dockerfile = os.path.join(PROJECT_ROOT, "dockerfiles", "build-source-artifact.dockerfile")
+    dockerfile = os.path.join(PROJECT_ROOT, "config", "forge", "build.dockerfile")
     container_arch = cpu_to_container_arch(cpu_arch)
+    # 走双节点 builder：amd64 本机原生、arm64 远程 ssh:// 节点原生（不再 QEMU）。
+    builder = os.environ.get("BUILDX_BUILDER", "multi-arch-builder")
     cmd = [
-        "docker", "build", "--load", "--progress=plain",
+        "docker", "buildx", "build",
+        "--builder", builder,
+        "--progress=plain",
         "--platform", f"linux/{container_arch}",
-        "--build-context", f"host_tmp={os.path.join(PROJECT_ROOT, 'tmp')}",
         "-f", dockerfile,
         *build_args,
         "-o", f"type=local,dest={cache_dir}",
         PROJECT_ROOT,
     ]
 
-    _logger.info("docker build for source artifact %s", name)
+    _logger.info("docker buildx build for source artifact %s (arch=%s)", name, container_arch)
     result = subprocess.run(cmd, cwd=PROJECT_ROOT)
     if result.returncode != 0:
         raise RuntimeError(f"source artifact build failed for {name}: exit {result.returncode}")

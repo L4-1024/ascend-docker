@@ -45,6 +45,5 @@ from build_system.artifacts.metadata import (  # noqa: F401
     prepare_steps_for_layer,
     source_artifact_build_arg_value,
     source_artifact_cache_reuse,
-    source_artifact_source_ref,
     supported_prepare_steps,
 )

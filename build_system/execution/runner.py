@@ -159,6 +159,7 @@ def execute_build_plan(context: BuildContext, plan: ImageBuildPlan) -> bool:
         targets=context.expand_target_final_layers([plan.target]),
         device=plan.device,
     )
+    _stage_layer_artifacts(context, plan)
     logger.info("\n执行命令: %s", " ".join(plan.docker_cmd))
 
     start_time = time.time()
