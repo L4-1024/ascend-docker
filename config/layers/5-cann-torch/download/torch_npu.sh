@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-source "${PROJECT_ROOT}/config/artifacts/download-common.sh"
+source "${PROJECT_ROOT}/config/layers/common/download.sh"
 
 case "${CPU_ARCH}" in
   x86_64) wheel="torch_npu-2.11.0rc3-cp313-cp313-manylinux_2_28_x86_64.whl" ;;

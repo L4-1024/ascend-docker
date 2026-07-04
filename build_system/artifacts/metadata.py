@@ -29,7 +29,7 @@ DOWNLOAD_ARTIFACT_METHODS = {"pip_wheel", "url"}
 
 def artifact_layer_dir(layer, project_root=PROJECT_ROOT):
     """Return artifact metadata directory for one Docker layer."""
-    return os.path.join(project_root, "config", "artifacts", f"{layer['index']}-{layer['name']}")
+    return os.path.join(project_root, "config", "layers", f"{layer['index']}-{layer['name']}")
 
 
 def load_layer_artifact_metadata(layer, project_root=PROJECT_ROOT):
@@ -168,11 +168,11 @@ def layer_artifact_report_rows(layer):
 
 def load_tool_artifacts(project_root=PROJECT_ROOT):
     """Load merged artifact metadata from global config and all layers."""
-    artifacts_dir = os.path.join(project_root, "config", "artifacts")
+    artifacts_dir = os.path.join(project_root, "config", "layers")
     global_path = os.path.join(artifacts_dir, "global-config.json")
     merged = _load_json_file(global_path) if os.path.exists(global_path) else {}
     if not isinstance(merged, dict):
-        raise ValueError("config/artifacts/global-config.json 必须是字典格式")
+        raise ValueError("config/global-config.json 必须是字典格式")
     for layer in _load_config_data(project_root):
         merged = _deep_merge_json_objects(merged, load_layer_artifact_metadata(layer, project_root))
     return merged
@@ -196,16 +196,6 @@ def pip_wheel_package_name(artifact_name: str, artifact: dict) -> str:
 def pip_wheel_package_spec(name: str, artifact: dict, context: dict) -> str:
     """Return the pip requirement string for one pip_wheel artifact."""
     return f"{pip_wheel_package_name(name, artifact)}=={context['version']}"
-
-
-def source_artifact_source_ref(artifact, version):
-    """Return git ref for one source artifact."""
-    source = artifact.get("source", {})
-    if source.get("ref_env"):
-        return resolve_env_var(os.environ.get(source["ref_env"], version))
-    if source.get("ref"):
-        return source["ref"].format(version=version)
-    return ""
 
 
 def source_artifact_build_arg_value(name, device, layers):
@@ -233,7 +223,7 @@ def source_artifact_build_arg_value(name, device, layers):
 
 def _load_static_coordinates():
     """Load image coordinate metadata from global config."""
-    global_config_path = os.path.join(PROJECT_ROOT, "config", "artifacts", "global-config.json")
+    global_config_path = os.path.join(PROJECT_ROOT, "config", "global-config.json")
     if not os.path.exists(global_config_path):
         return {}
     data = _load_json_file(global_config_path)
@@ -241,9 +231,6 @@ def _load_static_coordinates():
 
 
 STATIC_IMAGE_COORDINATES = _load_static_coordinates()
-DEFAULT_SOURCE_ARTIFACT_BASE_IMAGE = "swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:${SOURCE_ARTIFACT_BUILD_BASE_VERSION:-v3.7}"
-DEFAULT_SOURCE_ARTIFACT_BASE_IMAGE = "swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:${SOURCE_ARTIFACT_BUILD_BASE_VERSION:-v3.7}"
-DEFAULT_SOURCE_ARTIFACT_BASE_IMAGE = "swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:${SOURCE_ARTIFACT_BUILD_BASE_VERSION:-v3.7}"
 DEFAULT_SOURCE_ARTIFACT_BASE_IMAGE = "swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:${SOURCE_ARTIFACT_BUILD_BASE_VERSION:-v3.7}"
 
 

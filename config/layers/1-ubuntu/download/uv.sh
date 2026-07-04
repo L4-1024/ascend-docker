@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-source "${PROJECT_ROOT}/config/artifacts/download-common.sh"
+source "${PROJECT_ROOT}/config/layers/common/download.sh"
 
 work_dir="$(mktemp -d)"
 trap 'rm -rf "${work_dir}"' EXIT

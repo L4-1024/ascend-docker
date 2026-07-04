@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-source "${PROJECT_ROOT}/config/artifacts/download-common.sh"
+source "${PROJECT_ROOT}/config/layers/common/download.sh"
 
 case "${CPU_ARCH}" in
   x86_64) rust_target="x86_64-unknown-linux-gnu" ;;

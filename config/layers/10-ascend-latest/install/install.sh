@@ -33,7 +33,8 @@ else
 fi
 
 # 生成最终 pip freeze
-/opt/mamba/bin/pip freeze > /opt/requirements/pip.txt
+mkdir -p /opt/pip
+/opt/mamba/bin/pip freeze > /opt/pip/pip.txt
 
 # 安装 smoke test 工具
 mkdir -p /opt/ascend-smoke /usr/local/bin

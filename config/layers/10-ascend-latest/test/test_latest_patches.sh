@@ -11,16 +11,16 @@ echo "--- pip check ---"
 $PYTHON -m pip check 2>&1 | head -10 || true
 
 # pip freeze baseline exists
-if [ -f "/opt/requirements/pip.txt" ]; then
+if [ -f "/opt/pip/pip.txt" ]; then
     echo "✅ pip freeze baseline exists"
-    echo "   baseline packages: $(wc -l < /opt/requirements/pip.txt)"
+    echo "   baseline packages: $(wc -l < /opt/pip/pip.txt)"
 else
     echo "⚠️  pip freeze baseline not found"
 fi
 
-if [ -f "/opt/requirements/pip.txt" ]; then
+if [ -f "/opt/pip/pip.txt" ]; then
     echo "✅ pip freeze final exists"
-    echo "   final packages: $(wc -l < /opt/requirements/pip.txt)"
+    echo "   final packages: $(wc -l < /opt/pip/pip.txt)"
 else
     echo "⚠️  pip freeze final not found"
 fi

@@ -3,7 +3,7 @@
 """Stage artifacts into versioned directories for Docker builds.
 
 Creates stage/{version}/{layer}/{arch}/ with:
-- install/ scripts copied from config/artifacts/<layer>/install/ (always overwrite)
+- install/ scripts copied from config/layers/<layer>/install/ (always overwrite)
 - package files hardlinked from cache/<artifact>/<version>/<arch>/ (zero disk space)
 
 Hardlinks share the same inode as source files, and Docker COPY treats them
@@ -36,7 +36,7 @@ logger = logging.getLogger(__name__)
 
 def get_build_version(project_root: str = PROJECT_ROOT) -> str:
     """Get the build version from global config."""
-    global_config_path = os.path.join(project_root, "config", "artifacts", "global-config.json")
+    global_config_path = os.path.join(project_root, "config", "global-config.json")
     if not os.path.exists(global_config_path):
         return "v4.1"
 
@@ -136,7 +136,7 @@ def _stage_install_scripts(
     project_root: str,
 ):
     """Copy install/ scripts to stage directory (always overwrite)."""
-    layer_src = os.path.join(project_root, "config", "artifacts", layer_name)
+    layer_src = os.path.join(project_root, "config", "layers", layer_name)
     install_src = os.path.join(layer_src, "install")
 
     if not os.path.isdir(install_src):
@@ -240,7 +240,7 @@ def _stage_requirements(
 ):
     """Copy requirements files to stage directory.
     
-    Copies config/artifacts/common/* and config/artifacts/<layer>/requirements/*
+    Copies config/layers/common/* and config/layers/<layer>/requirements/*
     into stage_dir/requirements/.
     """
     requirements_dst = os.path.join(stage_dir, "requirements")
@@ -249,7 +249,7 @@ def _stage_requirements(
     files_copied = 0
     
     # Copy common requirements
-    common_src = os.path.join(project_root, "config", "artifacts", "common")
+    common_src = os.path.join(project_root, "config", "layers", "common")
     if os.path.isdir(common_src):
         for filename in os.listdir(common_src):
             src_file = os.path.join(common_src, filename)
@@ -260,7 +260,7 @@ def _stage_requirements(
                 files_copied += 1
     
     # Copy layer-specific requirements
-    layer_src = os.path.join(project_root, "config", "artifacts", layer_name, "requirements")
+    layer_src = os.path.join(project_root, "config", "layers", layer_name, "requirements")
     if os.path.isdir(layer_src):
         for filename in os.listdir(layer_src):
             src_file = os.path.join(layer_src, filename)

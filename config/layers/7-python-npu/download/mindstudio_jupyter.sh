@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-source "${PROJECT_ROOT}/config/artifacts/download-common.sh"
+source "${PROJECT_ROOT}/config/layers/common/download.sh"
 
 wheel="mindstudio_insight_jupyterlab-${ARTIFACT_VERSION}-py3-none-linux_${CPU_ARCH}.whl"
 WHEEL="$wheel"

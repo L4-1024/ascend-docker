@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-source "${PROJECT_ROOT}/config/artifacts/download-common.sh"
+source "${PROJECT_ROOT}/config/layers/common/download.sh"
 
 cache_dir="${ARTIFACT_CACHE_DIR}"
 mkdir -p "$cache_dir"

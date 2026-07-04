@@ -227,7 +227,8 @@ Empty subdirectories keep a `.gitkeep` file so new scripts have a stable home.
 
       // Required `build_script`. Path under config/artifacts/.
       // Use <layer>/build/<script>.sh.
-      // The script runs inside dockerfiles/build-source-artifact.dockerfile.
+      // The script runs inside config/source-build/build-source-artifact.dockerfile
+      // (entrypoint: config/source-build/source-artifact-entrypoint.sh).
       // Input: cloned source tree.
       // Output: wheel files in /out.
       "build_script": "5-cann-torch/build/project.sh",
