@@ -8,7 +8,7 @@ set -euo pipefail
 export UV_PYTHON=/opt/mamba/bin/python
 
 STAGE_DIR="${STAGE_DIR:-/tmp/stage}"
-REQUIREMENTS_DIR="${REQUIREMENTS_DIR:-${STAGE_DIR}/requirements}"
+REQUIREMENTS_DIR="${REQUIREMENTS_DIR:-/tmp/requirements}"
 
 echo "=== Layer 7: Installing inference engines ==="
 
@@ -18,23 +18,50 @@ sglang_wheel=$(find "${STAGE_DIR}" -maxdepth 1 -name 'sglang-*.whl' | head -n 1)
 
 test -n "${sglang_wheel}"
 
-uv pip install "${STAGE_DIR}"/memfabric_zbal-*.whl --exclude "${exclude_file}" --no-cache-dir
-uv pip install "${STAGE_DIR}"/vllm_ascend-*.whl --exclude "${exclude_file}" --no-cache-dir
-uv pip install "${STAGE_DIR}"/mooncake_transfer_engine-*.whl --exclude "${exclude_file}" --no-cache-dir
+# 收集 wheel 文件到数组，避免 glob 模式未展开的问题
+inference_wheels=()
+for pattern in memfabric_zbal-*.whl vllm_ascend-*.whl mooncake_transfer_engine-*.whl; do
+    for wheel in "${STAGE_DIR}"/${pattern}; do
+        if [ -f "$wheel" ]; then
+            inference_wheels+=("$wheel")
+        fi
+    done
+done
+
+if [ ${#inference_wheels[@]} -gt 0 ]; then
+    uv pip install "${inference_wheels[@]}" --exclude "${exclude_file}" --no-cache-dir
+fi
+
 uv pip install "${sglang_wheel}[all_npu]" --exclude "${exclude_file}" --no-cache-dir
 
 # 验证 cache_dit 可用
 python -c 'import importlib.util; assert importlib.util.find_spec("cache_dit") is not None'
 
 # MindStudio Service Profiler
-if compgen -G "${STAGE_DIR}/mindstudio_service_profiler/*.whl" > /dev/null; then
-    uv pip install "${STAGE_DIR}"/mindstudio_service_profiler/*.whl \
-        --exclude "${exclude_file}" --no-cache-dir
+profiler_wheels=()
+for wheel in "${STAGE_DIR}"/mindstudio_service_profiler/*.whl; do
+    if [ -f "$wheel" ]; then
+        profiler_wheels+=("$wheel")
+    fi
+done
+
+if [ ${#profiler_wheels[@]} -gt 0 ]; then
+    uv pip install "${profiler_wheels[@]}" --exclude "${exclude_file}" --no-cache-dir
 fi
 
 # sgl-kernel-npu
-uv pip install "${STAGE_DIR}"/deep_ep*.whl "${STAGE_DIR}"/sgl_kernel_npu*.whl \
-    --exclude "${exclude_file}" --no-cache-dir
+kernel_wheels=()
+for pattern in deep_ep*.whl sgl_kernel_npu*.whl; do
+    for wheel in "${STAGE_DIR}"/${pattern}; do
+        if [ -f "$wheel" ]; then
+            kernel_wheels+=("$wheel")
+        fi
+    done
+done
+
+if [ ${#kernel_wheels[@]} -gt 0 ]; then
+    uv pip install "${kernel_wheels[@]}" --exclude "${exclude_file}" --no-cache-dir
+fi
 
 # 创建 deep_ep so 软链接
 cd "$(python -m pip show deep-ep | grep -E '^Location:' | awk '{print $2}')" && \

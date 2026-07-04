@@ -18,12 +18,25 @@ set +u
 source /usr/local/Ascend/ascend-toolkit/set_env.sh
 set -u
 
-mindspeed_mm_wheel=$(find "${STAGE_DIR}" -maxdepth 1 -name 'mindspeed_mm-*.whl' | head -n 1)
-uv pip install "${STAGE_DIR}"/mindspeed-*.whl "${mindspeed_mm_wheel}" "${STAGE_DIR}"/mindiesd-*.whl \
-    --no-deps --no-cache-dir
+# 使用 find 收集所有匹配的 wheel 文件
+training_wheels=()
+for pattern in mindspeed-*.whl mindspeed_mm-*.whl mindiesd-*.whl; do
+    while IFS= read -r -d '' wheel; do
+        training_wheels+=("$wheel")
+    done < <(find "${STAGE_DIR}" -maxdepth 1 -name "$pattern" -print0 2>/dev/null)
+done
+
+if [ ${#training_wheels[@]} -gt 0 ]; then
+    uv pip install "${training_wheels[@]}" --no-deps --no-cache-dir
+fi
+
 uv pip install portalocker==2.8.2 rich==13.7.1 xlsxwriter==3.2.0 openpyxl==3.1.5 --no-cache-dir
 uv cache clean
-rm -f "${STAGE_DIR}"/mindspeed-*.whl "${STAGE_DIR}"/mindspeed_mm-*.whl "${STAGE_DIR}"/mindiesd-*.whl
+
+# 清理已安装的 wheel
+for pattern in mindspeed-*.whl mindspeed_mm-*.whl mindiesd-*.whl; do
+    find "${STAGE_DIR}" -maxdepth 1 -name "$pattern" -delete 2>/dev/null || true
+done
 
 chmod 640 "/opt/mamba/lib/python${PYTHON_VERSION}/site-packages/mindiesd/plugin/libPTAExtensionOPS.so"
 
