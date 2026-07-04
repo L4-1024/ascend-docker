@@ -17,7 +17,6 @@ SHELL ["/bin/bash", "-c"]
 
 # --- 从 staging 拷贝安装脚本（层 10 无软件包，仅有 latest 补丁脚本） ---
 COPY stage/${BUILD_VERSION}/10-ascend-latest/${TARGETARCH}/ /tmp/stage/
-COPY stage/${BUILD_VERSION}/10-ascend-latest/${TARGETARCH}/requirements/* ${REQUIREMENTS_DIR}/
 RUN /tmp/stage/install/install.sh
 
 # 安装 smoke test 工具

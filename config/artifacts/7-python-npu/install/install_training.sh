@@ -7,7 +7,7 @@ set -euo pipefail
 export UV_PYTHON=/opt/mamba/bin/python
 
 STAGE_DIR="${STAGE_DIR:-/tmp/stage}"
-REQUIREMENTS_DIR="${REQUIREMENTS_DIR:-/tmp/requirements}"
+REQUIREMENTS_DIR="${REQUIREMENTS_DIR:-${STAGE_DIR}/requirements}"
 PYTHON_VERSION="${PYTHON_VERSION:?PYTHON_VERSION is required}"
 
 echo "=== Layer 7: Installing training frameworks (MindSpeed/MindIE) ==="

@@ -7,7 +7,7 @@ set -euo pipefail
 export UV_PYTHON=/opt/mamba/bin/python
 
 STAGE_DIR="${STAGE_DIR:-/tmp/stage}"
-REQUIREMENTS_DIR="${REQUIREMENTS_DIR:-/tmp/requirements}"
+REQUIREMENTS_DIR="${REQUIREMENTS_DIR:-${STAGE_DIR}/requirements}"
 
 echo "=== Layer 7: Installing NPU toolkit and inference base deps ==="
 

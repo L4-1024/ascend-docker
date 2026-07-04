@@ -3,7 +3,8 @@
 # 应用 latest.txt 中的版本更新 + 生成 pip freeze 基线
 set -euo pipefail
 
-REQUIREMENTS_DIR="${REQUIREMENTS_DIR:-/tmp/requirements}"
+STAGE_DIR="${STAGE_DIR:-/tmp/stage}"
+REQUIREMENTS_DIR="${REQUIREMENTS_DIR:-${STAGE_DIR}/requirements}"
 
 echo "=== Layer 10: Applying latest patches ==="
 
