@@ -1,7 +1,7 @@
 {
   "_comment": "Layer 1 Ubuntu 软件清单 - 定义所有软件的版本和获取方式",
   "uv": {
-    "version": "${UV_VERSION:-0.9.13}",
+    "version": "${UV_VERSION:-0.11.26}",
     "method": "download",
     "cache_reuse": "arch_bound",
     "description": "Python 包管理器",
@@ -16,7 +16,7 @@
     ]
   },
   "rustup": {
-    "version": "${RUSTUP_VERSION:-stable}",
+    "version": "${RUSTUP_VERSION:-1.29.0}",
     "method": "download",
     "cache_reuse": "arch_bound",
     "description": "Rust 工具链管理器",
@@ -32,7 +32,7 @@
     ]
   },
   "nodejs": {
-    "version": "${NODEJS_VERSION:-v22.22.0}",
+    "version": "${NODEJS_VERSION:-v24.18.0}",
     "method": "download",
     "cache_reuse": "arch_bound",
     "description": "Node.js 运行时",
@@ -46,6 +46,20 @@
     "output_files": [
       "bin/node",
       "bin/npm"
+    ]
+  },
+  "rtunnel": {
+    "version": "${RTUNNEL_VERSION:-v1.1.0}",
+    "method": "download",
+    "cache_reuse": "arch_bound",
+    "description": "反向隧道/代理工具",
+    "homepage": "https://github.com/Sarfflow/rtunnel",
+    "version_source": {
+      "type": "github_releases",
+      "repo": "Sarfflow/rtunnel"
+    },
+    "output_files": [
+      "rtunnel"
     ]
   }
 }

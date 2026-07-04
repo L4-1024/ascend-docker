@@ -14,5 +14,12 @@
     "source": {
       "url_template": "https://nodejs.org/dist/{version}/node-{version}-linux-{node_arch}.tar.xz"
     }
+  },
+  "rtunnel": {
+    "download_script": "1-ubuntu/download/rtunnel.sh",
+    "source": {
+      "base_url": "${RTUNNEL_DOWNLOAD_BASE_URL:-https://github.com/Sarfflow/rtunnel/releases/download}",
+      "url_template": "{download_base_url}/{version}/rtunnel-linux-{container_arch}.tar.gz"
+    }
   }
 }

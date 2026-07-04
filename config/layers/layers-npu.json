@@ -1,7 +1,7 @@
 [
     {
         "index": 5,
-        "name": "cann-torch",
+        "name": "ascend-cann-torch",
         "type": "npu",
         "release_image": false,
         "tag": "${DOCKER_TAG:-}",
@@ -13,18 +13,18 @@
     },
     {
         "index": 6,
-        "name": "python-base",
+        "name": "infer-deps",
         "type": "npu",
         "release_image": false,
         "tag": "${DOCKER_TAG:-}",
         "arg": {
             "PYTHON_VERSION": "${PYTHON_VERSION:-3.13}",
             "TORCH_VERSION": "${TORCH_VERSION:-2.11.0}",
-            "DIFFUSERS_VERSION": "${DIFFUSERS_VERSION:-0.38.0}",
-            "AUDIOTOOLS_VERSION": "${AUDIOTOOLS_VERSION:-latest}",
+            "DIFFUSERS_VERSION": "${DIFFUSERS_VERSION:-0.39.0}",
+            "AUDIOTOOLS_VERSION": "${AUDIOTOOLS_VERSION:-0.7.4}",
             "TORCHCODEC_VERSION": "${TORCHCODEC_VERSION:-0.11.1}",
-            "YUNCHANG_VERSION": "${YUNCHANG_VERSION:-latest}",
-            "VLLM_VERSION": "${VLLM_VERSION:-v0.21.0}",
+            "YUNCHANG_VERSION": "${YUNCHANG_VERSION:-0.6.4}",
+            "VLLM_VERSION": "${VLLM_VERSION:-v0.22.1}",
             "VLLM_OMNI_VERSION": "${VLLM_OMNI_VERSION:-v0.20.0}"
         },
         "base": {
@@ -35,7 +35,7 @@
     },
     {
         "index": 7,
-        "name": "python-npu",
+        "name": "ascend-infer-engines",
         "type": "npu",
         "release_image": false,
         "tag": "${DOCKER_TAG:-}",
@@ -50,34 +50,19 @@
     },
     {
         "index": 8,
-        "name": "git-source",
-        "type": "npu",
-        "release_image": false,
-        "tag": "${DOCKER_TAG:-}",
-        "arg": {
-            "PYTHON_VERSION": "${PYTHON_VERSION:-3.13}"
-        },
-        "base": {
-            "index": 7,
-            "tag": "${DOCKER_TAG:-}"
-        },
-        "device_variant": false
-    },
-    {
-        "index": 9,
         "name": "ascend-device",
         "type": "npu",
         "release_image": false,
         "tag": "${DOCKER_TAG:-}",
         "base": {
-            "index": 8,
+            "index": 7,
             "tag": "${DOCKER_TAG:-}"
         },
         "device_variant": true
     },
     {
-        "index": 10,
-        "name": "ascend-latest",
+        "index": 9,
+        "name": "ascend-release",
         "type": "npu",
         "release_image": true,
         "release": {
@@ -88,14 +73,14 @@
         },
         "contract": {
             "scope": "release_patch",
-            "heavy_build": false
+            "heavy_build": true
         },
         "tag": "${DOCKER_TAG:-}",
         "arg": {
             "PYTHON_VERSION": "${PYTHON_VERSION:-3.13}"
         },
         "base": {
-            "index": 9,
+            "index": 8,
             "tag": "${DOCKER_TAG:-}"
         },
         "device_variant": true

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-检查 config/artifacts/*/software.json 中各项目相对上游的最新版本。
+检查 config/layers/*/software.json 中各项目相对上游的最新版本。
 
 读取每个项目的 version_source 探针规格，拉取上游最新版本，与 software.json
 里 version 字段 `${VAR:-default}` 的 default（当前 pin 值）比对，产出：
@@ -32,7 +32,7 @@ import urllib.error
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-ARTIFACTS_DIR = REPO_ROOT / "config" / "artifacts"
+LAYERS_DIR = REPO_ROOT / "config" / "layers"
 REPORTS_DIR = REPO_ROOT / "reports"
 TIMEOUT = int(os.environ.get("HTTP_TIMEOUT", "15"))
 
@@ -239,7 +239,7 @@ def classify(pin: str | None, latest: str | None) -> str:
 
 def collect():
     rows = []
-    for sw_path in sorted(ARTIFACTS_DIR.glob("*/software.json")):
+    for sw_path in sorted(LAYERS_DIR.glob("*/software.json")):
         layer = sw_path.parent.name
         with open(sw_path, encoding="utf-8") as f:
             data = json.load(f)

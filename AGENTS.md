@@ -8,7 +8,7 @@ Build reproducible Ascend Docker images for A2, A3, and A5 devices with a layere
 
 The build system is intentionally two-phase and must be evaluated globally, not layer-by-layer in isolation:
 
-1. Host-side software cache preparation: `cache.sh` and the build preflight call `build_system/artifacts/manager.py`, which reads `config/artifacts/<layer>/download.json` and `build.json`, then downloads binary packages or prebuilds source wheels into normalized `cache/<artifact>/<version>/<TARGETARCH>/...` directories. This phase is where most network access, fragile source builds, and multi-task download acceleration belong. It must skip valid existing files, validate cached wheels/runfiles where possible, and fan out across architectures/devices only when the artifact `cache_reuse` requires it.
+1. Host-side software cache preparation: `cache.sh` and the build preflight call `build_system/artifacts/manager.py`, which reads `config/layers/<layer>/download/meta.json` and `build/meta.json`, then downloads binary packages or prebuilds source wheels into normalized `cache/<artifact>/<version>/<TARGETARCH>/...` directories. This phase is where most network access, fragile source builds, and multi-task download acceleration belong. It must skip valid existing files, validate cached wheels/runfiles where possible, and fan out across architectures/devices only when the artifact `cache_reuse` requires it.
 2. Docker image construction from the prepared software cache: Dockerfiles consume the prepared cache with `COPY cache/...` paths and use the same artifact version metadata as Docker build args. Image builds should not repeat heavyweight downloads, git clones, or source builds when a reusable artifact can be prepared first. Multi-arch and multi-device builds should maximize reuse of the same prepared artifact versions and the same shared image layers.
 
 The intended optimization direction is: move complex, slow, or network-heavy software acquisition/build work into the cache phase first; keep Docker layers focused on deterministic installation from local cache; reuse architecture-bound artifacts across A2/A3/A5; restrict device-bound artifacts to packages that truly differ by device; and preserve the same version source of truth between cache preparation and image construction. End-to-end build speed and stable multi-device reuse matter more than local simplifications inside one Dockerfile.
@@ -67,7 +67,7 @@ Keep changes focused on faster builds, smaller images, and maximum Docker layer 
 
 - `build_system/artifacts/manager.py` owns local package preparation under `cache/`; `cache.sh` is the operator entry point for warming, listing, or relocating that cache.
 - Cache phase should prepare heavyweight or fragile inputs first: CANN runfiles, uv/rustup/Node/Miniforge, CPU PyTorch wheels, `torch_npu`, MindStudio JupyterLab, triton-ascend, and source-built wheels such as onnxruntime-cann, torchvision_npu, torchcodec, yunchang, MindIE/MindSpeed, SGLang, vLLM, vLLM Ascend, and sgl-kernel-npu.
-- Treat `config/artifacts/<layer>/download.json` and `build.json` as the software/version source of truth. Docker build args such as `CANN_VERSION`, `TORCH_VERSION`, `TRITON_ASCEND_VERSION`, and source-wheel versions should be derived from artifact metadata instead of duplicated manually in layer JSON.
+- Treat `config/layers/<layer>/download/meta.json` and `build/meta.json` as the software/version source of truth. Docker build args such as `CANN_VERSION`, `TORCH_VERSION`, `TRITON_ASCEND_VERSION`, and source-wheel versions should be derived from artifact metadata instead of duplicated manually in layer JSON.
 - Artifact metadata `cache_reuse` controls fanout: `project_bound` once per project/version, `arch_bound` once per CPU/container architecture, and `device_bound` once per architecture/device. Do not make shared heavy artifacts device-bound without evidence; doing so multiplies work across A2/A3/A5 and breaks the cache-reuse goal.
 - During `./build.sh` execution, artifact preparation should operate on the already-deduplicated `(artifact, arch, device)` task set. Do not call a whole layer's prepare list when only one pending artifact is being warmed, because that rechecks/rebuilds unrelated heavy artifacts.
 - Use these Dockerfile inputs:
@@ -115,8 +115,8 @@ Keep changes focused on faster builds, smaller images, and maximum Docker layer 
 - `config/layers/common.json`, `config/layers/gpu.json`, `config/layers/npu.json`: common/GPU/NPU image chains and build args.
 - `config/manifests/devices.json`: NPU device metadata, CANN ops packages, SOC versions, release suffixes, and enabled flags.
 - `config/manifests/architecture.json`: shared architecture mapping between Docker `TARGETARCH` names and CPU package names.
-- `config/artifacts/global-config.json`: project_bound artifact defaults and software coordinates; per-layer artifact metadata lives under `config/artifacts/<index>-<name>/`.
-- `config/requirements/<layer>/*.txt`: Python dependency surfaces.
+- `config/global-config.json`: project_bound artifact defaults and software coordinates; per-layer artifact metadata lives under `config/layers/<index>-<name>/`.
+- `config/layers/<layer>/requirements/*.txt`: Python dependency surfaces.
 - `dockerfiles/*.dockerfile`: image layer definitions.
 
 ## Testing And Verification

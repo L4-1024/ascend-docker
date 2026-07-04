@@ -1,0 +1,11 @@
+{
+  "torchvision_npu": {
+    "repo": {
+      "url": "https://gitcode.com/Ascend/vision.git"
+    },
+    "build_script": "5-ascend-cann-torch/build/torchvision_npu.sh",
+    "host_context_artifacts": [
+      "torch_npu"
+    ]
+  }
+}

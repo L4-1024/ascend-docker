@@ -1,0 +1,17 @@
+{
+  "_comment": "Layer 2 Python 软件清单",
+  "miniforge": {
+    "version": "${MINIFORGE_VERSION:-26.3.2-3}",
+    "method": "download",
+    "cache_reuse": "arch_bound",
+    "description": "Conda/Mamba 发行版",
+    "homepage": "https://github.com/conda-forge/miniforge",
+    "version_source": {
+      "type": "github_releases",
+      "repo": "conda-forge/miniforge"
+    },
+    "output_files": [
+      "Miniforge3-Linux-{container_arch}.sh"
+    ]
+  }
+}

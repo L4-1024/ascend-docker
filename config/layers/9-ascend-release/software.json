@@ -1,0 +1,5 @@
+{
+    "_comment": "Layer 9 Ascend-Release 软件清单（发布补丁层 + workspace 仓库安装）",
+
+    "_note": "此层无额外预构建软件：1) 安装 workspace 仓库（克隆 + editable install，原层8合入）；2) 应用 latest.txt 版本更新 + 生成 pip freeze 基线"
+}

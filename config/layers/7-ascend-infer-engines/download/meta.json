@@ -1,0 +1,20 @@
+{
+  "mindstudio_jupyter": {
+    "method": "url",
+    "version": "${MINDSTUDIO_JUPYTER_VERSION:-8.2.1}",
+    "cache_reuse": "arch_bound",
+    "download_script": "7-ascend-infer-engines/download/mindstudio_jupyter.sh",
+    "source": {
+      "url_template": "https://ascend-repo.obs.cn-east-2.myhuaweicloud.com/MindStudio/MindStudio%208.2.RC1/mindstudio_insight_jupyterlab-{version}-py3-none-linux_{cpu_arch}.whl?response-content-type=application/octet-stream"
+    }
+  },
+  "triton_ascend": {
+    "method": "url",
+    "version": "${TRITON_ASCEND_VERSION:-3.2.1}",
+    "cache_reuse": "arch_bound",
+    "download_script": "7-ascend-infer-engines/download/triton_ascend.sh",
+    "source": {
+      "url_template": "https://mirrors.huaweicloud.com/ascend/repos/pypi/triton-ascend/triton_ascend-{version}-cp313-cp313-manylinux_2_27_{cpu_arch}.manylinux_2_28_{cpu_arch}.whl"
+    }
+  }
+}

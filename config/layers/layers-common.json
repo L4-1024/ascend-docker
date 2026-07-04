@@ -9,7 +9,7 @@
     },
     {
         "index": 2,
-        "name": "python",
+        "name": "python-runtime",
         "type": "common",
         "release_image": false,
         "tag": "${DOCKER_TAG:-}",
@@ -23,7 +23,7 @@
     },
     {
         "index": 3,
-        "name": "node",
+        "name": "node-toolkit",
         "type": "common",
         "release_image": false,
         "tag": "${DOCKER_TAG:-}",

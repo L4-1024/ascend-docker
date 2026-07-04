@@ -1,0 +1,178 @@
+{
+  "_comment": "Layer 7 Python-NPU 软件清单",
+  "mindstudio_jupyter": {
+    "version": "${MINDSTUDIO_JUPYTER_VERSION:-8.2.1}",
+    "method": "download",
+    "cache_reuse": "arch_bound",
+    "description": "MindStudio JupyterLab",
+    "homepage": "https://www.hiascend.com/software/mindstudio",
+    "version_source": {
+      "type": "manual",
+      "note": "MindStudio 发布版见 hiascend / OBS，匿名不可列举"
+    },
+    "output_files": [
+      "mindstudio_insight_jupyterlab-{version}-py3-none-linux_{cpu_arch}.whl"
+    ]
+  },
+  "triton_ascend": {
+    "version": "${TRITON_ASCEND_VERSION:-3.2.1}",
+    "method": "download",
+    "cache_reuse": "arch_bound",
+    "description": "Triton Ascend 后端",
+    "homepage": "https://gitee.com/ascend/triton-ascend",
+    "version_source": {
+      "type": "manual",
+      "note": "wheel 发布在 huaweicloud pypi 镜像，gitee 标签不完整"
+    },
+    "output_files": [
+      "triton_ascend-{version}-cp313-cp313-manylinux_2_27_{cpu_arch}.manylinux_2_28_{cpu_arch}.whl"
+    ]
+  },
+  "onnxruntime_cann": {
+    "version": "${ONNXRUNTIME_CANN_VERSION:-1.27.0}",
+    "method": "build",
+    "cache_reuse": "arch_bound",
+    "description": "ONNX Runtime CANN 后端",
+    "homepage": "https://github.com/microsoft/onnxruntime",
+    "version_source": {
+      "type": "github_releases",
+      "repo": "microsoft/onnxruntime",
+      "strip_prefix": "v"
+    },
+    "output_files": [
+      "onnxruntime_cann-*.whl"
+    ]
+  },
+  "mindie_sd": {
+    "version": "${MINDIE_VERSION:-v3.0.0}",
+    "method": "build",
+    "cache_reuse": "arch_bound",
+    "description": "MindIE 推理引擎",
+    "homepage": "https://gitcode.com/Ascend/MindIE-SD",
+    "version_source": {
+      "type": "gitcode_tags",
+      "repo": "Ascend/MindIE-SD"
+    },
+    "output_files": [
+      "mindiesd-*.whl"
+    ]
+  },
+  "mindspeed": {
+    "version": "${MINDSPEED_CORE_VERSION:-26.0.0_core_r0.12.1}",
+    "method": "build",
+    "cache_reuse": "project_bound",
+    "description": "MindSpeed 训练加速",
+    "homepage": "https://gitee.com/ascend/MindSpeed",
+    "version_source": {
+      "type": "manual",
+      "note": "产品版本(26.0.0_core_r0.12.1)与 git tag(v2.3.0_core_r0.12.1)体系不同，见 gitcode Ascend/MindSpeed"
+    },
+    "output_files": [
+      "mindspeed-*.whl"
+    ]
+  },
+  "mindspeed_mm": {
+    "version": "${MINDSPEED_VERSION:-v26.0.0}",
+    "method": "build",
+    "cache_reuse": "project_bound",
+    "description": "MindSpeed 多模态",
+    "homepage": "https://gitee.com/ascend/MindSpeed-MM",
+    "version_source": {
+      "type": "gitcode_tags",
+      "repo": "Ascend/MindSpeed-MM",
+      "strip_prefix": "v"
+    },
+    "output_files": [
+      "mindspeed_mm-*.whl"
+    ]
+  },
+  "sgl_kernel_npu": {
+    "version": "${SGL_KERNEL_NPU_VERSION:-2026.7.0}",
+    "method": "build",
+    "cache_reuse": "arch_bound",
+    "description": "SGLang NPU 内核",
+    "homepage": "https://github.com/sgl-project/sgl-kernel-npu",
+    "version_source": {
+      "type": "github_tags",
+      "repo": "sgl-project/sgl-kernel-npu"
+    },
+    "output_files": [
+      "deep_ep*.whl",
+      "sgl_kernel_npu*.whl"
+    ]
+  },
+  "sglang": {
+    "version": "${SGLANG_VERSION:-v0.5.14}",
+    "method": "build",
+    "cache_reuse": "project_bound",
+    "description": "SGLang 推理引擎",
+    "homepage": "https://github.com/sgl-project/sglang",
+    "version_source": {
+      "type": "github_releases",
+      "repo": "sgl-project/sglang",
+      "strip_prefix": "v"
+    },
+    "output_files": [
+      "sglang-*.whl"
+    ]
+  },
+  "vllm_ascend": {
+    "version": "${VLLM_ASCEND_VERSION:-v0.22.1rc1}",
+    "method": "build",
+    "cache_reuse": "device_bound",
+    "description": "vLLM Ascend 后端",
+    "homepage": "https://github.com/vllm-project/vllm-ascend",
+    "version_source": {
+      "type": "github_releases",
+      "repo": "vllm-project/vllm-ascend",
+      "strip_prefix": "v",
+      "include_prerelease": true
+    },
+    "output_files": [
+      "vllm_ascend-*.whl"
+    ]
+  },
+  "memfabric_zbal": {
+    "version": "${MEMFABRIC_ZBAL_VERSION:-1.1.2}",
+    "method": "build",
+    "cache_reuse": "arch_bound",
+    "description": "内存缓存",
+    "homepage": "https://gitcode.com/Ascend/memfabric_hybrid",
+    "version_source": {
+      "type": "gitcode_tags",
+      "repo": "Ascend/memfabric_hybrid"
+    },
+    "output_files": [
+      "memfabric_zbal-*.whl"
+    ]
+  },
+  "mindstudio_service_profiler": {
+    "version": "${MINDSTUDIO_SERVICE_PROFILER_VERSION:-latest}",
+    "method": "build",
+    "cache_reuse": "arch_bound",
+    "description": "MindStudio 性能分析器",
+    "homepage": "https://www.hiascend.com/software/mindstudio",
+    "version_source": {
+      "type": "manual",
+      "note": "社区 fork (gitcode tt0cool)，版本随 MindStudio 26.0.0"
+    },
+    "output_files": [
+      "*.whl"
+    ]
+  },
+  "mooncake": {
+    "version": "${MOONCAKE_VERSION:-v0.3.8.post1}",
+    "method": "build",
+    "cache_reuse": "arch_bound",
+    "description": "Mooncake 传输引擎",
+    "homepage": "https://github.com/kvcache-ai/Mooncake",
+    "version_source": {
+      "type": "github_releases",
+      "repo": "kvcache-ai/Mooncake",
+      "strip_prefix": "v"
+    },
+    "output_files": [
+      "mooncake_transfer_engine-*.whl"
+    ]
+  }
+}

@@ -237,25 +237,23 @@ cd ascend-docker
 | `npu` | 全部 npu 镜像 (1,2,4,5,6,7,8,9,10) |
 | `release` | 基于当前版本镜像显式发布 a2/a3/a5 的 `latest` 元数据 |
 
-构建图按场景从 `config/layers/common.json`、`gpu.json`、`npu.json` 组合生成，`gpu` / `npu` 公共目标最终层由对应场景的发布层或最高层推导；完整依赖链由各层的 `base.index` 推导。设备和架构元数据集中在 `config/manifests/`。NPU 链路中第 4-7 层保持设备无关，第 8 层开始按设备分叉安装 CANN ops，9-10 层继续按设备构建推理基线和最终发布补丁。下载元数据和源码产物缓存元数据按 Dockerfile 层拆分在 `config/artifacts/<layer>/download.json` 与 `build.json`，每层需要提前缓存的软件列表也从这两份元数据自动推导；全局配置在 `config/artifacts/global-config.json`。架构映射由 `config/manifests/architecture.json` 提供。第 10 层基于第 9 层做轻量 release patch，用于快速落入日常遗漏的软件依赖，并按 `config/layers/npu.json` 发布 `ascend-{device}-ubuntu:${GLOBAL_TAG}`。
+构建图按场景从 `config/layers/layers-common.json`、`layers-gpu.json`、`layers-npu.json` 组合生成，`gpu` / `npu` 公共目标最终层由对应场景的发布层或最高层推导；完整依赖链由各层的 `base.index` 推导。设备和架构元数据集中在 `config/manifests/`。NPU 链路中第 5-7 层保持设备无关，第 8 层开始按设备分叉安装 CANN ops，第 9 层继续按设备构建最终发布层。下载元数据和源码产物缓存元数据按 Dockerfile 层拆分在 `config/layers/<layer>/download/meta.json` 与 `build/meta.json`，每层需要提前缓存的软件列表也从这两份元数据自动推导；全局配置在 `config/global-config.json`。架构映射由 `config/manifests/architecture.json` 提供。第 9 层是发布层，做 release patch + workspace 仓库安装 + pip freeze，并按 `config/layers/layers-npu.json` 发布 `ascend-{device}-ubuntu:${GLOBAL_TAG}`。
 
 `release` 是独立发布动作，不会构建镜像层。执行 `./build.sh release --dry-run` 可查看将要移动的 a2/a3/a5 源镜像和 `latest` 目标；确认当前版本镜像完整后执行 `./build.sh release`，通过 `docker buildx imagetools create` 将 `latest` 指向当前 `GLOBAL_TAG`。
 
-当前 artifact 到 1-10 层的映射如下，来源是 `config/artifacts/<layer>/download.json` 和 `build.json`：
+当前 artifact 到 1-9 层的映射如下，来源是 `config/layers/<layer>/download/meta.json` 和 `build/meta.json`：
 
 | 层 | Dockerfile | prepare artifacts |
 | --- | --- | --- |
 | 1 | `1-ubuntu.dockerfile` | `uv`, `rustup`, `nodejs` |
-| 2 | `2-python.dockerfile` | `miniforge` |
-| 3 | `3-node.dockerfile` | 无 |
-| 4 | `4-cuda-torch.dockerfile` | `audiotools` |
-| 5 | `5-cann-torch.dockerfile` | `cann_common`, `torch`, `torchvision`, `torchaudio`, `diffusers`, `mindstudio_jupyter`, `torch_npu`, `triton_ascend`, `onnxruntime_cann`, `torchvision_npu`, `torchcodec`, `yunchang`, `audiotools` |
-| 6 | `6-python-base.dockerfile` | 无 |
-| 7 | `7-python-npu.dockerfile` | `mindie_sd`, `mindspeed`, `mindspeed_mm`, `sgl_kernel_npu`, `sglang`, `vllm`, `vllm_ascend`, `memfabric_zbal`, `mindstudio_service_profiler`, `mooncake`, `vllm_omni` |
-| 8 | `8-git-source.dockerfile` | 无 |
-| 9 | `9-ascend-device.dockerfile` | `cann_device_ops` |
-
-| 10 | `10-ascend-latest.dockerfile` | 无 |
+| 2 | `2-python-runtime.dockerfile` | `miniforge` |
+| 3 | `3-node-toolkit.dockerfile` | 无 |
+| 4 | `4-nvidia-cuda-torch.dockerfile` | `torch_cuda`, `torchvision_cuda`, `torchaudio_cuda` |
+| 5 | `5-ascend-cann-torch.dockerfile` | `cann_common`, `torch_npu`, `torch`, `torchvision`, `torchaudio`, `torchvision_npu` |
+| 6 | `6-infer-deps.dockerfile` | `diffusers`, `torchcodec`, `audiotools`, `yunchang`, `vllm`, `vllm_omni` |
+| 7 | `7-ascend-infer-engines.dockerfile` | `mindstudio_jupyter`, `triton_ascend`, `mindie_sd`, `mindspeed`, `mindspeed_mm`, `sgl_kernel_npu`, `sglang`, `vllm_ascend`, `memfabric_zbal`, `mindstudio_service_profiler`, `mooncake`, `onnxruntime_cann` |
+| 8 | `8-ascend-device.dockerfile` | `cann_device_ops` |
+| 9 | `9-ascend-release.dockerfile` | 无 |
 
 ## 目录结构
 

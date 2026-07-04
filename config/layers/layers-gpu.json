@@ -1,7 +1,7 @@
 [
     {
         "index": 4,
-        "name": "cuda-torch",
+        "name": "nvidia-cuda-torch",
         "type": "gpu",
         "release_image": false,
         "tag": "${DOCKER_TAG:-}",

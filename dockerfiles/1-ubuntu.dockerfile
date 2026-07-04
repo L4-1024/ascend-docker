@@ -13,6 +13,7 @@ ARG TARGETARCH  # Docker Buildx自动注入的架构变量,值为amd64/arm64等
 ARG UV_VERSION=place_holder \
     RUSTUP_VERSION=stable \
     NODEJS_VERSION=v22.22.0 \
+    RTUNNEL_VERSION=v1.1.0 \
     DEST_IMAGE=place_holder \
     AUTHOR=place_holder
 
@@ -121,6 +122,8 @@ COPY cache/rustup/${RUSTUP_VERSION}/${TARGETARCH}/rust/ /usr/share/rust/
 COPY cache/uv/${UV_VERSION}/${TARGETARCH}/ /usr/local/bin/
 # 复制构建脚本按 TARGETARCH 预处理好的 Node.js 工具文件
 COPY cache/nodejs/${NODEJS_VERSION}/${TARGETARCH}/ /usr/share/node-linux-${TARGETARCH}
+# 复制构建脚本按 TARGETARCH 预处理好的 rtunnel 反向隧道工具
+COPY cache/rtunnel/${RTUNNEL_VERSION}/${TARGETARCH}/rtunnel /usr/local/bin/
 ENV CARGO_HOME=/usr/share/rust/cargo \
     CARGO_REGISTRIES_CRATES_IO_PROTOCOL=sparse \
     PATH=$PATH:/usr/share/node-linux-${TARGETARCH}/bin:/usr/share/rust/bin
@@ -187,7 +190,7 @@ ENTRYPOINT ["/usr/local/bin/start.sh"]
 CMD ["/bin/bash"]
 
 # 拷贝本层 smoke test 脚本
-COPY config/artifacts/1-ubuntu/test/ /opt/smoke-tests/1-ubuntu/
+COPY config/layers/1-ubuntu/test/ /opt/smoke-tests/1-ubuntu/
 
 LABEL name="${DEST_IMAGE}" \
       authors="${AUTHOR}"
