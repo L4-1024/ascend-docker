@@ -14,9 +14,9 @@ RUN cp -a /opt/mamba /opt/mamba-snapshot
 # --- 从 staging 拷贝所有脚本和软件包 ---
 COPY stage/${BUILD_VERSION}/6-python-base/${TARGETARCH}/ /tmp/stage/
 
-RUN /tmp/stage/install/install_vllm.sh && \ 
-    /tmp/stage/install/install_deps.sh && \
-    /tmp/stage/install/install_multi_version.sh
+RUN /tmp/stage/install/install_vllm.sh && \
+    /tmp/stage/install/install_common_deps.sh && \
+    /tmp/stage/install/install_alt_versions.sh
 
 # 提取增量文件（相比 base image 的 /opt/mamba）
 RUN rsync -a --compare-dest=/opt/mamba-snapshot/ /opt/mamba/ /opt/mamba-delta/ && \
@@ -33,7 +33,7 @@ ARG TARGETARCH DEST_IMAGE=place_holder \
 
 # 复制更新后的 mamba base 环境
 COPY --from=installer /opt/mamba-delta /opt/mamba
-COPY --from=installer /opt/pip/multi-version /opt/pip/multi-version
+COPY --from=installer /opt/pip/alt-versions /opt/pip/alt-versions
 
 # 在 workspace 下保留常用推理软件入口
 RUN set -eux; \

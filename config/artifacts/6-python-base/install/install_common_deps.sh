@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # software: torchcodec, yunchang, audiotools, diffusers
-# 先安装 staging wheel，再安装通用 Python 依赖 (all-layer.txt)
+# 安装共享通用 Python 依赖到 mamba 主环境：先装 staging wheel，再装 all-layer.txt
 set -euo pipefail
 
 # uv 不会自动识别 conda base 环境，显式指定 mamba 解释器作为安装目标
@@ -9,7 +9,7 @@ export UV_PYTHON=/opt/mamba/bin/python
 STAGE_DIR="${STAGE_DIR:-/tmp/stage}"
 REQUIREMENTS_DIR="${REQUIREMENTS_DIR:-${STAGE_DIR}/requirements}"
 
-echo "=== Layer 6: Installing CPU PyTorch and general Python deps ==="
+echo "=== Layer 6: Installing CPU PyTorch and common Python deps ==="
 
 # --- 先安装 staging wheel（torchcodec, yunchang, audiotools, diffusers） ---
 shopt -s nullglob
@@ -33,4 +33,4 @@ uv pip install -r "${REQUIREMENTS_DIR}/all-layer.txt" \
     --no-cache-dir
 uv cache clean
 
-echo "=== Layer 6: CPU PyTorch + general Python deps installation complete ==="
+echo "=== Layer 6: CPU PyTorch + common Python deps installation complete ==="

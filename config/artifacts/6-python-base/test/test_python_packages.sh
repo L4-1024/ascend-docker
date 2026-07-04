@@ -32,12 +32,12 @@ if failed:
     exit(1)
 "
 
-# multi-version packages
-if [ -d "/opt/pip/multi-version" ]; then
-    echo "✅ multi-version directory exists"
-    ls /opt/pip/multi-version/ | head -5
+# alternate (side-by-side) version packages
+if [ -d "/opt/pip/alt-versions" ]; then
+    echo "✅ alt-versions directory exists"
+    ls /opt/pip/alt-versions/ | head -5
 else
-    echo "⚠️  multi-version directory not found (may be empty)"
+    echo "⚠️  alt-versions directory not found (may be empty)"
 fi
 
 echo "=== Layer 6: General Python packages OK ==="

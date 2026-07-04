@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# software: sglang, vllm_ascend, memfabric_zbal, mooncake (transfer engine),
+# software: mindiesd, sglang, vllm_ascend, memfabric_zbal, mooncake (transfer engine),
 #           sgl_kernel_npu, mindstudio_service_profiler
 # 安装推理引擎 + 兼容性补丁 + pip check 验证
 set -euo pipefail
@@ -9,10 +9,24 @@ export UV_PYTHON=/opt/mamba/bin/python
 
 STAGE_DIR="${STAGE_DIR:-/tmp/stage}"
 REQUIREMENTS_DIR="${REQUIREMENTS_DIR:-/tmp/requirements}"
+PYTHON_VERSION="${PYTHON_VERSION:?PYTHON_VERSION is required}"
 
 echo "=== Layer 7: Installing inference engines ==="
 
-# --- 推理引擎安装 ---
+# --- MindIE-SD (Stable Diffusion 推理引擎) ---
+export LD_LIBRARY_PATH=/usr/local/Ascend/driver/:$LD_LIBRARY_PATH
+export LD_LIBRARY_PATH=/usr/local/Ascend/driver/lib64/driver/:$LD_LIBRARY_PATH
+set +u
+source /usr/local/Ascend/ascend-toolkit/set_env.sh
+set -u
+
+mindiesd_wheel=$(find "${STAGE_DIR}" -maxdepth 1 -name 'mindiesd-*.whl' | head -n 1 || true)
+if [ -n "${mindiesd_wheel}" ]; then
+    uv pip install "${mindiesd_wheel}" --no-deps --no-cache-dir
+    chmod 640 "/opt/mamba/lib/python${PYTHON_VERSION}/site-packages/mindiesd/plugin/libPTAExtensionOPS.so"
+fi
+
+# --- 其他推理引擎 ---
 exclude_file="${REQUIREMENTS_DIR}/exclude.txt"
 sglang_wheel=$(find "${STAGE_DIR}" -maxdepth 1 -name 'sglang-*.whl' | head -n 1)
 

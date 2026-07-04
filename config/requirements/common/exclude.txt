@@ -79,10 +79,10 @@ torch-npu
 # Triton is controlled by the inference layer or excluded where incompatible with Ascend.
 triton
 
-# NumPy version is controlled by the base NPU requirements or multi-version export path.
+# NumPy version is controlled by the base NPU requirements or alt-versions export path.
 numpy
 
-# Transformers version is controlled by the base NPU requirements or multi-version export path.
+# Transformers version is controlled by the base NPU requirements or alt-versions export path.
 transformers
 
 # Diffusers is installed explicitly where needed and should not be upgraded implicitly by editable source installs.

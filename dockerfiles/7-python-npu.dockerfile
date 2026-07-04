@@ -24,7 +24,7 @@ RUN cp -a /opt/mamba /opt/mamba-snapshot
 # --- 从 staging 拷贝所有脚本和软件包 ---
 COPY stage/${BUILD_VERSION}/7-python-npu/${TARGETARCH}/ /tmp/stage/
 RUN \
-    PYTHON_VERSION=${PYTHON_VERSION} /tmp/stage/install/install_training.sh && \
+    PYTHON_VERSION=${PYTHON_VERSION} /tmp/stage/install/install_mindspeed.sh && \
     PYTHON_VERSION=${PYTHON_VERSION} /tmp/stage/install/install_toolkit.sh && \
     /tmp/stage/install/install_inference.sh
 
