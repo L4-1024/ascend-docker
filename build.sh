@@ -34,6 +34,7 @@ print_help() {
     echo "  --no-parallel                禁用并行构建模式，使用串行构建"
     echo "  -w, --workers WORKERS        并行构建的最大工作线程数，默认为2；全设备发布构建建议设置为4"
     echo "  --dry-run                    只输出构建计划，不下载依赖且不执行 docker build"
+    echo "  --list-images, --list        只列出本次会产出的镜像清单（不构建）；加 --exists 标注已存在状态"
     echo "  --force                      即使目标镜像已存在也强制重新构建"
     echo "  --skip-cache                 跳过 Phase 1 缓存准备（假设缓存已就绪）"
     echo "  --skip-stage                 跳过 Phase 2 staging（假设 stage 已就绪）"
@@ -102,10 +103,12 @@ device="all"
 skip_cache=0
 skip_stage=0
 dry_run=0
+list_images=0
 
 for arg in "$@"; do
     case "$arg" in
         --dry-run) dry_run=1 ;;
+        --list-images|--list) list_images=1 ;;
         --skip-cache) skip_cache=1 ;;
         --skip-stage) skip_stage=1 ;;
     esac
@@ -256,7 +259,10 @@ EOF
     docker buildx use "$builder_name" >/dev/null 2>&1 || true
 }
 
-ensure_multi_node_builder
+# list-images 是纯查询，不需要 buildx builder / ARM 节点
+if [ "$list_images" -eq 0 ]; then
+    ensure_multi_node_builder
+fi
 
 # ── Prepare cache directory ───────────────────────────────────────
 cache_dir="${ASCEND_ARTIFACT_CACHE_DIR:-$PROJECT_ROOT/cache}"
@@ -265,7 +271,7 @@ export ASCEND_ARTIFACT_CACHE_DIR="$(cd "$cache_dir" && pwd)"
 
 
 # ── Phase 1: Cache preparation ───────────────────────────────────
-if [ "$skip_cache" -eq 0 ] && [ "$dry_run" -eq 0 ]; then
+if [ "$skip_cache" -eq 0 ] && [ "$dry_run" -eq 0 ] && [ "$list_images" -eq 0 ]; then
     echo "============================================================"
     echo "Phase 1/3: Preparing artifact cache"
     echo "============================================================"
@@ -289,7 +295,7 @@ if [ "$skip_cache" -eq 0 ] && [ "$dry_run" -eq 0 ]; then
 fi
 
 # ── Phase 2: Staging (hardlinks into stage) ────────────────
-if [ "$skip_stage" -eq 0 ] && [ "$dry_run" -eq 0 ]; then
+if [ "$skip_stage" -eq 0 ] && [ "$dry_run" -eq 0 ] && [ "$list_images" -eq 0 ]; then
     echo "============================================================"
     echo "Phase 2/3: Staging artifacts into stage/"
     echo "============================================================"
@@ -321,9 +327,11 @@ fi
 # 无需事后 docker exec 配置(远程节点容器本机不可见, 旧方式触达不到)。
 
 # ── Phase 3: Docker build ────────────────────────────────────────
-echo "============================================================"
-echo "Phase 3/3: Building Docker images"
-echo "============================================================"
+if [ "$list_images" -eq 0 ]; then
+    echo "============================================================"
+    echo "Phase 3/3: Building Docker images"
+    echo "============================================================"
+fi
 
 # Filter out build.sh-only flags before forwarding to Python build CLI
 build_args=()
