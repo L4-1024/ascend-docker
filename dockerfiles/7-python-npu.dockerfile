@@ -9,7 +9,6 @@ FROM ${BASE_IMAGE} AS installer
 ARG TARGETARCH
 ARG BUILD_VERSION=place_holder
 ARG PYTHON_VERSION=place_holder
-ARG DEVICE=place_holder
 
 ARG thirdparty_dir=/usr/local/Ascend/thirdparty
 RUN mkdir -p $thirdparty_dir
@@ -24,9 +23,12 @@ RUN cp -a /opt/mamba /opt/mamba-snapshot
 # --- 从 staging 拷贝所有脚本和软件包 ---
 COPY stage/${BUILD_VERSION}/7-python-npu/${TARGETARCH}/ /tmp/stage/
 RUN \
-    PYTHON_VERSION=${PYTHON_VERSION} /tmp/stage/install/install_mindspeed.sh && \
-    PYTHON_VERSION=${PYTHON_VERSION} /tmp/stage/install/install_toolkit.sh && \
-    /tmp/stage/install/install_inference.sh
+    /tmp/stage/install/01-mindspeed-training.sh && \
+    /tmp/stage/install/02-npu-toolkit-base-deps.sh && \
+    /tmp/stage/install/03-mooncake-transfer-engine.sh && \
+    /tmp/stage/install/04-memfabric-vllm-ascend.sh && \
+    /tmp/stage/install/05-sglang-kernel-extension.sh && \
+    /tmp/stage/install/06-mindiesd-profiler-pipcheck.sh
 
 # 提取增量文件（相比 base image 的 /opt/mamba）
 RUN rsync -a --compare-dest=/opt/mamba-snapshot/ /opt/mamba/ /opt/mamba-delta/ && \
@@ -47,7 +49,8 @@ COPY --from=installer /opt/mamba-delta /opt/mamba
 # Mooncake native libraries
 COPY --from=installer /usr/local/lib/libmooncake* /usr/local/lib/
 COPY --from=installer /usr/local/include/mooncake /usr/local/include/mooncake
-RUN ldconfig && rm -f /usr/local/lib/.mooncake-lib-placeholder
+RUN rm -f /usr/local/lib/.mooncake-lib-placeholder /usr/local/lib/libmooncake-no-native.so && \
+    if ls /usr/local/lib/libmooncake*.so* >/dev/null 2>&1; then ldconfig; fi
 
 ## 在 workspace 下保留常用推理软件入口
 RUN set -eux; \
@@ -55,18 +58,21 @@ RUN set -eux; \
     link_site_package() { \
         package_path="${site_packages}/$1"; \
         workspace_path="$2"; \
-        test -e "${package_path}"; \
+        if [ ! -e "${package_path}" ]; then \
+            echo "WARN: ${package_path} not found, skipping symlink"; \
+            return 0; \
+        fi; \
         rm -rf "${workspace_path}"; \
         ln -s "${package_path}" "${workspace_path}"; \
         test "$(readlink "${workspace_path}")" = "${package_path}"; \
     }; \
     mkdir -p "${WORKSPACE}" "${WORKSPACE}/sgl-kernel-npu"; \
-    link_site_package vllm_ascend "${WORKSPACE}/vllm-ascend"; \
     link_site_package sglang "${WORKSPACE}/sglang"; \
-    link_site_package mooncake "${WORKSPACE}/mooncake"; \
-    link_site_package ms_service_profiler "${WORKSPACE}/mindstudio_service_profiler"; \
     link_site_package deep_ep "${WORKSPACE}/sgl-kernel-npu/deep_ep"; \
-    link_site_package sgl_kernel_npu "${WORKSPACE}/sgl-kernel-npu/sgl_kernel_npu"
+    link_site_package sgl_kernel_npu "${WORKSPACE}/sgl-kernel-npu/sgl_kernel_npu" \
+    link_site_package vllm_ascend "${WORKSPACE}/vllm-ascend"; \
+    link_site_package mooncake "${WORKSPACE}/mooncake"; \
+    link_site_package ms_service_profiler "${WORKSPACE}/mindstudio_service_profiler"; 
 
 COPY config/artifacts/7-python-npu/test/ /opt/smoke-tests/7-python-npu/
 

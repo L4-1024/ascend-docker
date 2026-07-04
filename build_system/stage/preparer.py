@@ -240,37 +240,34 @@ def _stage_requirements(
 ):
     """Copy requirements files to stage directory.
     
-    Copies config/requirements/common/* and config/requirements/<layer>/* 
+    Copies config/artifacts/common/* and config/artifacts/<layer>/requirements/*
     into stage_dir/requirements/.
     """
-    # Extract layer index from layer_name (e.g., "6-python-base" -> "6")
-    layer_idx = layer_name.split("-")[0]
-    
     requirements_dst = os.path.join(stage_dir, "requirements")
     os.makedirs(requirements_dst, exist_ok=True)
     
     files_copied = 0
     
     # Copy common requirements
-    common_src = os.path.join(project_root, "config", "requirements", "common")
+    common_src = os.path.join(project_root, "config", "artifacts", "common")
     if os.path.isdir(common_src):
         for filename in os.listdir(common_src):
             src_file = os.path.join(common_src, filename)
             if os.path.isfile(src_file):
                 dst_file = os.path.join(requirements_dst, filename)
                 shutil.copy2(src_file, dst_file)
-                logger.info("  Staged requirements/common/%s (copy)", filename)
+                logger.info("  Staged artifacts/common/%s (copy)", filename)
                 files_copied += 1
     
     # Copy layer-specific requirements
-    layer_src = os.path.join(project_root, "config", "requirements", layer_name)
+    layer_src = os.path.join(project_root, "config", "artifacts", layer_name, "requirements")
     if os.path.isdir(layer_src):
         for filename in os.listdir(layer_src):
             src_file = os.path.join(layer_src, filename)
             if os.path.isfile(src_file):
                 dst_file = os.path.join(requirements_dst, filename)
                 shutil.copy2(src_file, dst_file)
-                logger.info("  Staged requirements/%s/%s (copy)", layer_name, filename)
+                logger.info("  Staged artifacts/%s/requirements/%s (copy)", layer_name, filename)
                 files_copied += 1
     
     if files_copied == 0:

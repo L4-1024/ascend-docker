@@ -9,15 +9,33 @@ echo "=== Layer 7: Testing NPU inference frameworks ==="
 $PYTHON -c "
 import importlib
 packages = [
+    # 01-mindspeed-training
     'mindspeed',
-    'mindiesd',
+    'mindspeed_mm',
+    # 02-npu-toolkit-base-deps
+    'mindstudio_insight_jupyterlab',
     'triton_ascend',
     'onnxruntime_cann',
-    'sglang',
-    'vllm_ascend',
-    'memfabric_zbal',
+    'sglang_router',
+    'ml_dtypes',
+    'tb_graph_ascend',
+    'mindstudio_probe',
+    'msguard',
+    'outlines_core',
+    # 03-mooncake-transfer-engine
     'mooncake',
+    # 04-memfabric-vllm-ascend
+    'memfabric_zbal',
+    'vllm_ascend',
+    'arctic_inference',
+    'quart',
+    # 05-sglang-kernel-extension
+    'sglang',
     'sgl_kernel_npu',
+    'deep_ep',
+    # 06-mindiesd-profiler-pipcheck
+    'mindiesd',
+    'ms_service_profiler',
 ]
 failed = []
 for pkg in packages:

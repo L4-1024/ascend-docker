@@ -165,4 +165,6 @@ INNER
 BASH
 
 FROM scratch AS output
-COPY --from=installer /out/ /
+ARG SOURCE_ARTIFACT
+# 扁平化导出 /out/<name>/*.whl 到 cache 根目录，避免产生 cache_dir/<name>/ 嵌套冗余副本
+COPY --from=installer /out/${SOURCE_ARTIFACT}/ /

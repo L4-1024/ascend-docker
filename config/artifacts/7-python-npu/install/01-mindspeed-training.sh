@@ -30,8 +30,8 @@ if [ ${#mindspeed_wheels[@]} -gt 0 ]; then
 fi
 
 # MindSpeed-MM evaluate extra 依赖（用于评估功能）
-if [ -f "${REQUIREMENTS_DIR}/mindspeed.txt" ]; then
-    uv pip install -r "${REQUIREMENTS_DIR}/mindspeed.txt" --no-cache-dir
+if [ -f "${REQUIREMENTS_DIR}/01-mindspeed-training.txt" ]; then
+    uv pip install -r "${REQUIREMENTS_DIR}/01-mindspeed-training.txt" --no-cache-dir
 fi
 
 uv cache clean

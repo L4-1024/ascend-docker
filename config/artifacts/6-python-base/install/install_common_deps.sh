@@ -28,7 +28,7 @@ fi
 
 # --- 通用 Python 依赖 ---
 uv pip install -r "${REQUIREMENTS_DIR}/all-layer.txt" \
-    --exclude "${REQUIREMENTS_DIR}/exclude.txt" \
+    --exclude "${REQUIREMENTS_DIR}/npu-exclude.txt" \
     --prerelease=allow \
     --no-cache-dir
 uv cache clean
