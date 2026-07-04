@@ -5,6 +5,12 @@
     "method": "download",
     "cache_reuse": "project_bound",
     "description": "Hugging Face Diffusion 模型库",
+    "homepage": "https://github.com/huggingface/diffusers",
+    "version_source": {
+      "type": "github_releases",
+      "repo": "huggingface/diffusers",
+      "strip_prefix": "v"
+    },
     "output_files": [
       "diffusers-*.whl"
     ]
@@ -14,6 +20,11 @@
     "method": "build",
     "cache_reuse": "project_bound",
     "description": "音频处理工具集",
+    "homepage": "https://github.com/descriptinc/audiotools",
+    "version_source": {
+      "type": "github_releases",
+      "repo": "descriptinc/audiotools"
+    },
     "output_files": [
       "descript_audiotools-*.whl"
     ]
@@ -23,6 +34,12 @@
     "method": "download",
     "cache_reuse": "arch_bound",
     "description": "PyTorch 视频解码",
+    "homepage": "https://github.com/pytorch/torchcodec",
+    "version_source": {
+      "type": "github_releases",
+      "repo": "pytorch/torchcodec",
+      "strip_prefix": "v"
+    },
     "output_files": [
       "torchcodec-*.whl"
     ]
@@ -32,6 +49,11 @@
     "method": "build",
     "cache_reuse": "project_bound",
     "description": "序列并行训练",
+    "homepage": "https://github.com/feifeibear/Long-Context-Attention",
+    "version_source": {
+      "type": "github_tags",
+      "repo": "feifeibear/Long-Context-Attention"
+    },
     "output_files": [
       "yunchang-*.whl"
     ]
@@ -41,6 +63,12 @@
     "method": "build",
     "cache_reuse": "project_bound",
     "description": "vLLM 推理引擎",
+    "homepage": "https://github.com/vllm-project/vllm",
+    "version_source": {
+      "type": "github_releases",
+      "repo": "vllm-project/vllm",
+      "strip_prefix": "v"
+    },
     "output_files": [
       "vllm-*.whl"
     ]
@@ -50,6 +78,12 @@
     "method": "build",
     "cache_reuse": "project_bound",
     "description": "vLLM Omni",
+    "homepage": "https://github.com/vllm-project/vllm-omni",
+    "version_source": {
+      "type": "github_releases",
+      "repo": "vllm-project/vllm-omni",
+      "strip_prefix": "v"
+    },
     "output_files": [
       "vllm_omni-*.whl"
     ]

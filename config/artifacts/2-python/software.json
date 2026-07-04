@@ -5,6 +5,11 @@
     "method": "download",
     "cache_reuse": "arch_bound",
     "description": "Conda/Mamba 发行版",
+    "homepage": "https://github.com/conda-forge/miniforge",
+    "version_source": {
+      "type": "github_releases",
+      "repo": "conda-forge/miniforge"
+    },
     "output_files": [
       "Miniforge3-Linux-{container_arch}.sh"
     ]

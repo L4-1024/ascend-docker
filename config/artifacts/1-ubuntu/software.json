@@ -5,6 +5,11 @@
     "method": "download",
     "cache_reuse": "arch_bound",
     "description": "Python 包管理器",
+    "homepage": "https://github.com/astral-sh/uv",
+    "version_source": {
+      "type": "github_releases",
+      "repo": "astral-sh/uv"
+    },
     "output_files": [
       "uv",
       "uvx"
@@ -15,6 +20,12 @@
     "method": "download",
     "cache_reuse": "arch_bound",
     "description": "Rust 工具链管理器",
+    "homepage": "https://github.com/rust-lang/rustup",
+    "version_source": {
+      "type": "github_releases",
+      "repo": "rust-lang/rustup",
+      "note": "pin 'stable' tracks latest stable channel"
+    },
     "output_files": [
       "rust/bin/rustc",
       "rust/bin/cargo"
@@ -25,6 +36,13 @@
     "method": "download",
     "cache_reuse": "arch_bound",
     "description": "Node.js 运行时",
+    "homepage": "https://nodejs.org",
+    "version_source": {
+      "type": "github_releases",
+      "repo": "nodejs/node",
+      "strip_prefix": "v",
+      "note": "pin tracks v22 LTS line"
+    },
     "output_files": [
       "bin/node",
       "bin/npm"

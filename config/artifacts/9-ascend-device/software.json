@@ -5,6 +5,11 @@
     "method": "download",
     "cache_reuse": "device_bound",
     "description": "CANN 设备特定算子",
+    "homepage": "https://www.hiascend.com/software/cann",
+    "version_source": {
+      "type": "manual",
+      "note": "随 CANN 版本，见 hiascend"
+    },
     "output_files": [
       "{device_cann_ops_package}_{version}_linux-{cpu_arch}.run"
     ]

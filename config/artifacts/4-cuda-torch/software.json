@@ -5,6 +5,12 @@
     "method": "download",
     "cache_reuse": "arch_bound",
     "description": "PyTorch CUDA 版本 (pip wheel download)",
+    "homepage": "https://github.com/pytorch/pytorch",
+    "version_source": {
+      "type": "github_releases",
+      "repo": "pytorch/pytorch",
+      "strip_prefix": "v"
+    },
     "output_files": [
       "torch-*.whl"
     ]
@@ -14,6 +20,12 @@
     "method": "download",
     "cache_reuse": "arch_bound",
     "description": "TorchVision CUDA 版本 (pip wheel download)",
+    "homepage": "https://github.com/pytorch/vision",
+    "version_source": {
+      "type": "github_releases",
+      "repo": "pytorch/vision",
+      "strip_prefix": "v"
+    },
     "output_files": [
       "torchvision-*.whl"
     ]
@@ -23,6 +35,12 @@
     "method": "download",
     "cache_reuse": "arch_bound",
     "description": "TorchAudio CUDA 版本 (pip wheel download)",
+    "homepage": "https://github.com/pytorch/audio",
+    "version_source": {
+      "type": "github_releases",
+      "repo": "pytorch/audio",
+      "strip_prefix": "v"
+    },
     "output_files": [
       "torchaudio-*.whl"
     ]
