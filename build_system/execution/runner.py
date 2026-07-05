@@ -277,12 +277,17 @@ def _stage_layer_artifacts(context: BuildContext, plan: ImageBuildPlan) -> None:
         target_layers = [plan.target]
         device = plan.device
         arch = None
-        
-        # Extract arch from docker_cmd if present
+
+        # Extract arch from docker_cmd if present. Multi-arch builds use a
+        # compound platform like "linux/amd64,linux/arm64"; in that case pass
+        # arch=None so staging prepares every arch (amd64/ and arm64/), matching
+        # the dockerfile's per-${TARGETARCH} COPY.
         for i, arg in enumerate(plan.docker_cmd):
             if arg == "--platform" and i + 1 < len(plan.docker_cmd):
                 platform = plan.docker_cmd[i + 1]
-                if "/" in platform:
+                if "," in platform:
+                    arch = None
+                elif "/" in platform:
                     arch = platform.split("/")[1]
                 break
         

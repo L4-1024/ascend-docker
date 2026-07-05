@@ -19,13 +19,11 @@ COPY stage/${BUILD_VERSION}/9-ascend-release/${TARGETARCH}/ /tmp/stage/
 RUN /tmp/stage/install/install_workspace.sh && /tmp/stage/install/install.sh
 
 # 安装 smoke test 工具
-COPY smoke_tests/ascend_container_smoke.py /opt/ascend-smoke/ascend_container_smoke.py
-COPY smoke_tests/ascend-container-smoke /usr/local/bin/ascend-container-smoke
-RUN chmod 755 /usr/local/bin/ascend-container-smoke /opt/ascend-smoke/ascend_container_smoke.py
+COPY smoke-tests/ascend_container_smoke.py /opt/smoke-tests/ascend_container_smoke.py
+COPY smoke-tests/ascend-container-smoke /usr/local/bin/ascend-container-smoke
+RUN chmod 755 /usr/local/bin/ascend-container-smoke /opt/smoke-tests/ascend_container_smoke.py
 
-# 安装分层 smoke test 运行器
-COPY smoke_tests/run_layer_tests.sh /usr/local/bin/ascend-layer-tests
-RUN chmod 755 /usr/local/bin/ascend-layer-tests
+# 分层测试已由 ascend_container_smoke.py 统一入口处理
 
 # 镜像元信息
 RUN mkdir -p /etc/Ascend

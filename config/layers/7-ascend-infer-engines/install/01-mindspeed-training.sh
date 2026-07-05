@@ -31,7 +31,7 @@ fi
 
 # MindSpeed-MM evaluate extra 依赖（用于评估功能）
 if [ -f "${REQUIREMENTS_DIR}/01-mindspeed-training.txt" ]; then
-    uv pip install -r "${REQUIREMENTS_DIR}/01-mindspeed-training.txt" --no-cache-dir
+    uv pip install -r "${REQUIREMENTS_DIR}/01-mindspeed-training.txt" --exclude "${REQUIREMENTS_DIR}/npu-exclude.txt" --no-cache-dir
 fi
 
 uv cache clean

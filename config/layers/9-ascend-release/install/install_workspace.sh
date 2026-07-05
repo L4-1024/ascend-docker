@@ -64,8 +64,5 @@ uv pip install -e "${WORKSPACE}/ascend-sact/ascend-test"
 uv pip install -e "${WORKSPACE}/ascend-sact/efficient-ai-infrastructure"
 uv pip install -e "${WORKSPACE}/ascend-sact/npu-adapter" --no-deps
 
-# --- 清理 .git 目录 ---
-echo ">>> Cleaning up .git directories..."
-find "${WORKSPACE}" -type d -name ".git" -exec rm -rf {} +
 
 echo "=== Layer 9: Workspace repos installation complete ==="

@@ -205,9 +205,9 @@ def _build_source_wheel_artifact_single(name, cpu_arch, device):
     build_script = artifact.get("build_script", "")
     repo = artifact.get("repo", {})
     repo_url = repo.get("url", "")
-    ref = artifact.get("version", "")
+    ref = resolve_env_var(artifact.get("version", ""))
     if repo.get("ref"):
-        ref = repo["ref"].format(version=resolve_env_var(artifact.get("version", "")))
+        ref = repo["ref"].format(version=ref)
 
     _logger.info("building source artifact %s from %s ref=%s", name, repo_url, ref)
 
@@ -228,6 +228,17 @@ def _build_source_wheel_artifact_single(name, cpu_arch, device):
     # 从 build script 中动态提取需要的版本变量
     version_vars = _extract_version_vars_from_script(build_script)
     for arg_name in version_vars:
+        arg_value = source_artifact_build_arg_value(arg_name, device, layers)
+        if arg_value:
+            build_args.extend(["--build-arg", f"{arg_name}={arg_value}"])
+
+    # entrypoint.sh 引用 PYTHON_VERSION（uv python install），vllm_ascend.sh 引用 DEVICE；
+    # 这两者不一定出现在 build script 中（无脚本引用 PYTHON_VERSION），故显式从外部传入，
+    # 避免 build.dockerfile 中 ARG 无默认值时 entrypoint 在 set -u 下 unbound。
+    passed_names = {a.split("=", 1)[0] for a in build_args if "=" in a and not a.startswith("-")}
+    for arg_name in ("PYTHON_VERSION", "DEVICE"):
+        if arg_name in passed_names:
+            continue
         arg_value = source_artifact_build_arg_value(arg_name, device, layers)
         if arg_value:
             build_args.extend(["--build-arg", f"{arg_name}={arg_value}"])

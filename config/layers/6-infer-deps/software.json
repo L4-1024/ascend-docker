@@ -16,7 +16,7 @@
     ]
   },
   "audiotools": {
-    "version": "${AUDIOTOOLS_VERSION:-0.7.4}",
+    "version": "${AUDIOTOOLS_VERSION:-0.7.3}",
     "method": "build",
     "cache_reuse": "project_bound",
     "description": "音频处理工具集",

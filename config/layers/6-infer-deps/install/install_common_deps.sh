@@ -22,7 +22,7 @@ done
 shopt -u nullglob
 
 if [ ${#wheels[@]} -gt 0 ]; then
-    uv pip install "${wheels[@]}" --no-cache-dir
+    uv pip install "${wheels[@]}" --exclude "${REQUIREMENTS_DIR}/npu-exclude.txt" --no-cache-dir
     uv cache clean
 fi
 
