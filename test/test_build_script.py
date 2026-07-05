@@ -187,7 +187,7 @@ class TestDockerfileInvariants(unittest.TestCase):
     def test_layer9_has_release_metadata(self):
         content = self._dockerfile("9-ascend-release.dockerfile")
         self.assertIn("ascend_install.md", content)
-        self.assertIn("image.info", content)
+        # image.info 已合并到 ascend_install.md，不再单独 COPY
 
     def test_layer7_symlink_block_syntax(self):
         """Layer 7 link_site_package calls must all be terminated with ; or ; \\."""

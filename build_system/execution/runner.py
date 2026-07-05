@@ -90,16 +90,41 @@ def write_ascend_install_md(
     targets: Optional[Iterable[str]] = None,
     device: str = "a2",
 ) -> None:
-    """生成 ascend_install.md 文件，记录镜像信息及软件清单。"""
+    """生成 ascend_install.md 文件，记录镜像信息及软件清单。
+
+    合并原 image.info 内容（docker pull 命令），统一为单文件。
+    包含设备/架构信息、分层软件缓存、以及全部 software.json 软件清单。
+    """
+    from build_system.artifacts.metadata import load_layer_software_index
+    from build_system.artifacts.paths import container_to_cpu_arch, cpu_to_container_arch
+
     os.makedirs(context.tmp_dir, exist_ok=True)
     md_path = os.path.join(context.tmp_dir, "ascend_install.md")
     all_indices_set = set(context.all_indices())
     selected_targets = [t for t in (targets or context.all_indices()) if t in all_indices_set]
     selected_layers = [context.get_config(target) for target in selected_targets]
 
+    cpu_arch = container_to_cpu_arch(device_arch := ("amd64" if device in ("a2", "a3") else "arm64"))
+    container_arch = cpu_to_container_arch(cpu_arch) if cpu_arch else "amd64"
+    device_info = context.devices_data.get(device, {})
+
     with open(md_path, "w", encoding="utf-8") as f:
         f.write("# Ascend Docker Image Install Info\n\n")
         f.write(f"**生成时间:** {time.strftime('%Y-%m-%d %H:%M:%S', time.localtime())}\n\n")
+
+        # 设备和架构信息
+        f.write("## 构建目标\n\n")
+        f.write(f"| 属性 | 值 |\n")
+        f.write(f"|------|----|\n")
+        f.write(f"| 设备 | {device} ({device_info.get('description', device)}) |\n")
+        f.write(f"| 芯片 | {device_info.get('chip', '-')} |\n")
+        f.write(f"| SOC 版本 | {device_info.get('soc_version', '-')} |\n")
+        f.write(f"| CPU 架构 | {cpu_arch} |\n")
+        f.write(f"| 容器架构 | {container_arch} |\n")
+        f.write(f"| CANN Ops 包 | {device_info.get('cann_ops_package', '-')} |\n")
+        f.write(f"| 发布后缀 | {device_info.get('release_suffix', device)} |\n")
+        f.write("\n")
+
         if dest_image:
             f.write("## 一键获取镜像\n\n")
             f.write(f"```bash\ndocker pull {dest_image}\n```\n\n")
@@ -108,7 +133,7 @@ def write_ascend_install_md(
         f.write("| 层 | 镜像 | 基础镜像 | 设备 |\n")
         f.write("|----|------|----------|------|\n")
         for layer in selected_layers:
-            layer_device = device if context.has_device_variant(layer["index"]) else "a2"
+            layer_device = device if context.has_device_variant(layer["index"]) else device
             layer_params = context.get_device_build_params(layer["index"], layer_device)
             layer_image = get_dest_image(context, layer_params, layer_params.get("tag"))
             if dest_image and build_params and layer["index"] == build_params.get("index"):
@@ -136,14 +161,29 @@ def write_ascend_install_md(
                 )
             f.write("\n")
 
+        # 合并所有 software.json 的软件信息（替代原 global-config.json 坐标）
         f.write("## 软件信息\n")
-        f.write("| 软件名称 | 版本 | 备注 |\n")
-        f.write("|----------|------|------|\n")
-        for software in sorted(context.software_data):
-            version = context.software_version(software) or "-"
-            description = context.software_description(software)
-            f.write(f"| {software} | {version} | {description} |\n")
+        f.write("| 软件名称 | 版本 | 复用范围 | 描述 | 主页 |\n")
+        f.write("|----------|------|----------|------|------|\n")
+        all_software = {}
+        for layer in selected_layers:
+            layer_sw = load_layer_software_index(layer)
+            for name, info in layer_sw.items():
+                if name not in all_software:
+                    all_software[name] = info
+        # 补充 global-config.json 中的坐标（如 global_tag, ubuntu）
+        for name, info in context.software_data.items():
+            if name not in all_software:
+                all_software[name] = info
+        for name in sorted(all_software):
+            info = all_software[name]
+            version = resolve_env_var(info.get("version", "-")) or "-"
+            cache_reuse = info.get("cache_reuse", "-")
+            description = info.get("description", context.software_description(name))
+            homepage = info.get("homepage", "-")
+            f.write(f"| {name} | {version} | {cache_reuse} | {description} | {homepage} |\n")
 
+    # image.info 保留为构建产物（仅含 docker pull 坐标），供脚本快速读取
     image_path = os.path.join(context.tmp_dir, "image.info")
     with open(image_path, "w", encoding="utf-8") as f:
         f.write(f"{dest_image or ''}\n")

@@ -33,7 +33,7 @@
     "version": "${TORCH_VERSION:-2.11.0}",
     "method": "download",
     "cache_reuse": "arch_bound",
-    "description": "PyTorch CPU CPU 版本",
+    "description": "PyTorch CPU 版本",
     "homepage": "https://github.com/pytorch/pytorch",
     "version_source": {
       "type": "github_releases",
@@ -48,7 +48,7 @@
     "version": "${TORCHVISION_VERSION:-0.26.0}",
     "method": "download",
     "cache_reuse": "arch_bound",
-    "description": "TorchVision CPU CPU 版本",
+    "description": "TorchVision CPU 版本",
     "homepage": "https://github.com/pytorch/vision",
     "version_source": {
       "type": "github_releases",
@@ -63,7 +63,7 @@
     "version": "${TORCH_VERSION:-2.11.0}",
     "method": "download",
     "cache_reuse": "arch_bound",
-    "description": "TorchAudio CPU CPU 版本",
+    "description": "TorchAudio CPU 版本",
     "homepage": "https://github.com/pytorch/audio",
     "version_source": {
       "type": "github_releases",
