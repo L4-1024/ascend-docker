@@ -2,7 +2,7 @@
   "uv": {
     "download_script": "1-ubuntu/download/uv.sh",
     "source": {
-      "base_url": "${UV_DOWNLOAD_BASE_URL:-https://gitcode.com/gh_mirrors/uv/uv/releases/download}",
+      "base_url": "${UV_DOWNLOAD_BASE_URL:-https://github.com/astral-sh/uv/releases/download}",
       "url_template": "{download_base_url}/{version}/uv-{cpu_arch}-unknown-linux-gnu.tar.gz"
     }
   },

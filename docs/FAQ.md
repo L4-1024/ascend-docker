@@ -132,18 +132,12 @@ python -m build_system.cli.build --dry-run --device all --arch amd64 npu
 
 ## 容器内如何做快速冒烟验证？
 
-第 10 层内置 `ascend-container-smoke`：
+第 10 层内置 `smoke`：
 
 ```bash
-ascend-container-smoke
-ascend-container-smoke --json
-ascend-container-smoke --checks all
+smoke
+smoke --json
+smoke --layers 5 8
 ```
 
-无 NPU 的 CI 或镜像扫描场景可以使用：
-
-```bash
-ascend-container-smoke --skip-device
-```
-
-`--skip-device` 只表示跳过需要可见 NPU 的检查，不代表真实设备验证通过。
+脚本自动发现 `/opt/smoke-tests/` 下各层的 `*.sh` 测试脚本并按层序号顺序执行。

@@ -29,8 +29,6 @@ packages = [
     'onnxruntime_cann',
     'sglang_router',
     'ml_dtypes',
-    'tb_graph_ascend',
-    'mindstudio_probe',
     'msguard',
     'outlines_core',
     # 03-mooncake-transfer-engine

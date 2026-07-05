@@ -37,7 +37,7 @@ mkdir -p /opt/pip
 /opt/mamba/bin/pip freeze > /opt/pip/pip.txt
 
 # 安装 smoke test 工具
-mkdir -p /opt/ascend-smoke /usr/local/bin
-# smoke test 文件由 Dockerfile COPY
+mkdir -p /opt/smoke-tests /usr/local/bin
+# smoke test 脚本由 Dockerfile COPY 到 /opt/smoke-tests/
 
 echo "=== Layer 10: Latest patches applied ==="

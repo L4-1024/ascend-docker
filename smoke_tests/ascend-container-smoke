@@ -1,6 +1,0 @@
-#!/usr/bin/env bash
-set -euo pipefail
-
-script="/opt/ascend-smoke/ascend_container_smoke.py"
-
-exec "${ASCEND_SMOKE_PYTHON:-python3}" "${script}" "$@"

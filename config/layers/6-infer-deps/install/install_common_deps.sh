@@ -14,15 +14,15 @@ echo "=== Layer 6: Installing CPU PyTorch and common Python deps ==="
 # --- 先安装 staging wheel（torchcodec, yunchang, audiotools, diffusers） ---
 shopt -s nullglob
 wheels=()
-for pattern in torchcodec-*.whl yunchang-*.whl descript_audiotools-*.whl diffusers-*.whl; do
-    for f in "${STAGE_DIR}/${pattern}"; do
+for pattern in "torchcodec-*.whl" "yunchang-*.whl" "descript_audiotools-*.whl" "diffusers-*.whl"; do
+    for f in "${STAGE_DIR}"/${pattern}; do
         wheels+=("$f")
     done
 done
 shopt -u nullglob
 
 if [ ${#wheels[@]} -gt 0 ]; then
-    uv pip install "${wheels[@]}" --no-cache-dir
+    uv pip install "${wheels[@]}" --no-deps --no-cache-dir
     uv cache clean
 fi
 

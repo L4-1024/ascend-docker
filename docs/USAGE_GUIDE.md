@@ -76,20 +76,15 @@ sed -n '1,40p' /opt/requirements/ascend-infer.txt
 第 10 层内置轻量验证入口：
 
 ```bash
-# 默认检查 CANN、npu-smi、torch/torch_npu 导入、vLLM/vLLM Ascend 导入
-ascend-container-smoke
+# 运行所有已发现的分层测试脚本
+smoke
 
-# 无 NPU 的 CI 或镜像扫描场景，仅跳过需要可见设备的检查
-ascend-container-smoke --skip-device
+# 仅运行指定层的测试
+smoke --layers 5 7 8
 
-# 输出 JSON
-ascend-container-smoke --json
-
-# 执行全部轻量检查
-ascend-container-smoke --checks all
+# 输出 JSON，便于 CI/巡检系统采集
+smoke --json
 ```
-
-`--skip-device` 是兼容无设备环境的模式，不代表硬件验证通过。真实设备验证仍应运行默认检查。
 
 ## 5. 模型运行
 

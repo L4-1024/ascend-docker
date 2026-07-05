@@ -331,17 +331,14 @@ sglang generate --model-path <model_path> --prompt "your prompt"
 第 10 层发布镜像内置轻量验证入口：
 
 ```bash
-# 默认检查 CANN 环境、npu-smi info、torch/torch_npu 导入、vLLM/vLLM Ascend 导入
-ascend-container-smoke
+# 运行所有已发现的分层测试脚本
+smoke
 
-# 没有挂载 NPU 设备时，只验证软件环境
-ascend-container-smoke --skip-device
+# 仅运行指定层的测试
+smoke --layers 5 7 8
 
 # 输出 JSON，便于 CI/巡检系统采集
-ascend-container-smoke --json
-
-# 执行全部轻量检查，不覆盖模型生成链路
-ascend-container-smoke --checks all
+smoke --json
 ```
 
 ## 相关项目

@@ -2,7 +2,7 @@
 set -euxo pipefail
 
 cd "${SOURCE_DIR}"
-python -m pip install --no-cache-dir "setuptools-scm>=8.0" "cmake>=3.26.1" ninja
+python -m pip install --no-cache-dir "setuptools-scm>=8.0" "cmake>=3.26.1" ninja "setuptools-rust>=1.9.0"
 
 # vllm v0.20.2 requires torch==2.11.0 as a build dependency. The source-artifact
 # base image (ascend-a2-ubuntu:v3.7) may carry a different torch version.
@@ -22,3 +22,10 @@ sed -i 's/"torch==[^"]*"/"torch>=2.10.0"/g' pyproject.toml 2>/dev/null || true
 # Disable torch device backend auto-loading to avoid torch_npu import errors
 # during build (the NPU driver is not available in the build container).
 MAX_JOBS=32 VLLM_TARGET_DEVICE="empty" TORCH_DEVICE_BACKEND_AUTOLOAD=0 python -m build --wheel --no-isolation --outdir "${OUT_DIR}"
+
+# VLLM_TARGET_DEVICE=empty produces a pure-python wheel (no C/rust extensions:
+# ext_modules=[] and the rust frontend is optional/skipped). vllm's setup.py
+# still tags it with the build host platform (e.g. linux_x86_64), which makes uv
+# reject it on the other arch (arm64). Retag to py3-none-any so the single
+# project_bound wheel installs on both amd64 and arm64.
+python -m wheel tags --python-tag py3 --abi-tag none --platform-tag any --remove "${OUT_DIR}"/vllm-*.whl

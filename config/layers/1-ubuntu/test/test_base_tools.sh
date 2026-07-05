@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Layer 1 smoke test: uv, rustup, nodejs
+# Layer 1 smoke test: uv, rust toolchain (rustc/cargo), nodejs
 set -euo pipefail
 
 echo "=== Layer 1: Testing base tools ==="
@@ -12,11 +12,12 @@ else
     exit 1
 fi
 
-# rustup / cargo
-if command -v rustup &>/dev/null; then
-    echo "✅ rustup: $(rustup --version | head -1)"
+# rust toolchain (rustc/cargo; rustup 管理器未装入镜像，仅预装 stable 工具链)
+if command -v rustc &>/dev/null && command -v cargo &>/dev/null; then
+    echo "✅ rustc: $(rustc --version)"
+    echo "✅ cargo: $(cargo --version)"
 else
-    echo "❌ rustup not found" >&2
+    echo "❌ rustc/cargo not found" >&2
     exit 1
 fi
 

@@ -82,4 +82,4 @@ Artifact 到 Dockerfile 层的归属由 `config/layers/<layer>/download/meta.jso
 - 第 9 层是唯一 `release_image: true` 的 NPU 层。当前 release tags 来自 `config/layers/layers-npu.json` 的 `release.tags`，只包含 `${GLOBAL_TAG}`；显式 `./build.sh release` 才会发布 `latest` 元数据。
 - `./build.sh release --dry-run` 会列出 a2/a3/a5 从当前版本 tag 到 `latest` 的 `docker buildx imagetools create` 计划，不执行远端修改。
 - 构建完成后可用 `docker buildx imagetools inspect` 检查 release 镜像是否同时包含 `linux/amd64` 和 `linux/arm64`。
-- 第 9 层打包 `ascend-container-smoke`。默认检查 CANN、`npu-smi info`、`torch/torch_npu` 导入、`vllm/vllm_ascend` 导入；无 NPU 的 CI 或镜像扫描场景可使用 `--skip-device`。
+- 第 9 层打包 `smoke` 命令，自动发现并执行 `/opt/smoke-tests/` 下各层的 `*.sh` 测试脚本。
