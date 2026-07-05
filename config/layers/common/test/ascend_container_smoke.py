@@ -4,7 +4,7 @@
 Unified entry point that discovers and runs per-layer shell test scripts
 from /opt/smoke-tests/. Each layer places its test scripts under
 /opt/smoke-tests/<layer-name>/*.sh, and this runner executes them in
-layer-number order.
+layer-number order with real-time output streaming.
 """
 
 from __future__ import annotations
@@ -29,15 +29,7 @@ _LAYER_DIR_PATTERN = re.compile(r"^(\d+)-")
 class CheckResult:
     name: str
     status: str
-    details: str
     duration: float
-
-
-def compact_output(output: str, limit: int = 2400) -> str:
-    output = output.strip()
-    if len(output) <= limit:
-        return output
-    return output[:limit] + "\n... output truncated ..."
 
 
 def _layer_sort_key(dirname: str) -> tuple[int, str]:
@@ -81,33 +73,29 @@ def discover_layer_tests(
     return entries
 
 
-def run_layer_script(script: Path, timeout: int) -> tuple[int, str]:
-    """Run a single shell test script, returning ``(returncode, output)``."""
+def run_layer_script(script: Path, timeout: int) -> int:
+    """Run a single shell test script with real-time output. Returns returncode."""
     try:
-        completed = subprocess.run(
+        return subprocess.run(
             ["bash", str(script)],
-            text=True,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
             timeout=timeout,
             check=False,
-        )
-        return completed.returncode, compact_output(completed.stdout, limit=4000)
+        ).returncode
     except subprocess.TimeoutExpired:
-        return 1, f"timed out after {timeout}s: {script}"
+        print(f"  ⏰ timed out after {timeout}s: {script}", flush=True)
+        return 1
     except Exception as exc:
-        return 1, f"{type(exc).__name__}: {exc}"
+        print(f"  ❌ {type(exc).__name__}: {exc}", flush=True)
+        return 1
 
 
 def run_one_test(layer_name: str, script: Path, timeout: int) -> CheckResult:
-    label = f"{layer_name}/{script.name}"
     started = time.monotonic()
-    returncode, output = run_layer_script(script, timeout=timeout)
+    returncode = run_layer_script(script, timeout=timeout)
     duration = time.monotonic() - started
     return CheckResult(
-        name=label,
+        name=f"{layer_name}/{script.name}",
         status="pass" if returncode == 0 else "fail",
-        details=output if returncode != 0 else compact_output(output, limit=500),
         duration=duration,
     )
 
@@ -145,8 +133,21 @@ def main(argv: list[str] | None = None) -> int:
 
     results: list[CheckResult] = []
     for layer_name, scripts in layers:
+        if not args.json:
+            print("-" * 50, flush=True)
+            print(f"  Layer: {layer_name}", flush=True)
+            print("-" * 50, flush=True)
+
         for script in scripts:
-            results.append(run_one_test(layer_name, script, timeout=args.timeout))
+            if not args.json:
+                print(f"\n>>> {script.name}", flush=True)
+
+            result = run_one_test(layer_name, script, timeout=args.timeout)
+            results.append(result)
+
+            if not args.json:
+                icon = "✅" if result.status == "pass" else "❌"
+                print(f"{icon} {result.status.upper()} ({result.duration:.1f}s)", flush=True)
 
     failed = [r for r in results if r.status == "fail"]
 
@@ -156,21 +157,6 @@ def main(argv: list[str] | None = None) -> int:
             "results": [r.__dict__ for r in results],
         }, ensure_ascii=False, indent=2))
     else:
-        current_layer = None
-        for result in results:
-            layer_name = result.name.split("/")[0]
-            if layer_name != current_layer:
-                current_layer = layer_name
-                print("-" * 50)
-                print(f"  Layer: {layer_name}")
-                print("-" * 50)
-            icon = "✅" if result.status == "pass" else "❌"
-            script_name = result.name.split("/", 1)[1] if "/" in result.name else result.name
-            print(f"  {icon} [{result.status.upper()}] {script_name} ({result.duration:.1f}s)")
-            if result.status == "fail" and result.details:
-                for line in result.details.splitlines()[-10:]:
-                    print(f"      {line}")
-
         if results:
             print()
             passed = sum(1 for r in results if r.status == "pass")
