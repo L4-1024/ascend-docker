@@ -7,17 +7,20 @@ set -euo pipefail
 export UV_PYTHON=/opt/mamba/bin/python
 
 WORKSPACE="${WORKSPACE:-/workspace}"
-WORKSPACE_STAGE="/tmp/workspace-stage"
 
 echo "=== Layer 9: Cloning workspace repos ==="
 
-# --- 准备临时目录 ---
-rm -rf "${WORKSPACE_STAGE}"
-mkdir -p "${WORKSPACE_STAGE}/ascend-sact" "${WORKSPACE_STAGE}/thirdparty"
+# 只清理本层要写入的两个子目录，直接克隆到最终位置。
+# 不能 rm -rf ${WORKSPACE}：会抹掉第 6/7 层在 /workspace 下建的
+# vllm/vllm_omni/sglang/vllm_ascend 等推理引擎软链接。
+# 无需临时目录中转：Docker RUN 失败即丢弃整层，不存在半成品残留问题，
+# 直接克隆还省掉一次 cp -a 的 double I/O。
+rm -rf "${WORKSPACE}/ascend-sact" "${WORKSPACE}/thirdparty"
+mkdir -p "${WORKSPACE}/ascend-sact" "${WORKSPACE}/thirdparty"
 
 # --- 克隆 Ascend-SACT 仓库 ---
 echo ">>> Cloning Ascend-SACT repos..."
-cd "${WORKSPACE_STAGE}/ascend-sact"
+cd "${WORKSPACE}/ascend-sact"
 git clone https://gitcode.com/Ascend-SACT/ascend-test.git
 git clone https://gitcode.com/Ascend-SACT/efficient-ai-infrastructure.git
 git clone https://gitcode.com/Ascend-SACT/ascend-registry.git
@@ -26,12 +29,12 @@ git clone https://gitcode.com/Ascend-SACT/npu-adapter.git
 
 # --- 克隆第三方仓库 ---
 echo ">>> Cloning third-party repos..."
-cd "${WORKSPACE_STAGE}/thirdparty"
+cd "${WORKSPACE}/thirdparty"
 
 # Wan2.2
 git clone https://modelers.cn/MindIE/Wan2.2.git
-sed -i 's/fused=True/fused=False/g' "${WORKSPACE_STAGE}/thirdparty/Wan2.2/wan/distributed/sequence_parallel.py"
-sed -i 's/fused=True/fused=False/g' "${WORKSPACE_STAGE}/thirdparty/Wan2.2/wan/modules/model.py"
+sed -i 's/fused=True/fused=False/g' "${WORKSPACE}/thirdparty/Wan2.2/wan/distributed/sequence_parallel.py"
+sed -i 's/fused=True/fused=False/g' "${WORKSPACE}/thirdparty/Wan2.2/wan/modules/model.py"
 
 # Qwen-Image
 git clone https://modelers.cn/MindIE/Qwen-Image.git
@@ -50,16 +53,8 @@ uv pip uninstall msmodelslim 2>/dev/null || true
 umask 027
 uv pip install . --no-cache-dir
 
-# --- 移动到最终位置 ---
-echo ">>> Moving repos to final location..."
-rm -rf "${WORKSPACE}"
-mkdir -p "${WORKSPACE}"
-cp -a "${WORKSPACE_STAGE}/." "${WORKSPACE}/"
-rm -rf "${WORKSPACE_STAGE}"
-
-# --- 安装 Python 包 ---
+# --- 安装 Python 包（editable，需在最终路径） ---
 echo ">>> Installing Python packages..."
-cd "${WORKSPACE}"
 uv pip install -e "${WORKSPACE}/ascend-sact/ascend-test"
 uv pip install -e "${WORKSPACE}/ascend-sact/efficient-ai-infrastructure"
 uv pip install -e "${WORKSPACE}/ascend-sact/npu-adapter" --no-deps

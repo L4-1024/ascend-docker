@@ -9,7 +9,7 @@ export UV_PYTHON=/opt/mamba/bin/python
 STAGE_DIR="${STAGE_DIR:-/tmp/stage}"
 REQUIREMENTS_DIR="${REQUIREMENTS_DIR:-${STAGE_DIR}/requirements}"
 
-echo "=== Layer 6: Installing CPU PyTorch and common Python deps ==="
+echo "=== Layer 6: Installing common Python deps ==="
 
 # --- 先安装 staging wheel（torchcodec, yunchang, audiotools, diffusers） ---
 shopt -s nullglob
@@ -33,4 +33,4 @@ uv pip install -r "${REQUIREMENTS_DIR}/all-layer.txt" \
     --no-cache-dir
 uv cache clean
 
-echo "=== Layer 6: CPU PyTorch + common Python deps installation complete ==="
+echo "=== Layer 6: Common Python deps installation complete ==="

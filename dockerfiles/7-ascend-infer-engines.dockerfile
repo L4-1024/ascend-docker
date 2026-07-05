@@ -1,4 +1,4 @@
-# Layer 7: Python-NPU
+# Layer 7: Ascend-Infer-Engines
 # NPU 强依赖层：MindSpeed/MindIE + 推理引擎
 # 所有包安装到 mamba base 环境
 # 参考 https://github.com/Ascend-SACT/ascend-docker
@@ -69,7 +69,7 @@ RUN set -eux; \
     mkdir -p "${WORKSPACE}" "${WORKSPACE}/sgl-kernel-npu"; \
     link_site_package sglang "${WORKSPACE}/sglang"; \
     link_site_package deep_ep "${WORKSPACE}/sgl-kernel-npu/deep_ep"; \
-    link_site_package sgl_kernel_npu "${WORKSPACE}/sgl-kernel-npu/sgl_kernel_npu" \
+    link_site_package sgl_kernel_npu "${WORKSPACE}/sgl-kernel-npu/sgl_kernel_npu"; \
     link_site_package vllm_ascend "${WORKSPACE}/vllm-ascend"; \
     link_site_package mooncake "${WORKSPACE}/mooncake"; \
     link_site_package ms_service_profiler "${WORKSPACE}/mindstudio_service_profiler"; 

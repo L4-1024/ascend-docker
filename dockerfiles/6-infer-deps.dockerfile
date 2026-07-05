@@ -1,4 +1,4 @@
-# Layer 6: Python-Base
+# Layer 6: Infer-Deps
 # 共享通用 Python 依赖层
 # 所有包安装到 mamba base 环境
 # 参考 https://github.com/Ascend-SACT/ascend-docker
@@ -28,7 +28,7 @@ FROM ${BASE_IMAGE}
 
 ARG TARGETARCH DEST_IMAGE=place_holder \
     AUTHOR=place_holder \
-    PYTHON_VERSION=3.13 \
+    PYTHON_VERSION=place_holder \
     WORKSPACE=/workspace
 
 # 复制更新后的 mamba base 环境

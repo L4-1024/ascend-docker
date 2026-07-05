@@ -36,6 +36,7 @@ Thumbs.db
 .vscode/
 .idea/
 *.md
+!cache/ascend_install.md
 !requirements/*.txt
 nohup.out
 

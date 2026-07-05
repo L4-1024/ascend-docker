@@ -11,9 +11,9 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 ARG TARGETARCH  # Docker Buildx自动注入的架构变量,值为amd64/arm64等
 
 ARG UV_VERSION=place_holder \
-    RUSTUP_VERSION=stable \
-    NODEJS_VERSION=v22.22.0 \
-    RTUNNEL_VERSION=v1.1.0 \
+    RUSTUP_VERSION=place_holder \
+    NODEJS_VERSION=place_holder \
+    RTUNNEL_VERSION=place_holder \
     DEST_IMAGE=place_holder \
     AUTHOR=place_holder
 
@@ -184,7 +184,6 @@ if [ ! -z ${default_group} ] && [ ${default_group} != "ma-group" ]; then \
     groupdel -f ${default_group}; \
 fi
 RUN groupadd -g 100 ma-group && useradd -d /home/ma-user -m -u 1000 -g 100 -s /bin/bash ma-user && chmod -R 750 /home/ma-user && chown -R 1000:100 /home/ma-user && usermod -aG root ma-user
-RUN echo "source /usr/local/Ascend/ascend-toolkit/set_env.sh" >> /home/ma-user/.bashrc && echo "source /usr/local/Ascend/ascend-toolkit/latest/share/info/ascendnpu-ir/bin/set_env.sh" >> /home/ma-user/.bashrc && echo "source /usr/local/Ascend/nnal/atb/set_env.sh" >> /home/ma-user/.bashrc
 
 ENTRYPOINT ["/usr/local/bin/start.sh"]
 CMD ["/bin/bash"]
