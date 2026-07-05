@@ -17,7 +17,7 @@ fi
 # npu-smi
 if command -v npu-smi &>/dev/null; then
     echo "✅ npu-smi available"
-    npu-smi info 2>/dev/null | head -20 || echo "⚠️  Cannot query NPU info"
+    npu-smi info 2>/dev/null | head -100 || true
 else
     echo "⚠️  npu-smi not in PATH"
 fi

@@ -33,6 +33,18 @@ torchlibrosa
 # Audio loading, resampling, and feature extraction utilities.
 librosa==0.11.0
 
+# descript-audiotools 运行时依赖（audiotools wheel 以 --no-deps 安装，其专用依赖需在此补齐）。
+argbind
+flatten-dict
+julius
+pyloudnorm
+pystoi
+torch_stoi
+randomname
+markdown2
+ffmpy
+soundfile
+
 # Speech feature extraction utilities such as MFCC/filterbank features.
 python_speech_features
 
