@@ -6,6 +6,24 @@ set -euo pipefail
 # uv 不会自动识别 conda base 环境，显式指定 mamba 解释器作为安装目标
 export UV_PYTHON=/opt/mamba/bin/python
 
+# 本层（workspace editable 安装 + latest 补丁）解析依赖时只走国内 PyPI 镜像，
+# 排除基础镜像 uv.toml 里的 download.pytorch.org/whl/cpu 索引：
+# torch/torch-npu 已由底层安装，本层不会重新拉取 torch；但 uv 的
+# unsafe-best-match 策略会对每个包查询所有索引，查询 pytorch.org 取 bracex 等
+# 纯 PyPI 包时会因 403/超时（arm64 节点到 download.pytorch.org 网络差）被当作
+# 致命错误，导致整个解析失败而不回退 PyPI。
+export UV_CONFIG_FILE="$(mktemp)"
+cat > "${UV_CONFIG_FILE}" <<'EOF'
+index-strategy = "unsafe-best-match"
+[[index]]
+url = "https://mirrors.huaweicloud.com/repository/pypi/simple"
+default = true
+[[index]]
+url = "https://mirrors.aliyun.com/pypi/simple/"
+[[index]]
+url = "https://pypi.tuna.tsinghua.edu.cn/simple"
+EOF
+
 WORKSPACE="${WORKSPACE:-/workspace}"
 
 echo "=== Layer 9: Cloning workspace repos ==="

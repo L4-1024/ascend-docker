@@ -33,4 +33,10 @@ uv pip install -r "${REQUIREMENTS_DIR}/all-layer.txt" \
     --no-cache-dir
 uv cache clean
 
+# --- 显式安装被 exclude 控制版本的包 ---
+# npu-exclude.txt 排除了 transformers/protobuf 以防止 vllm 依赖解析时版本漂移，
+# 但主环境仍需要这些包的规范版本（由 layer-core.txt 和 layer-data-tools.txt 定义）。
+uv pip install transformers==5.12.1 protobuf==5.29.6 --no-cache-dir
+uv cache clean
+
 echo "=== Layer 6: Common Python deps installation complete ==="

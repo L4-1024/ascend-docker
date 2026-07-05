@@ -60,7 +60,7 @@ open_clip_torch==3.2.0
 # OpenCV image/video processing package with GUI-capable build.
 
 # Headless OpenCV build for server/container image processing.
-opencv-python-headless==4.13.0
+opencv-python-headless==4.13.0.92
 
 # Image read/write helpers used by media pipelines.
 imageio==2.37.2

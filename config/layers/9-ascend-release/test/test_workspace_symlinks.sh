@@ -9,7 +9,7 @@ set -euo pipefail
 echo "=== Layer 9: Testing /workspace inference symlinks ==="
 
 WORKSPACE="${WORKSPACE:-/workspace}"
-PYTHON_VERSION="${PYTHON_VERSION:-3.10}"
+PYTHON_VERSION="${PYTHON_VERSION:-$(python3 -c "import sys; print(f'{sys.version_info.major}.{sys.version_info.minor}')")}"
 SITE_PACKAGES="/opt/mamba/lib/python${PYTHON_VERSION}/site-packages"
 
 # name|expected_workspace_path|package_dir
