@@ -33,3 +33,4 @@ Thumbs.db
 
 
 nohup.out
+config/layers/9-ascend-release/test/.static_kernel_records.json
