@@ -16,14 +16,14 @@
     ]
   },
   "torch_npu": {
-    "version": "${TORCH_NPU_VERSION:-2.11.0rc3}",
+    "version": "${TORCH_NPU_VERSION:-2.11.0rc4}",
     "method": "download",
     "cache_reuse": "arch_bound",
     "description": "PyTorch NPU 扩展",
     "homepage": "https://gitee.com/ascend/pytorch",
     "version_source": {
       "type": "manual",
-      "note": "wheel 版本(2.11.0rc3)对应 pytorch 版本，源码 tag 为 v26.x-pytorchY，见 gitcode Ascend/pytorch releases"
+      "note": "wheel 版本(2.11.0rc4)对应 pytorch 版本，源码 tag 为 v26.x-pytorchY，见 gitcode Ascend/pytorch releases"
     },
     "output_files": [
       "torch_npu-*.whl"
