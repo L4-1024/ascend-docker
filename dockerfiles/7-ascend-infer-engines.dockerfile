@@ -72,7 +72,6 @@ RUN set -eux; \
     link_site_package sgl_kernel_npu "${WORKSPACE}/sgl-kernel-npu/sgl_kernel_npu"; \
     link_site_package vllm_ascend "${WORKSPACE}/vllm-ascend"; \
     link_site_package mooncake "${WORKSPACE}/mooncake"; \
-    link_site_package ms_service_profiler "${WORKSPACE}/mindstudio_service_profiler"; 
 
 COPY config/layers/7-ascend-infer-engines/test/ /opt/smoke-tests/7-ascend-infer-engines/
 

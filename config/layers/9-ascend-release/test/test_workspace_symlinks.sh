@@ -26,7 +26,6 @@ optional=(
     "deep_ep|${WORKSPACE}/sgl-kernel-npu/deep_ep|deep_ep"
     "sgl_kernel_npu|${WORKSPACE}/sgl-kernel-npu/sgl_kernel_npu|sgl_kernel_npu"
     "mooncake|${WORKSPACE}/mooncake|mooncake"
-    "ms_service_profiler|${WORKSPACE}/mindstudio_service_profiler|ms_service_profiler"
 )
 
 check_symlink() {

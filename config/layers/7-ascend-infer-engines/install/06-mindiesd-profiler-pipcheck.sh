@@ -29,8 +29,8 @@ fi
 
 # --- MindStudio Service Profiler ---
 profiler_wheels=()
-for wheel in "${STAGE_DIR}"/mindstudio_service_profiler/*.whl; do
-    if [ -f "$wheel" ]; then
+for wheel in "${STAGE_DIR}"/ms_service_profiler-*.whl "${STAGE_DIR}"/ms_serviceparam_optimizer-*.whl "${STAGE_DIR}"/evalscopeplugin-*.whl; do
+    if [ -f "$wheel" ] && [[ "$wheel" != *"*"* ]]; then
         profiler_wheels+=("$wheel")
     fi
 done
