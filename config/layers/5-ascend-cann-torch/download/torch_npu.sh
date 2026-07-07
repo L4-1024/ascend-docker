@@ -4,13 +4,13 @@ set -euo pipefail
 source "${PROJECT_ROOT}/config/layers/common/download.sh"
 
 case "${CPU_ARCH}" in
-  x86_64) wheel="torch_npu-2.11.0rc3-cp313-cp313-manylinux_2_28_x86_64.whl" ;;
-  aarch64) wheel="torch_npu-2.11.0rc3-cp313-cp313-manylinux_2_28_aarch64.whl" ;;
+  x86_64) wheel="torch_npu-2.11.0rc4-cp313-cp313-manylinux_2_28_x86_64.whl" ;;
+  aarch64) wheel="torch_npu-2.11.0rc4-cp313-cp313-manylinux_2_28_aarch64.whl" ;;
   *) echo "unsupported CPU_ARCH: ${CPU_ARCH}" >&2; exit 1 ;;
 esac
 
 WHEEL="$wheel"
-RELEASE_TAG="v26.1.0-beta.1-pytorch2.11.0"
+RELEASE_TAG="v26.1.0-beta.2-pytorch2.11.0"
 export WHEEL RELEASE_TAG
 url="$(artifact_url "${DOWNLOAD_URL_TEMPLATE}")"
 target="${ARTIFACT_CACHE_DIR}/${wheel}"
