@@ -36,7 +36,7 @@ regctl blob get <image> <layer-digest> >/dev/null
 | conda env | `ascend-torch`、`ascend-mind`、`ascend-infer` | 当前 layer 4/5/9 |
 | freeze 快照 | `ascend-torch.txt`、`ascend-mind.txt`、`ascend-infer.txt` | 当前 layer 10 集中导出最终状态 |
 | 镜像记录 | `/opt/ascend_install.md` 指向最终 `ascend-a2-ubuntu:v4.0` | build metadata |
-| 历史镜像标识异常 | `/etc/Ascend/image.info` 曾停留在 `ascend-runtime-base-a2:v4.0` | 当前第 10 层刷新最终 `tmp/image.info` |
+| 历史镜像标识异常 | `/etc/Ascend/image.info` 曾停留在 `ascend-runtime-base-a2:v4.0` | 当前第 10 层刷新最终 `cache/image.info` |
 
 ## 与 Dockerfile 预期的对应情况
 
@@ -59,7 +59,7 @@ regctl blob get <image> <layer-digest> >/dev/null
 | 已收口 | `/etc/Ascend/image.info` 停留在 runtime-base | 历史容器文件内容为 `swr.../ascend-runtime-base-a2:v4.0`，但 `/opt/ascend_install.md` 指向最终 `ascend-a2-ubuntu:v4.0` | 运行时自检、镜像溯源、用户排障会误判当前镜像层级 | 当前第 10 层统一写入最终镜像坐标 |
 | 已收口 | 推理层 workspace 目标目录命名不一致 | 历史 Dockerfile 安装到 `$WORKSPACE/vllm_ascend`，runtime COPY 却写 `$WORKSPACE/vllm-ascend` | COPY 源路径与安装目标不一致，且重复安装会增加层体积 | 当前 `9-ascend-infer` 使用 site-packages 软链接保留 `/workspace/vllm`、`/workspace/vllm-ascend`、`/workspace/sglang` 等入口 |
 | 中 | 默认交互环境 PATH 指向 `ascend-torch`，不是最终 infer | `/root/.bashrc` 追加 `export PATH=/opt/mamba/envs/ascend-torch/bin:$PATH`；当前 `PATH` 没有 `ascend-infer/bin` | 用户进入最终发布镜像后直接运行 `python` 会落到 base 或 torch 环境，和“最终推理镜像”直觉不一致 | 最终 latest 层可将默认 PATH 切到 `ascend-infer`，或提供明确 profile 脚本 `activate-ascend-infer` |
-| 中 | `/opt/requirements/*.txt` 中保留大量 `file:///tmp/*.whl` 和 build 临时路径 | freeze 中有 `torch_npu @ file:///tmp/...`、`mindstudio_insight_jupyterlab @ file:///tmp/...` 等 | 这类快照不完全可复现，后续审计时容易误解为容器内仍需要 `/tmp` wheel | freeze 后处理为版本摘要，或额外导出 `pip list --format=freeze` 和 artifact manifest |
+| 中 | `/opt/requirements/*.txt` 中保留大量 `file:///cache/*.whl` 和 build 临时路径 | freeze 中有 `torch_npu @ file:///cache/...`、`mindstudio_insight_jupyterlab @ file:///cache/...` 等 | 这类快照不完全可复现，后续审计时容易误解为容器内仍需要 `/tmp` wheel | freeze 后处理为版本摘要，或额外导出 `pip list --format=freeze` 和 artifact manifest |
 | 中 | `ascend-infer` 中 NumPy 与 lower env 不同 | `ascend-torch/mind` 为 `numpy==2.4.4`，`ascend-infer` freeze 为 `numpy==1.26.4` | 这是为了兼容的可能性较高，但会降低三环境共享度，并可能造成用户切环境行为差异 | 将其标为显式兼容决策，或者把 1.26.4 只保留在 side-by-side path，而不是覆盖 infer 主环境 |
 | 低 | `/root/.ssh/authorized_keys` 权限为 `644` | Dockerfile 期望 chmod 600，但当前文件显示 `-rw-r--r--` | SSH 严格模式可能拒绝使用；也可能是运行时挂载/后处理改变 | 构建或 entrypoint 末尾重新 chmod，或在运行时检查 |
 

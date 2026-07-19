@@ -1,0 +1,65 @@
+{
+  "_comment": "Layer 1 Ubuntu 软件清单 - 定义所有软件的版本和获取方式",
+  "uv": {
+    "version": "${UV_VERSION:-0.11.26}",
+    "method": "download",
+    "cache_reuse": "arch_bound",
+    "description": "Python 包管理器",
+    "homepage": "https://github.com/astral-sh/uv",
+    "version_source": {
+      "type": "github_releases",
+      "repo": "astral-sh/uv"
+    },
+    "output_files": [
+      "uv",
+      "uvx"
+    ]
+  },
+  "rustup": {
+    "version": "${RUSTUP_VERSION:-1.29.0}",
+    "method": "download",
+    "cache_reuse": "arch_bound",
+    "description": "Rust 工具链管理器",
+    "homepage": "https://github.com/rust-lang/rustup",
+    "version_source": {
+      "type": "github_releases",
+      "repo": "rust-lang/rustup",
+      "note": "pin 'stable' tracks latest stable channel"
+    },
+    "output_files": [
+      "rust/bin/rustc",
+      "rust/bin/cargo"
+    ]
+  },
+  "nodejs": {
+    "version": "${NODEJS_VERSION:-v24.18.0}",
+    "method": "download",
+    "cache_reuse": "arch_bound",
+    "description": "Node.js 运行时",
+    "homepage": "https://nodejs.org",
+    "version_source": {
+      "type": "github_releases",
+      "repo": "nodejs/node",
+      "strip_prefix": "v",
+      "note": "pin tracks v22 LTS line"
+    },
+    "output_files": [
+      "bin/node",
+      "bin/npm"
+    ]
+  },
+  "rtunnel": {
+    "version": "${RTUNNEL_VERSION:-v1.1.0}",
+    "method": "download",
+    "cache_reuse": "arch_bound",
+    "description": "反向隧道/代理工具",
+    "homepage": "https://github.com/Sarfflow/rtunnel",
+    "version_source": {
+      "type": "github_releases",
+      "repo": "Sarfflow/rtunnel"
+    },
+    "output_files": [
+      "rtunnel"
+    ]
+  }
+}

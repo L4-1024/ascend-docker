@@ -1,0 +1,60 @@
+{
+  "cann_common": {
+    "download_script": "5-ascend-cann-torch/download/cann.sh",
+    "source": {
+      "base_url": "${CANN_DOWNLOAD_BASE_URL:-https://ascend-repo.obs.cn-east-2.myhuaweicloud.com/CANN/CANN%20{version}}",
+      "url_template": "{download_base_url}/{package}"
+    }
+  },
+  "torch_npu": {
+    "download_script": "5-ascend-cann-torch/download/torch_npu.sh",
+    "source": {
+      "url_template": "https://gitcode.com/Ascend/pytorch/releases/download/{release_tag}/{wheel}"
+    }
+  },
+  "torch": {
+    "method": "pip_wheel",
+    "version": "${TORCH_VERSION:-2.11.0}",
+    "cache_reuse": "arch_bound",
+    "build": {
+      "python_version": "${PYTHON_VERSION:-3.13}",
+      "implementation": "CPython",
+      "abi": "cp313",
+      "platform_template": "manylinux_2_28_{cpu_arch}",
+      "index_url": "${NPU_CORE_PIP_INDEX_URL:-https://download.pytorch.org/whl/cpu/}",
+      "extra_index_urls": [
+        "${NPU_CORE_PIP_EXTRA_INDEX_URL:-https://pypi.tuna.tsinghua.edu.cn/simple}"
+      ]
+    }
+  },
+  "torchvision": {
+    "method": "pip_wheel",
+    "version": "${TORCHVISION_VERSION:-0.26.0}",
+    "cache_reuse": "arch_bound",
+    "build": {
+      "python_version": "${PYTHON_VERSION:-3.13}",
+      "implementation": "CPython",
+      "abi": "cp313",
+      "platform_template": "manylinux_2_28_{cpu_arch}",
+      "index_url": "${NPU_CORE_PIP_INDEX_URL:-https://download.pytorch.org/whl/cpu/}",
+      "extra_index_urls": [
+        "${NPU_CORE_PIP_EXTRA_INDEX_URL:-https://pypi.tuna.tsinghua.edu.cn/simple}"
+      ]
+    }
+  },
+  "torchaudio": {
+    "method": "pip_wheel",
+    "version": "${TORCH_VERSION:-2.11.0}",
+    "cache_reuse": "arch_bound",
+    "build": {
+      "python_version": "${PYTHON_VERSION:-3.13}",
+      "implementation": "CPython",
+      "abi": "cp313",
+      "platform_template": "manylinux_2_28_{cpu_arch}",
+      "index_url": "${NPU_CORE_PIP_INDEX_URL:-https://download.pytorch.org/whl/cpu/}",
+      "extra_index_urls": [
+        "${NPU_CORE_PIP_EXTRA_INDEX_URL:-https://pypi.tuna.tsinghua.edu.cn/simple}"
+      ]
+    }
+  }
+}

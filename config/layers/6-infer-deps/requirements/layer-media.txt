@@ -1,0 +1,74 @@
+# Multimodal, video, audio, and image processing dependencies.
+
+# CLAP audio-text embedding model utilities.
+laion_clap
+
+# Video quality assessment model package.
+DOVER
+
+# Aesthetic image scoring model used by visual quality evaluation.
+aesthetic-predictor-v2-5==2024.12.18.1
+
+# Computer vision model suite used by image/video detection workflows.
+ultralytics==8.4.37
+
+# Perceptual image quality assessment metrics.
+pyiqa==0.1.15.post2
+
+# Optical-flow model toolkit used by vision/video evaluation workflows.
+ptlflow==0.4.2
+
+# Video reader/decoder package with cp313 amd64 and arm64 wheels.
+decord2==3.3.0
+
+# PyTorch video models and transforms.
+pytorchvideo
+
+# Video scene boundary detection utility.
+scenedetect==0.6.7.1
+
+# PyTorch audio feature extraction helpers.
+torchlibrosa
+
+# Audio loading, resampling, and feature extraction utilities.
+librosa==0.11.0
+
+# descript-audiotools 运行时依赖（audiotools wheel 以 --no-deps 安装，其专用依赖需在此补齐）。
+argbind
+flatten-dict
+julius
+pyloudnorm
+pystoi
+torch_stoi
+randomname
+markdown2
+ffmpy
+soundfile
+
+# Speech feature extraction utilities such as MFCC/filterbank features.
+python_speech_features
+
+# HEAR 2021 PaSST audio embedding/evaluation model support.
+hear21passt
+
+# PyAV FFmpeg bindings for audio/video container decoding.
+av==16.0.1
+
+# OpenCLIP vision-language model utilities.
+open_clip_torch==3.2.0
+
+# OpenCV image/video processing package with GUI-capable build.
+
+# Headless OpenCV build for server/container image processing.
+opencv-python-headless==4.13.0.92
+
+# Image read/write helpers used by media pipelines.
+imageio==2.37.2
+
+# Bundled FFmpeg integration for imageio video operations.
+imageio-ffmpeg==0.6.0
+
+# Text normalization helper used by CLIP-style text preprocessing.
+ftfy
+
+# Video decoding codec bridge used by PyTorch media pipelines.

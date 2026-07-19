@@ -1,0 +1,15 @@
+# vLLM-Ascend runtime dependencies.
+# These are required by vllm-ascend but not included in the wheel metadata
+# or need to be installed separately before vllm-ascend.
+
+# Arctic Inference: optimized inference engine components
+arctic-inference
+
+# CMake: build system dependency for native extensions
+cmake
+
+# Pandas type stubs for static type checking
+pandas-stubs
+
+# Quart: async web framework for vLLM API server
+quart

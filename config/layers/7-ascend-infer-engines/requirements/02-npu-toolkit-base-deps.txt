@@ -1,0 +1,24 @@
+# vLLM/SGLang inference layer-specific PyPI dependencies.
+# Shared packages live in layer 6.
+
+# Router process for SGLang serving and request dispatch.
+sglang-router
+
+# SGLang 0.5.14 and vLLM 0.22.1 can resolve outlines-core from sdist on Python 3.13,
+# which stalls inside Docker-time Cargo metadata resolution. Keep the infer
+# environment on a cp313 wheel-backed release and let the local sglang wheel
+# reuse it instead of rebuilding Rust sources in the image layer.
+outlines-core==0.2.14
+
+# Required by the Ascend te package in the cloned infer environment. Keep it
+# explicit so pip check catches real missing dependencies without hiding te.
+ml-dtypes
+
+
+# Ascend TensorBoard graph visualization plugin.
+tb-graph-ascend==8.3.0
+
+# MindStudio probe package for Ascend profiling and diagnostics.
+mindstudio-probe
+
+msguard

@@ -1,0 +1,81 @@
+[
+    {
+        "index": 5,
+        "name": "ascend-cann-torch",
+        "type": "npu",
+        "release_image": false,
+        "tag": "${DOCKER_TAG:-}",
+        "base": {
+            "index": 3,
+            "tag": "${DOCKER_TAG:-}"
+        },
+        "device_variant": false
+    },
+    {
+        "index": 6,
+        "name": "infer-deps",
+        "type": "npu",
+        "release_image": false,
+        "tag": "${DOCKER_TAG:-}",
+        "arg": {
+            "PYTHON_VERSION": "${PYTHON_VERSION:-3.13}"
+        },
+        "base": {
+            "index": 5,
+            "tag": "${DOCKER_TAG:-}"
+        },
+        "device_variant": false
+    },
+    {
+        "index": 7,
+        "name": "ascend-infer-engines",
+        "type": "npu",
+        "release_image": false,
+        "tag": "${DOCKER_TAG:-}",
+        "arg": {
+            "PYTHON_VERSION": "${PYTHON_VERSION:-3.13}"
+        },
+        "base": {
+            "index": 6,
+            "tag": "${DOCKER_TAG:-}"
+        },
+        "device_variant": false
+    },
+    {
+        "index": 8,
+        "name": "ascend-device",
+        "type": "npu",
+        "release_image": false,
+        "tag": "${DOCKER_TAG:-}",
+        "base": {
+            "index": 7,
+            "tag": "${DOCKER_TAG:-}"
+        },
+        "device_variant": true
+    },
+    {
+        "index": 9,
+        "name": "ascend-release",
+        "type": "npu",
+        "release_image": true,
+        "release": {
+            "name": "ascend-{device}-ubuntu",
+            "tags": [
+                "${GLOBAL_TAG}"
+            ]
+        },
+        "contract": {
+            "scope": "release_patch",
+            "heavy_build": true
+        },
+        "tag": "${DOCKER_TAG:-}",
+        "arg": {
+            "PYTHON_VERSION": "${PYTHON_VERSION:-3.13}"
+        },
+        "base": {
+            "index": 8,
+            "tag": "${DOCKER_TAG:-}"
+        },
+        "device_variant": true
+    }
+]

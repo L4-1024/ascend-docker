@@ -9,6 +9,7 @@ import argparse
 import json
 import logging
 import os
+import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import contextmanager
@@ -20,10 +21,10 @@ from build_system.core.context import BuildContext
 from build_system.execution.runner import build_single_image as run_single_image
 from build_system.execution.release import dry_run_release_plan
 from build_system.execution.release import publish_release_tags
-from build_system.planning.dependencies import set_project_root
 from build_system.planning.dependencies import topological_sort_with_levels
 from build_system.planning.image import extract_default_version
 from build_system.planning.image import create_image_build_plan
+from build_system.planning.image import MULTI_ARCH_PLATFORMS
 from build_system.execution.multi_device import build_multi_device_parallel
 from build_system.execution.parallel import build_parallel_with_dependencies
 from build_system.artifacts.manager import prepare_build_dependencies
@@ -40,7 +41,6 @@ from build_system.artifacts.manager import SOURCE_WHEEL_ARTIFACTS
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
 
-set_project_root(PROJECT_ROOT)
 BUILD_CONTEXT = BuildContext(PROJECT_ROOT)
 
 
@@ -81,7 +81,7 @@ def parse_args():
     parser.add_argument(
         "targets",
         nargs="*",
-        choices=BUILD_CONTEXT.target_choices() + ["release"],
+        default=["npu"],
         help=f"指定要构建的版本或公共目标，可一次指定多个，留空则默认构建 npu [{default_target_help()}] 序列",
     )
     parser.add_argument(
@@ -122,6 +122,18 @@ def parse_args():
         "--dry-run",
         action="store_true",
         help="只输出构建计划和本地依赖准备项，不下载依赖且不执行 docker build",
+    )
+    parser.add_argument(
+        "--list-images",
+        "--list",
+        action="store_true",
+        dest="list_images",
+        help="只列出本次会产出的镜像清单（不构建）；搭配 --exists 标注已存在状态",
+    )
+    parser.add_argument(
+        "--exists",
+        action="store_true",
+        help="--list-images 时额外检查每个镜像是否已存在（multi 走仓库 manifest，单架构走本地 docker）",
     )
     parser.add_argument(
         "--force",
@@ -169,6 +181,100 @@ def dry_run_plan(targets, arch, devices):
         ],
         "plans": plans,
     }
+
+
+def _image_exists_status(dest_image, arch):
+    """Return yes/partial(...)/no for whether an image already exists.
+
+    multi-arch (arch is None, --push): 仓库 manifest（docker buildx imagetools inspect）。
+    单架构 (arch given, --load): 本地 docker image inspect。
+    """
+    if arch is None:
+        result = subprocess.run(
+            ["docker", "buildx", "imagetools", "inspect", dest_image],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            check=False,
+        )
+        if result.returncode != 0:
+            return "no"
+        present = [p for p in MULTI_ARCH_PLATFORMS if p in result.stdout]
+        if len(present) == len(MULTI_ARCH_PLATFORMS):
+            return "yes"
+        if present:
+            return "partial(" + ",".join(p.split("/")[-1] for p in present) + ")"
+        return "no"
+    result = subprocess.run(
+        ["docker", "image", "inspect", dest_image],
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        check=False,
+    )
+    return "yes" if result.returncode == 0 else "no"
+
+
+def _device_scope(context, target, device):
+    """Derive the scope label for a layer: common / gpu / npu / <device>.
+
+    common — type=common，GPU/NPU 共用基础层
+    gpu    — type=gpu，GPU 专属层
+    npu    — type=npu 且非设备分叉，NPU 各型号共用层
+    a2/a3/a5 — type=npu 且 device_variant，按具体 NPU 型号分叉
+    """
+    cfg = context.get_config(target)
+    if cfg.get("device_variant", False):
+        return device
+    layer_type = cfg.get("type", "common")
+    if layer_type == "gpu":
+        return "gpu"
+    if layer_type == "npu":
+        return "npu"
+    return "common"
+
+
+def list_images_manifest(targets, arch, devices, exists=False):
+    """打印本次会产出的镜像清单（target/scope/arch/dest_image，可选 exists）。
+
+    按 dest_image 去重：非设备分叉层在多设备下 dest_image 相同，只列一行。
+    scope 列按 type×device_variant 推导，区分 common/gpu/npu/具体型号。
+    """
+    rows = []
+    seen = set()
+    for device in devices:
+        for target in targets:
+            plan = create_image_build_plan(BUILD_CONTEXT, target, arch, device)
+            if plan.dest_image in seen:
+                continue
+            seen.add(plan.dest_image)
+            rows.append(
+                {
+                    "target": str(target),
+                    "scope": _device_scope(BUILD_CONTEXT, target, device),
+                    "arch": arch or "multi",
+                    "dest_image": plan.dest_image,
+                    "exists": _image_exists_status(plan.dest_image, arch) if exists else "",
+                }
+            )
+
+    if not rows:
+        logger.info("没有匹配的镜像产物")
+        return
+
+    headers = ["TARGET", "SCOPE", "ARCH"]
+    if exists:
+        headers.append("EXISTS")
+    headers.append("DEST_IMAGE")
+    keys = ["target", "scope", "arch"] + (["exists"] if exists else []) + ["dest_image"]
+    widths = [max(len(h), max((len(r[k]) for r in rows), default=0)) for h, k in zip(headers, keys)]
+
+    def fmt(row):
+        return "  ".join(str(row[k]).ljust(widths[i]) for i, k in enumerate(keys))
+
+    print("  ".join(h.ljust(widths[i]) for i, h in enumerate(headers)))
+    print("  ".join("-" * widths[i] for i in range(len(headers))))
+    for row in rows:
+        print(fmt(row))
 
 
 def source_artifact_arches(arch):
@@ -264,7 +370,6 @@ def source_artifact_environment(context, target, device="common", step=None):
     for key, value in build_args.items():
         resolved_value = resolve_env_var(value)
         values[key] = resolved_value or extract_default_version(context.software_data, key)
-    values.setdefault("MAMBA_ENV", "ascend-torch")
     return values
 
 
@@ -413,13 +518,13 @@ def run_serial_build(targets, arch, devices, force=False):
 def main():
     """主函数。"""
     args = parse_args()
-    if not args.targets:
-        args.targets = ["npu"]
     if "release" in args.targets and args.targets != ["release"]:
         raise SystemExit("release 是独立发布目标，不能和普通构建目标混用")
 
     devices = [args.device] if args.device != "all" else BUILD_CONTEXT.enabled_devices()
     if args.targets == ["release"]:
+        if args.list_images:
+            raise SystemExit("--list-images 不支持 release 目标")
         if args.dry_run:
             print(json.dumps(dry_run_release_plan(BUILD_CONTEXT, devices, args.arch), ensure_ascii=False, indent=2))
             return
@@ -429,10 +534,19 @@ def main():
 
     build_targets = prepare_build_targets(args)
 
+    if args.list_images:
+        logging.getLogger("build_system").setLevel(logging.WARNING)
+        list_images_manifest(build_targets, args.arch, devices, exists=args.exists)
+        return
+
     if args.dry_run:
         print(json.dumps(dry_run_plan(build_targets, args.arch, devices), ensure_ascii=False, indent=2))
         return
 
+    # Docker build (Phase 3 — cache and stage are handled by build.sh)
+    logger.info("=" * 60)
+    logger.info("Building Docker images")
+    logger.info("=" * 60)
     source_artifact_preparer = make_source_artifact_preparer(BUILD_CONTEXT)
 
     if args.device == "all" and args.parallel:

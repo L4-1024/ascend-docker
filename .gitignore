@@ -1,6 +1,8 @@
 # 忽略临时文件
 /tmp*/
 /temp*/
+stage/
+cache/
 /logs/
 
 # 忽略构建产物
@@ -22,9 +24,13 @@ __pycache__/
 # 忽略Docker构建缓存
 /.cache/
 
+# 忽略版本漂移检查器生成的报告（每次运行会刷新）
+/reports/
+
 # 忽略系统文件
 .DS_Store
 Thumbs.db
 
 
 nohup.out
+config/layers/9-ascend-release/test/.static_kernel_records.json

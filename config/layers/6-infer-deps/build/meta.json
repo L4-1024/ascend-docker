@@ -1,0 +1,34 @@
+{
+  "audiotools": {
+    "cache_reuse": "project_bound",
+    "repo": {
+      "url": "https://github.com/descriptinc/audiotools.git",
+      "depth": 1
+    },
+    "build_script": "6-infer-deps/build/audiotools.sh"
+  },
+  "yunchang": {
+    "cache_reuse": "project_bound",
+    "repo": {
+      "url": "https://gitcode.com/leland17/yunchang.git",
+      "depth": 1
+    },
+    "build_script": "6-infer-deps/build/yunchang.sh"
+  },
+  "vllm": {
+    "cache_reuse": "project_bound",
+    "repo": {
+      "url": "https://gitcode.com/GitHub_Trending/vl/vllm.git",
+      "ref": "{version}"
+    },
+    "build_script": "6-infer-deps/build/vllm.sh"
+  },
+  "vllm_omni": {
+    "cache_reuse": "project_bound",
+    "repo": {
+      "url": "https://gitcode.com/gh_mirrors/vl/vllm-omni.git",
+      "ref": "{version}"
+    },
+    "build_script": "6-infer-deps/build/vllm_omni.sh"
+  }
+}

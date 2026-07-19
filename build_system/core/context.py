@@ -79,11 +79,11 @@ class BuildContext:
 
     @property
     def tmp_dir(self) -> str:
-        return os.path.join(self.project_root, "tmp")
+        return os.path.join(self.project_root, "cache")
 
     @property
     def logs_dir(self) -> str:
-        return os.path.join(self.project_root, "logs")
+        return os.path.join(self.project_root, "logs", "build")
 
     def dockerfile_path(self, filename: str) -> str:
         return os.path.join(self.project_root, "dockerfiles", filename)
@@ -114,7 +114,7 @@ class BuildContext:
 
     def device_choices(self) -> List[str]:
         """返回 CLI 可接受的设备选项。"""
-        return self.enabled_devices() + ["all"]
+        return self.enabled_devices() + ["gpu", "all"]
 
     def release_device_name(self, device: str) -> str:
         """返回用于发布镜像名的设备后缀。"""

@@ -1,0 +1,81 @@
+{
+  "mindie_sd": {
+    "cache_reuse": "arch_bound",
+    "repo": {
+      "url": "https://gitcode.com/Ascend/MindIE-SD.git",
+      "ref": "{version}"
+    },
+    "build_script": "7-ascend-infer-engines/build/mindie_sd.sh"
+  },
+  "mindspeed": {
+    "cache_reuse": "project_bound",
+    "repo": {
+      "url": "https://gitcode.com/Ascend/MindSpeed.git",
+      "ref": "{version}"
+    },
+    "build_script": "7-ascend-infer-engines/build/mindspeed.sh"
+  },
+  "mindspeed_mm": {
+    "cache_reuse": "project_bound",
+    "repo": {
+      "url": "https://gitcode.com/Ascend/MindSpeed-MM.git",
+      "ref": "{version}"
+    },
+    "build_script": "7-ascend-infer-engines/build/mindspeed_mm.sh"
+  },
+  "sgl_kernel_npu": {
+    "cache_reuse": "arch_bound",
+    "repo": {
+      "url": "https://gitcode.com/leland17/sgl-kernel-npu.git"
+    },
+    "build_script": "7-ascend-infer-engines/build/sgl_kernel_npu.sh"
+  },
+  "sglang": {
+    "cache_reuse": "project_bound",
+    "repo": {
+      "url": "https://gitcode.com/GitHub_Trending/sg/sglang.git",
+      "ref": "{version}"
+    },
+    "build_script": "7-ascend-infer-engines/build/sglang.sh"
+  },
+  "vllm_ascend": {
+    "cache_reuse": "device_bound",
+    "repo": {
+      "url": "https://gitcode.com/gh_mirrors/vl/vllm-ascend.git",
+      "ref": "{version}"
+    },
+    "build_script": "7-ascend-infer-engines/build/vllm_ascend.sh"
+  },
+  "memfabric_zbal": {
+    "cache_reuse": "arch_bound",
+    "repo": {
+      "url": "https://gitcode.com/Ascend/memfabric_hybrid.git",
+      "ref": "release/1.1"
+    },
+    "build_script": "7-ascend-infer-engines/build/memfabric_zbal.sh"
+  },
+  "mindstudio_service_profiler": {
+    "cache_reuse": "arch_bound",
+    "repo": {
+      "url": "https://gitcode.com/tt0cool/MindStudio-Service-Profiler_xql.git"
+    },
+    "build_script": "7-ascend-infer-engines/build/mindstudio_service_profiler.sh"
+  },
+  "mooncake": {
+    "cache_reuse": "arch_bound",
+    "repo": {
+      "url": "https://gitcode.com/gh_mirrors/mo/Mooncake.git",
+      "ref": "{version}"
+    },
+    "build_script": "7-ascend-infer-engines/build/mooncake.sh"
+  },
+  "onnxruntime_cann": {
+    "cache_reuse": "arch_bound",
+    "repo": {
+      "url": "https://gitcode.com/GitHub_Trending/on/onnxruntime.git",
+      "ref": "v{version}",
+      "depth": 1
+    },
+    "build_script": "7-ascend-infer-engines/build/onnxruntime_cann.sh"
+  }
+}

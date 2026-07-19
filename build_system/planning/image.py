@@ -38,6 +38,10 @@ SYSTEM_PARAM_WITH_ARCH = [
 AUTHOR = "'Liao lile'"
 MULTI_ARCH_PLATFORMS = ["linux/amd64", "linux/arm64"]
 
+# 双节点原生 builder 名(build.sh 的 ensure_multi_node_builder 创建)。
+# 显式传 --builder, 避免并行构建下依赖全局 `buildx use` 的竞态。
+BUILDER_NAME = os.environ.get("BUILDX_BUILDER", "multi-arch-builder")
+
 
 @dataclass(frozen=True)
 class ImageBuildPlan:
@@ -281,8 +285,9 @@ def create_image_build_plan(
     image_build_params, dest_image = image_tags(context, initial_dest_image, build_params, device)
     base_image = get_base_image(context, target_str, device)
 
+    # Build base docker command
     docker_cmd = (
-        ["docker", "buildx", "build"]
+        ["docker", "buildx", "build", "--builder", BUILDER_NAME]
         + system_params_for_arch(arch)
         + build_cache_params(context, target_str, arch, device)
         + image_build_params
@@ -292,12 +297,21 @@ def create_image_build_plan(
             "--build-arg", f"DEST_IMAGE={dest_image}",
             "--build-arg", f"AUTHOR={AUTHOR}",
             "--build-arg", f"DEVICE={device}",
-            "--build-arg", f"CANN_OPS_PACKAGE={context.cann_ops_package(device)}",
-            "--build-arg", f"CANN_CHIP={context.cann_chip(device)}",
-            "-f", dockerfile,
-            context.project_root,
+            "--build-arg", f"BUILD_VERSION={context.global_tag}",
         ]
     )
+    
+    # Add CANN-specific build args only for NPU devices (a2, a3, a5)
+    if device in context.enabled_devices():
+        docker_cmd.extend([
+            "--build-arg", f"CANN_OPS_PACKAGE={context.cann_ops_package(device)}",
+            "--build-arg", f"CANN_CHIP={context.cann_chip(device)}",
+        ])
+    
+    docker_cmd.extend([
+        "-f", dockerfile,
+        context.project_root,
+    ])
 
     return ImageBuildPlan(
         target=target_str,

@@ -10,9 +10,10 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 ARG TARGETARCH  # Docker Buildx自动注入的架构变量,值为amd64/arm64等
 
-ARG UV_VERSION=0.9.13 \
-    RUSTUP_VERSION=stable \
-    NODEJS_VERSION=v22.22.0 \
+ARG UV_VERSION=place_holder \
+    RUSTUP_VERSION=place_holder \
+    NODEJS_VERSION=place_holder \
+    RTUNNEL_VERSION=place_holder \
     DEST_IMAGE=place_holder \
     AUTHOR=place_holder
 
@@ -21,7 +22,7 @@ ENV DEBIAN_FRONTEND=noninteractive
 
 # 更新系统软件源并安装基础依赖
 # 备份原有的软件源配置文件
-RUN mv /etc/apt/sources.list /etc/apt/sources.list.bak && \
+RUN mv /etc/apt/sources.list /etc/apt/sources.list.bak 2>/dev/null || true && \
     mkdir -p /etc/apt/sources.list.d && \
     { \
       echo 'Types: deb deb-src'; \
@@ -108,7 +109,7 @@ RUN stdbuf -oL -eL bash -c 'apt-get update && DEBIAN_FRONTEND=noninteractive apt
         libsqlite3-dev \
         libssl-dev \
         bubblewrap \
-        linux-headers-$(uname -r) \
+        linux-headers-generic \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/* \
     && rm -rf /var/tmp/* \
@@ -116,11 +117,13 @@ RUN stdbuf -oL -eL bash -c 'apt-get update && DEBIAN_FRONTEND=noninteractive apt
 
 ## Python 3.13 下部分依赖无 wheel 时需要源码构建，Ubuntu 24.04 apt 的 cargo 版本不足以支持 edition2024。
 # 复制构建脚本按 TARGETARCH 预处理好的 Rust 工具文件
-COPY tmp/rustup/${RUSTUP_VERSION}/${TARGETARCH}/rust/ /usr/share/rust/
+COPY cache/rustup/${RUSTUP_VERSION}/${TARGETARCH}/rust/ /usr/share/rust/
 # 复制构建脚本按 TARGETARCH 预处理好的 uv 工具文件
-COPY tmp/uv/${UV_VERSION}/${TARGETARCH}/ /usr/local/bin/
+COPY cache/uv/${UV_VERSION}/${TARGETARCH}/ /usr/local/bin/
 # 复制构建脚本按 TARGETARCH 预处理好的 Node.js 工具文件
-COPY tmp/nodejs/${NODEJS_VERSION}/${TARGETARCH}/ /usr/share/node-linux-${TARGETARCH}
+COPY cache/nodejs/${NODEJS_VERSION}/${TARGETARCH}/ /usr/share/node-linux-${TARGETARCH}
+# 复制构建脚本按 TARGETARCH 预处理好的 rtunnel 反向隧道工具
+COPY cache/rtunnel/${RTUNNEL_VERSION}/${TARGETARCH}/rtunnel /usr/local/bin/
 ENV CARGO_HOME=/usr/share/rust/cargo \
     CARGO_REGISTRIES_CRATES_IO_PROTOCOL=sparse \
     PATH=$PATH:/usr/share/node-linux-${TARGETARCH}/bin:/usr/share/rust/bin
@@ -181,10 +184,12 @@ if [ ! -z ${default_group} ] && [ ${default_group} != "ma-group" ]; then \
     groupdel -f ${default_group}; \
 fi
 RUN groupadd -g 100 ma-group && useradd -d /home/ma-user -m -u 1000 -g 100 -s /bin/bash ma-user && chmod -R 750 /home/ma-user && chown -R 1000:100 /home/ma-user && usermod -aG root ma-user
-RUN echo "source /usr/local/Ascend/ascend-toolkit/set_env.sh" >> /home/ma-user/.bashrc && echo "source /usr/local/Ascend/ascend-toolkit/latest/share/info/ascendnpu-ir/bin/set_env.sh" >> /home/ma-user/.bashrc && echo "source /usr/local/Ascend/nnal/atb/set_env.sh" >> /home/ma-user/.bashrc
 
 ENTRYPOINT ["/usr/local/bin/start.sh"]
 CMD ["/bin/bash"]
+
+# 拷贝本层 smoke test 脚本
+COPY config/layers/1-ubuntu/test/ /opt/smoke-tests/1-ubuntu/
 
 LABEL name="${DEST_IMAGE}" \
       authors="${AUTHOR}"

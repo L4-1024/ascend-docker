@@ -8,9 +8,9 @@ from typing import Any, Dict, List
 
 
 LAYER_FILES = {
-    "common": "layers/common.json",
-    "gpu": "layers/gpu.json",
-    "npu": "layers/npu.json",
+    "common": "layers/layers-common.json",
+    "gpu": "layers/layers-gpu.json",
+    "npu": "layers/layers-npu.json",
 }
 
 

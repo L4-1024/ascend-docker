@@ -1,0 +1,13 @@
+[
+    {
+        "index": 4,
+        "name": "nvidia-cuda-torch",
+        "type": "gpu",
+        "release_image": false,
+        "tag": "${DOCKER_TAG:-}",
+        "base": {
+            "index": 2,
+            "tag": "${DOCKER_TAG:-}"
+        }
+    }
+]

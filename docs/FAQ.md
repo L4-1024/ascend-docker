@@ -24,38 +24,38 @@ swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-{device}-ubuntu:{tag}
 
 ## 为什么 CANN 被拆成 common 和 device ops？
 
-CANN toolkit 和 NNAL 在 A2/A3/A5 之间可复用，归属 `4-ascend-torch`，输入路径是：
+CANN toolkit 和 NNAL 在 A2/A3/A5 之间可复用，归属 `5-cann-torch`，输入路径是：
 
 ```text
-tmp/cann_common/${CANN_VERSION}/${TARGETARCH}/
+cache/cann_common/${CANN_VERSION}/${TARGETARCH}/
 ```
 
 设备 ops 随 A2/A3/A5 不同，归属 `8-ascend-device`，输入路径是：
 
 ```text
-tmp/cann_device_ops/${CANN_VERSION}/${TARGETARCH}/${DEVICE}/${CANN_OPS_PACKAGE}_*.run
+cache/cann_device_ops/${CANN_VERSION}/${TARGETARCH}/${DEVICE}/${CANN_OPS_PACKAGE}_*.run
 ```
 
 这样可以让大块公共 CANN 层跨设备复用，只把真正设备相关的 ops 放到较薄的设备层里。
 
-## 本地 `tmp/` 缓存必须放在哪里？
+## 本地 `cache/` 缓存必须放在哪里？
 
-Dockerfile 的 `COPY tmp/...` 读取的是发起构建机器上的 build context，不是远端 BuildKit 节点的本地磁盘。多架构构建前，amd64 和 arm64 所需产物都应由 `cache.sh` 或 `build_system/artifacts/manager.py` 准备到仓库根目录的 `tmp/` 下。
+Dockerfile 的 `COPY cache/...` 读取的是发起构建机器上的 build context，不是远端 BuildKit 节点的本地磁盘。多架构构建前，amd64 和 arm64 所需产物都应由 `cache.sh` 或 `build_system/artifacts/manager.py` 准备到仓库根目录的 `cache/` 下。
 
 典型路径包括：
 
 ```text
-tmp/uv/${UV_VERSION}/${TARGETARCH}/
-tmp/torch_npu/${TORCH_NPU_VERSION}/${TARGETARCH}/
-tmp/triton_ascend/${TRITON_ASCEND_VERSION}/${TARGETARCH}/
-tmp/vllm_ascend/${VLLM_ASCEND_VERSION}/${TARGETARCH}/${DEVICE}/
+cache/uv/${UV_VERSION}/${TARGETARCH}/
+cache/torch_npu/${TORCH_NPU_VERSION}/${TARGETARCH}/
+cache/triton_ascend/${TRITON_ASCEND_VERSION}/${TARGETARCH}/
+cache/vllm_ascend/${VLLM_ASCEND_VERSION}/${TARGETARCH}/${DEVICE}/
 ```
 
 ## 为什么不在 Dockerfile 里直接下载或源码编译？
 
 当前工程采用两阶段设计：宿主机先准备可复用 artifact，Dockerfile 再从本地缓存 deterministic install。这样可以减少重复下载、避免源码编译反复消耗时间，并让 A2/A3/A5、amd64/arm64 尽量复用相同产物。
 
-新增大体积、网络敏感或源码构建的软件时，优先在 `config/artifacts/<layer>/download.json` 或 `build.json` 中声明，再由 Dockerfile 消费 `tmp/` 产物。
+新增大体积、网络敏感或源码构建的软件时，优先在 `config/artifacts/<layer>/download.json` 或 `build.json` 中声明，再由 Dockerfile 消费 `cache/` 产物。
 
 ## `requirements/10-ascend-latest/latest.txt` 怎么用？
 
@@ -132,18 +132,12 @@ python -m build_system.cli.build --dry-run --device all --arch amd64 npu
 
 ## 容器内如何做快速冒烟验证？
 
-第 10 层内置 `ascend-container-smoke`：
+第 10 层内置 `smoke`：
 
 ```bash
-ascend-container-smoke
-ascend-container-smoke --json
-ascend-container-smoke --checks all
+smoke
+smoke --json
+smoke --layers 5 8
 ```
 
-无 NPU 的 CI 或镜像扫描场景可以使用：
-
-```bash
-ascend-container-smoke --skip-device
-```
-
-`--skip-device` 只表示跳过需要可见 NPU 的检查，不代表真实设备验证通过。
+脚本自动发现 `/opt/smoke-tests/` 下各层的 `*.sh` 测试脚本并按层序号顺序执行。

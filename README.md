@@ -23,7 +23,7 @@
 ### 拉取当前版本镜像
 
 ```bash
-tag=v4.0
+tag=v4.1
 
 # A2 设备镜像
 docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:${tag}
@@ -37,17 +37,17 @@ docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a5-ubuntu:${tag}
 
 **预期输出：**
 ```
-v4.0: Pulling from ascend-sact/ascend-a2-ubuntu
-Status: Image is up to date for swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.0
+v4.1: Pulling from ascend-sact/ascend-a2-ubuntu
+Status: Image is up to date for swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.1
 ```
 
 ### 指定版本
 
 ```bash
-# 替换 v4.0 为实际版本号
-docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.0
-docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:v4.0
-docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a5-ubuntu:v4.0
+# 替换 v4.1 为实际版本号
+docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.1
+docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:v4.1
+docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a5-ubuntu:v4.1
 ```
 
 ### 指定架构
@@ -60,7 +60,7 @@ docker pull --platform=linux/arm64 swr.cn-north-4.myhuaweicloud.com/ascend-sact/
 docker pull --platform=linux/amd64 swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:${tag}
 ```
 
-> 默认构建只发布版本标签，例如 `v4.0`；需要移动 `latest` 时显式执行 `./build.sh release`。完整版本列表请查看 [supported-image](supported-image.md)。
+> 默认构建只发布版本标签，例如 `v4.1`；需要移动 `latest` 时显式执行 `./build.sh release`。完整版本列表请查看 [supported-image](supported-image.md)。
 
 ## 项目简介
 
@@ -161,6 +161,7 @@ docker buildx inspect multi-arch-builder --bootstrap
 
 | 版本 | 日期 | 更新内容 |
 |------|------|----------|
+| v4.1 | 2026.06 | vLLM Ascend v0.20.2rc1，Mooncake v0.3.8.post1，vLLM-Omni v0.20.0，SGLang v0.5.13 |
 | v4.0 | 2026.05 | A2/A3/A5 分层构建，CANN 9.0.0，Python 3.13，PyTorch 2.11，vLLM 0.19，SGLang 0.5.11 |
 | v3.5 | 2026.04.05 | openclaw、vLLM 0.18、CANN 8.5.1 |
 | v3.3 | 2026.03.xx | ascend-agent 能力 |
@@ -237,24 +238,23 @@ cd ascend-docker
 | `npu` | 全部 npu 镜像 (1,2,4,5,6,7,8,9,10) |
 | `release` | 基于当前版本镜像显式发布 a2/a3/a5 的 `latest` 元数据 |
 
-构建图按场景从 `config/layers/common.json`、`gpu.json`、`npu.json` 组合生成，`gpu` / `npu` 公共目标最终层由对应场景的发布层或最高层推导；完整依赖链由各层的 `base.index` 推导。设备和架构元数据集中在 `config/manifests/`。NPU 链路中第 4-7 层保持设备无关，第 8 层开始按设备分叉安装 CANN ops，9-10 层继续按设备构建推理基线和最终发布补丁。下载元数据和源码产物缓存元数据按 Dockerfile 层拆分在 `config/artifacts/<layer>/download.json` 与 `build.json`，每层需要提前缓存的软件列表也从这两份元数据自动推导；全局配置在 `config/artifacts/global-config.json`。架构映射由 `config/manifests/architecture.json` 提供。第 10 层基于第 9 层做轻量 release patch，用于快速落入日常遗漏的软件依赖，并按 `config/layers/npu.json` 发布 `ascend-{device}-ubuntu:${GLOBAL_TAG}`。
+构建图按场景从 `config/layers/layers-common.json`、`layers-gpu.json`、`layers-npu.json` 组合生成，`gpu` / `npu` 公共目标最终层由对应场景的发布层或最高层推导；完整依赖链由各层的 `base.index` 推导。设备和架构元数据集中在 `config/manifests/`。NPU 链路中第 5-7 层保持设备无关，第 8 层开始按设备分叉安装 CANN ops，第 9 层继续按设备构建最终发布层。下载元数据和源码产物缓存元数据按 Dockerfile 层拆分在 `config/layers/<layer>/download/meta.json` 与 `build/meta.json`，每层需要提前缓存的软件列表也从这两份元数据自动推导；全局配置在 `config/global-config.json`。架构映射由 `config/manifests/architecture.json` 提供。第 9 层是发布层，做 release patch + workspace 仓库安装 + pip freeze，并按 `config/layers/layers-npu.json` 发布 `ascend-{device}-ubuntu:${GLOBAL_TAG}`。
 
 `release` 是独立发布动作，不会构建镜像层。执行 `./build.sh release --dry-run` 可查看将要移动的 a2/a3/a5 源镜像和 `latest` 目标；确认当前版本镜像完整后执行 `./build.sh release`，通过 `docker buildx imagetools create` 将 `latest` 指向当前 `GLOBAL_TAG`。
 
-当前 artifact 到 1-10 层的映射如下，来源是 `config/artifacts/<layer>/download.json` 和 `build.json`：
+当前 artifact 到 1-9 层的映射如下，来源是 `config/layers/<layer>/download/meta.json` 和 `build/meta.json`：
 
 | 层 | Dockerfile | prepare artifacts |
 | --- | --- | --- |
 | 1 | `1-ubuntu.dockerfile` | `uv`, `rustup`, `nodejs` |
-| 2 | `2-python.dockerfile` | `miniforge` |
-| 3 | `3-cuda-torch.dockerfile` | `audiotools` |
-| 4 | `4-ascend-torch.dockerfile` | `cann_common`, `torch`, `torchvision`, `torchaudio`, `diffusers`, `mindstudio_jupyter`, `torch_npu`, `triton_ascend`, `onnxruntime_cann`, `torchvision_npu`, `torchcodec`, `yunchang`, `audiotools` |
-| 5 | `5-ascend-mind.dockerfile` | `mindie_sd`, `mindspeed`, `mindspeed_mm` |
-| 6 | `6-ascend-agent.dockerfile` | `sii` |
-| 7 | `7-ascend-runtime-base.dockerfile` | 无 |
+| 2 | `2-python-runtime.dockerfile` | `miniforge` |
+| 3 | `3-node-toolkit.dockerfile` | 无 |
+| 4 | `4-nvidia-cuda-torch.dockerfile` | `torch_cuda`, `torchvision_cuda`, `torchaudio_cuda` |
+| 5 | `5-ascend-cann-torch.dockerfile` | `cann_common`, `torch_npu`, `torch`, `torchvision`, `torchaudio`, `torchvision_npu` |
+| 6 | `6-infer-deps.dockerfile` | `diffusers`, `torchcodec`, `audiotools`, `yunchang`, `vllm`, `vllm_omni` |
+| 7 | `7-ascend-infer-engines.dockerfile` | `mindstudio_jupyter`, `triton_ascend`, `mindie_sd`, `mindspeed`, `mindspeed_mm`, `sgl_kernel_npu`, `sglang`, `vllm_ascend`, `memfabric_zbal`, `mindstudio_service_profiler`, `mooncake`, `onnxruntime_cann` |
 | 8 | `8-ascend-device.dockerfile` | `cann_device_ops` |
-| 9 | `9-ascend-infer.dockerfile` | `sgl_kernel_npu`, `sglang`, `vllm`, `vllm_ascend`, `memfabric_zbal`, `mindstudio_service_profiler` |
-| 10 | `10-ascend-latest.dockerfile` | 无 |
+| 9 | `9-ascend-release.dockerfile` | 无 |
 
 ## 目录结构
 
@@ -277,19 +277,21 @@ ascend-docker/
 │       │   ├── download/
 │       │   └── build/
 │       ├── ...
-│       ├── 8-ascend-device/
-│       ├── 9-ascend-infer/
+│       ├── 9-ascend-device/
+│       ├── 7-python-npu/
 │       └── 10-ascend-latest/
 ├── dockerfiles/               # Dockerfile
 │   ├── 1-ubuntu.dockerfile
 │   ├── 2-python.dockerfile
-│   ├── 3-cuda-torch.dockerfile
-│   ├── 4-ascend-torch.dockerfile
-│   ├── 5-ascend-mind.dockerfile
-│   ├── 6-ascend-agent.dockerfile
-│   ├── 7-ascend-runtime-base.dockerfile
-│   ├── 8-ascend-device.dockerfile
-│   ├── 9-ascend-infer.dockerfile
+│   ├── 4-cuda-torch.dockerfile
+│   ├── 4-cuda-torch.dockerfile
+│   ├── 5-cann-torch.dockerfile
+│   ├── 3-node.dockerfile
+│   ├── 6-python-base.dockerfile
+│   ├── 7-python-npu.dockerfile
+│   ├── 8-git-source.dockerfile
+│   ├── 9-ascend-device.dockerfile
+
 │   └── 10-ascend-latest.dockerfile
 ├── build_system/              # 镜像构建与软件缓存业务代码
 │   ├── cli/                  # CLI 入口和目标调度
@@ -330,17 +332,14 @@ sglang generate --model-path <model_path> --prompt "your prompt"
 第 10 层发布镜像内置轻量验证入口：
 
 ```bash
-# 默认检查 CANN 环境、npu-smi info、torch/torch_npu 导入、vLLM/vLLM Ascend 导入
-ascend-container-smoke
+# 运行所有已发现的分层测试脚本
+smoke
 
-# 没有挂载 NPU 设备时，只验证软件环境
-ascend-container-smoke --skip-device
+# 仅运行指定层的测试
+smoke --layers 5 7 8
 
 # 输出 JSON，便于 CI/巡检系统采集
-ascend-container-smoke --json
-
-# 执行全部轻量检查，不覆盖模型生成链路
-ascend-container-smoke --checks all
+smoke --json
 ```
 
 ## 相关项目

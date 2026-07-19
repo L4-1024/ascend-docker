@@ -70,7 +70,7 @@ def validate_build_config(config_data: List[dict], software_data: Dict, project_
             if os.path.exists(dockerfile):
                 with open(dockerfile, "r", encoding="utf-8") as f:
                     dockerfile_content = f.read()
-            forbidden = ["git clone", "COPY tmp/cann", "COPY tmp/triton_ascend", "conda create"]
+            forbidden = ["git clone", "COPY cache/cann", "COPY cache/triton_ascend", "conda create"]
             for pattern in forbidden:
                 if pattern in dockerfile_content:
                     errors.append(f"配置 {index} contract heavy_build=false 但 Dockerfile 包含重构建指令: {pattern}")

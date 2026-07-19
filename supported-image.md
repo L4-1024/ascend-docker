@@ -1,14 +1,14 @@
 ## 约定
 
 1. 当前工程发布的最终镜像坐标为 `swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-{device}-ubuntu:{tag}`，其中 `device` 支持 `a2`、`a3`、`a5`。
-2. 当前配置的默认发布标签是 `v4.0`，来源于 `config/artifacts/global-config.json` 的 `GLOBAL_TAG`。`config/layers/npu.json` 当前只配置发布版本标签；`latest` 需要通过 `./build.sh release` 显式发布。
+2. 当前配置的默认发布标签是 `v4.2`，来源于 `config/global-config.json` 的 `GLOBAL_TAG`。`config/layers/layers-npu.json` 当前只配置发布版本标签；`latest` 需要通过 `./build.sh release` 显式发布。
 3. 软件构建详细信息参考镜像内文件 `/opt/ascend_install.md`。
 4. `ascend-torch`、`ascend-mind`、`ascend-infer` 环境软件清单参考镜像内 `/opt/requirements/ascend-*.txt`。
 
 ## 镜像获取
 
 ```bash
-tag=v4.0
+tag=v4.1
 
 docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:${tag}
 docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:${tag}
@@ -23,7 +23,7 @@ docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a5-ubuntu:${tag}
 
 | 镜像版本 | 架构支持 | 操作系统 | 关键软件环境 | 发布日期 | 备注 |
 | --- | --- | --- | --- | --- | --- |
-| v4.0 | amd64/arm64 | ubuntu:24.04 | Python:3.13、CANN:9.0.0、torch:2.11.0、torch-npu:2.11.0rc3、triton-ascend:3.2.1、sglang:0.5.11、vllm:0.19.1、vllm-ascend:v0.19.1rc1、mindspeed:26.0.0、mindie:v3.0.0 | 2026-05 | 当前构建配置默认发布版本 |
+| v4.1 | amd64/arm64 | ubuntu:24.04 | Python:3.13、CANN:9.0.0、torch:2.11.0、torch-npu:2.11.0rc3、triton-ascend:3.2.1、sglang:0.5.13、vllm:0.19.1、vllm-ascend:v0.20.2rc1、mooncake:0.3.8.post1、vllm-omni:v0.20.0 | 2026-06 | 当前构建配置默认发布版本 |
 | v3.5 | amd64/arm64 | ubuntu:24.04 | openclaw:2026.4.5、transformers:5.3.0、sglang:0.5.10rc1、vllm:0.18.0、vllm-ascend:v0.18.0rc1、mindspeed:2.3.0、mindie:2.3、torch:2.9.0、cann:8.5.1 | 2026-04-05 | 历史版本 |
 | v3.4 | amd64/arm64 | ubuntu:24.04 | openclaw:2026.3.28、transformers:5.3.0、sglang:0.5.10rc1、vllm:0.17.0、vllm-ascend:v0.17.0rc1、mindspeed:2.3.0、mindie:2.3、torch:2.9.0、cann:8.5.1 | 2026-03-30 | 历史版本 |
 | v3.3 | amd64/arm64 | ubuntu:24.04 | transformers:5.3.0、sglang:0.5.9rc1、vllm:0.17.0、vllm-ascend:v0.17.0rc1、mindspeed:2.3.0、mindie:2.3、torch:2.9.0、cann:8.5.1 | 2026-03-25 | 历史版本 |
