@@ -15,7 +15,7 @@
     ]
   },
   "triton_ascend": {
-    "version": "${TRITON_ASCEND_VERSION:-3.2.1}",
+    "version": "${TRITON_ASCEND_VERSION:-3.2.2}",
     "method": "download",
     "cache_reuse": "arch_bound",
     "description": "Triton Ascend 后端",
@@ -87,7 +87,7 @@
     ]
   },
   "sgl_kernel_npu": {
-    "version": "${SGL_KERNEL_NPU_VERSION:-2026.7.0}",
+    "version": "${SGL_KERNEL_NPU_VERSION:-2026.7.27}",
     "method": "build",
     "cache_reuse": "arch_bound",
     "description": "SGLang NPU 内核",
@@ -102,7 +102,7 @@
     ]
   },
   "sglang": {
-    "version": "${SGLANG_VERSION:-v0.5.14}",
+    "version": "${SGLANG_VERSION:-v0.5.16}",
     "method": "build",
     "cache_reuse": "project_bound",
     "description": "SGLang 推理引擎",
@@ -117,7 +117,7 @@
     ]
   },
   "vllm_ascend": {
-    "version": "${VLLM_ASCEND_VERSION:-v0.22.1rc1}",
+    "version": "${VLLM_ASCEND_VERSION:-v0.24.0rc1}",
     "method": "build",
     "cache_reuse": "device_bound",
     "description": "vLLM Ascend 后端",
@@ -133,7 +133,7 @@
     ]
   },
   "memfabric_zbal": {
-    "version": "${MEMFABRIC_ZBAL_VERSION:-1.1.2}",
+    "version": "${MEMFABRIC_ZBAL_VERSION:-1.1.4}",
     "method": "build",
     "cache_reuse": "arch_bound",
     "description": "内存缓存",
@@ -161,7 +161,7 @@
     ]
   },
   "mooncake": {
-    "version": "${MOONCAKE_VERSION:-v0.3.8.post1}",
+    "version": "${MOONCAKE_VERSION:-v0.3.12.post1}",
     "method": "build",
     "cache_reuse": "arch_bound",
     "description": "Mooncake 传输引擎",

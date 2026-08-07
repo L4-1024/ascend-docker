@@ -1,4 +1,10 @@
 {
+  "torch_npu": {
+    "repo": {
+      "url": "https://gitcode.com/Ascend/pytorch.git"
+    },
+    "build_script": "5-ascend-cann-torch/build/torch_npu.sh"
+  },
   "torchvision_npu": {
     "repo": {
       "url": "https://gitcode.com/Ascend/vision.git"

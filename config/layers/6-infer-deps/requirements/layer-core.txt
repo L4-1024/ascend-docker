@@ -2,34 +2,37 @@
 # These packages are essential for transformer-based model training, inference, and fine-tuning.
 
 # Hugging Face Transformers model and tokenizer runtime.
-transformers==5.12.1
+transformers==5.14.1
 
 # Fast tokenizer implementation aligned with Transformers.
-tokenizers==0.22.2
+tokenizers==0.23.1
 
 # Hugging Face runtime helper for device placement and distributed execution.
-accelerate==1.12.0
+accelerate==1.14.0
 
 # Parameter-efficient fine-tuning utilities for model adaptation (LoRA, etc).
-peft==0.18.0
+peft==0.20.0
 
 # Transformer reinforcement learning/fine-tuning library (SFT/RLHF/DPO).
 trl
 
 # Tensor shape rearrangement utility common in transformer/diffusion models.
-einops==0.8.1
+einops==0.8.2
 
 # SentencePiece tokenizer support for multilingual LLM/tokenizer stacks.
-sentencepiece==0.2.1
+sentencepiece==0.2.2
 
 # Hierarchical config system used by training and model pipelines.
-omegaconf==2.3.0
+omegaconf==2.3.1
 
 # Progress bar utility used by training/evaluation loops.
-tqdm==4.67.1
+tqdm==4.70.0
 
 # Safe tensor serialization format for model weights (used by transformers).
 safetensors
 
 # Hugging Face Hub client for model/dataset download and upload.
 huggingface-hub
+
+# Type-based CLI and config generation from Python type annotations (used by training scripts).
+tyro==1.0.15

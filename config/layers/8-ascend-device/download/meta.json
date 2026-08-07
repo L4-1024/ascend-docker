@@ -1,7 +1,6 @@
 {
   "cann_device_ops": {
     "method": "url",
-    "version": "${CANN_VERSION:-9.0.0}",
     "cache_reuse": "device_bound",
     "download_script": "8-ascend-device/download/cann_device_ops.sh",
     "source": {

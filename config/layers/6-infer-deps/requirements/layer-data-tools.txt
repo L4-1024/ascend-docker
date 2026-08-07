@@ -37,3 +37,9 @@ numba==0.65.1
 numpy==2.4.6
 
 protobuf==5.29.6
+
+# PyTorch data loading and dataset pipeline utilities.
+torchdata==0.11.0
+
+# Pure-Python MySQL client for database connectivity in evaluation and data tools.
+pymysql

@@ -58,7 +58,7 @@ jinja2
 # MindStudio probe package for Ascend profiling and diagnostics.
 
 # TensorBoard visualization support for training and profiling outputs.
-tensorboard
+tensorboard==2.21.0
 
 
 # Ascend msprof analysis package for profiling result parsing.
@@ -78,3 +78,6 @@ nanobind
 
 # Lark OpenAPI client used by notification or integration tooling.
 lark-oapi
+
+# ML experiment tracking, model registry, and reproducibility platform.
+mlflow==3.10.0

@@ -1,7 +1,7 @@
 {
   "_comment": "Layer 5 CANN-Torch 软件清单",
   "cann_common": {
-    "version": "${CANN_VERSION:-9.0.0}",
+    "version": "${CANN_VERSION:-9.1.0}",
     "method": "download",
     "cache_reuse": "arch_bound",
     "description": "CANN toolkit + NNAL",
@@ -16,21 +16,21 @@
     ]
   },
   "torch_npu": {
-    "version": "${TORCH_NPU_VERSION:-2.11.0rc4}",
-    "method": "download",
+    "version": "${TORCH_NPU_VERSION:-2.13.0}",
+    "method": "build",
     "cache_reuse": "arch_bound",
-    "description": "PyTorch NPU 扩展",
-    "homepage": "https://gitee.com/ascend/pytorch",
+    "description": "PyTorch NPU 扩展（源码构建）",
+    "homepage": "https://gitcode.com/Ascend/pytorch",
     "version_source": {
       "type": "manual",
-      "note": "wheel 版本(2.11.0rc4)对应 pytorch 版本，源码 tag 为 v26.x-pytorchY，见 gitcode Ascend/pytorch releases"
+      "note": "基于源码构建，对应 pytorch 2.13.0，见 gitcode Ascend/pytorch"
     },
     "output_files": [
       "torch_npu-*.whl"
     ]
   },
   "torch": {
-    "version": "${TORCH_VERSION:-2.11.0}",
+    "version": "${TORCH_VERSION:-2.13.0}",
     "method": "download",
     "cache_reuse": "arch_bound",
     "description": "PyTorch CPU 版本",
@@ -45,7 +45,7 @@
     ]
   },
   "torchvision": {
-    "version": "${TORCHVISION_VERSION:-0.26.0}",
+    "version": "${TORCHVISION_VERSION:-0.28.0}",
     "method": "download",
     "cache_reuse": "arch_bound",
     "description": "TorchVision CPU 版本",
@@ -60,7 +60,7 @@
     ]
   },
   "torchaudio": {
-    "version": "${TORCH_VERSION:-2.11.0}",
+    "version": "${TORCH_VERSION:-2.13.0}",
     "method": "download",
     "cache_reuse": "arch_bound",
     "description": "TorchAudio CPU 版本",
@@ -75,14 +75,14 @@
     ]
   },
   "torchvision_npu": {
-    "version": "${TORCHVISION_VERSION:-0.26.0}",
+    "version": "${TORCHVISION_VERSION:-0.28.0}",
     "method": "build",
     "cache_reuse": "arch_bound",
     "description": "TorchVision NPU 扩展",
     "homepage": "https://gitee.com/ascend/vision",
     "version_source": {
       "type": "manual",
-      "note": "pin 用上游 torchvision 版本(0.26.0)，Ascend fork tag 体系不同，见 gitcode Ascend/vision"
+      "note": "pin 用上游 torchvision 版本(0.28.0)，Ascend fork tag 体系不同，见 gitcode Ascend/vision"
     },
     "output_files": [
       "torchvision_npu-*.whl"

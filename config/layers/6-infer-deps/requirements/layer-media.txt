@@ -52,7 +52,7 @@ python_speech_features
 hear21passt
 
 # PyAV FFmpeg bindings for audio/video container decoding.
-av==16.0.1
+av==16.1.0
 
 # OpenCLIP vision-language model utilities.
 open_clip_torch==3.2.0

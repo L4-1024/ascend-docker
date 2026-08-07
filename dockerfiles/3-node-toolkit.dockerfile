@@ -33,7 +33,7 @@ RUN npm install -g @anthropic-ai/claude-code && npm install -g @musistudio/claud
     rm -rf /root/.npm
 
 ## opencode
-RUN npm i -g opencode-ai && \
+RUN npm i -g opencode-ai opencode-cron && \
     npm cache clean --force && \
     rm -rf /root/.npm
 

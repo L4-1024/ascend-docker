@@ -2,7 +2,7 @@
     "source_artifact_build_base": "swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:${SOURCE_ARTIFACT_BUILD_BASE_VERSION:-v4.1}",
     "image_coordinates": {
         "global_tag": {
-            "version": "${GLOBAL_TAG:-v4.2}",
+            "version": "${GLOBAL_TAG:-v4.3}",
             "description": "Global image tag"
         },
         "ubuntu": {
