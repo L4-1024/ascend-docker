@@ -44,3 +44,7 @@ uv pip install lerobot==0.3.3 --no-deps --no-cache-dir
 uv cache clean
 
 echo "=== Layer 6: Common Python deps installation complete ==="
+
+# --- 单独安装 ptlflow（不解析依赖，避免与 tensorboard==2.21.0 冲突） ---
+uv pip install ptlflow==0.4.2 --no-deps --no-cache-dir
+uv cache clean

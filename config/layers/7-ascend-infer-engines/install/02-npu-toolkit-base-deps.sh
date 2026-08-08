@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# software: mindstudio_jupyter, onnxruntime_cann, triton_ascend, mooncake (native libs)
+# software: mindstudio_jupyter, onnxruntime_cann, triton_ascend, torchvision_npu, mooncake (native libs)
 # 安装 NPU 工具包 wheel + 推理引擎基础依赖 (02-npu-toolkit-base-deps.txt) + Mooncake native libraries
 set -euo pipefail
 

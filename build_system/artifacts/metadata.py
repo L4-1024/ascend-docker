@@ -231,7 +231,17 @@ def _load_static_coordinates():
 
 
 STATIC_IMAGE_COORDINATES = _load_static_coordinates()
-DEFAULT_SOURCE_ARTIFACT_BASE_IMAGE = "swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:${SOURCE_ARTIFACT_BUILD_BASE_VERSION:-v3.7}"
+# 从 global-config.json 动态读取 source_artifact_build_base
+def _load_source_artifact_base_image():
+    """从 global-config.json 读取源码构建 base image 配置。"""
+    config_path = os.path.join(PROJECT_ROOT, "config", "global-config.json")
+    if os.path.exists(config_path):
+        with open(config_path) as f:
+            data = json.load(f)
+        return data.get("source_artifact_build_base", "")
+    return ""
+
+DEFAULT_SOURCE_ARTIFACT_BASE_IMAGE = _load_source_artifact_base_image()
 
 
 def artifact_image_coordinates():

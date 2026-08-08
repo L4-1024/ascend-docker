@@ -1,5 +1,5 @@
 # Layer 5: CANN-Torch
-# 共享 NPU torch 层：CANN toolkit/NNAL + torchvision_npu
+# 共享 NPU torch 层：CANN toolkit/NNAL
 # 所有 Python 包安装到 mamba base 环境，不创建独立 conda 环境
 # 参考 https://github.com/Ascend-SACT/ascend-docker
 

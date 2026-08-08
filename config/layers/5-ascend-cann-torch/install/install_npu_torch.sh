@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# software: torch, torchvision, torchaudio, torch_npu, torchvision_npu
+# software: torch, torchvision, torchaudio, torch_npu
 # 安装 CPU PyTorch + NPU 扩展
 set -euo pipefail
 
@@ -26,7 +26,7 @@ fi
 
 # 收集 NPU 扩展 wheel 文件
 npu_wheels=()
-for pattern in torch_npu-*.whl torchvision_npu-*.whl; do
+for pattern in torch_npu-*.whl; do
     for wheel in "${STAGE_DIR}"/${pattern}; do
         if [ -f "$wheel" ]; then
             npu_wheels+=("$wheel")

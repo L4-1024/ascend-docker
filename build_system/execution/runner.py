@@ -189,8 +189,14 @@ def write_ascend_install_md(
         f.write(f"{dest_image or ''}\n")
 
 
-def execute_build_plan(context: BuildContext, plan: ImageBuildPlan) -> bool:
-    """执行单镜像构建计划。"""
+def execute_build_plan(context: BuildContext, plan: ImageBuildPlan, max_retries: int = 0) -> bool:
+    """执行单镜像构建计划，支持自动重试。
+    
+    Args:
+        context: 构建上下文
+        plan: 镜像构建计划
+        max_retries: 最大重试次数（默认 2，即最多尝试 3 次）
+    """
     logger.info("开始构建镜像: %s，设备类型: %s", plan.dest_image, plan.device)
     write_ascend_install_md(
         context,
@@ -206,45 +212,58 @@ def execute_build_plan(context: BuildContext, plan: ImageBuildPlan) -> bool:
     os.makedirs(context.logs_dir, exist_ok=True)
     log_path = os.path.join(context.logs_dir, plan.log_filename)
 
-    try:
-        with open(log_path, "a", encoding="utf-8") as log_file:
-            # Set DOCKER_BUILDKIT=1 to ensure BuildKit features work
-            build_env = os.environ.copy()
-            build_env["DOCKER_BUILDKIT"] = "1"
-            
-            result = subprocess.run(
-                plan.docker_cmd,
-                stdout=log_file,
-                stderr=log_file,
-                check=False,
-                env=build_env,
+    for attempt in range(max_retries + 1):
+        attempt_start_time = time.time()
+        if attempt > 0:
+            logger.info("第 %d 次重试（共 %d 次）...", attempt, max_retries)
+        
+        try:
+            with open(log_path, "a", encoding="utf-8") as log_file:
+                # Set DOCKER_BUILDKIT=1 to ensure BuildKit features work
+                build_env = os.environ.copy()
+                build_env["DOCKER_BUILDKIT"] = "1"
+                
+                result = subprocess.run(
+                    plan.docker_cmd,
+                    stdout=log_file,
+                    stderr=log_file,
+                    check=False,
+                    env=build_env,
+                )
+                timestamp = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime())
+                log_file.write(f"\n--- 构建结果 [{timestamp}] ---\n")
+                log_file.write(f"构建耗时: {int(time.time() - attempt_start_time)} 秒\n")
+                log_file.write(f"构建状态: {'成功' if result.returncode == 0 else '失败'}\n")
+                log_file.write(f"返回码: {result.returncode}\n")
+                log_file.write(f"构建命令: {' '.join(result.args)}\n")
+                if result.stdout is not None:
+                    log_file.write(f"标准输出: {result.stdout}\n")
+                if result.stderr is not None:
+                    log_file.write(f"标准错误: {result.stderr}\n")
+        except Exception as exc:
+            logger.error("执行Docker命令时发生异常: %s", exc)
+            if attempt < max_retries:
+                continue
+            return False
+
+        if result.returncode == 0:
+            elapsed_time = int(time.time() - start_time)
+            logger.info(
+                "\n=====================%s  镜像 %s 构建完成，耗时 %s 秒 ======================== \n",
+                plan.target,
+                plan.dest_image,
+                elapsed_time,
             )
-            timestamp = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime())
-            log_file.write(f"\n--- 构建结果 [{timestamp}] ---\n")
-            log_file.write(f"构建耗时: {int(time.time() - start_time)} 秒\n")
-            log_file.write(f"构建状态: {'成功' if result.returncode == 0 else '失败'}\n")
-            log_file.write(f"返回码: {result.returncode}\n")
-            log_file.write(f"构建命令: {' '.join(result.args)}\n")
-            if result.stdout is not None:
-                log_file.write(f"标准输出: {result.stdout}\n")
-            if result.stderr is not None:
-                log_file.write(f"标准错误: {result.stderr}\n")
-    except Exception as exc:
-        logger.error("执行Docker命令时发生异常: %s", exc)
-        return False
-
-    if result.returncode != 0:
-        logger.error("镜像 %s 构建失败，请查看 %s 获取详细信息", plan.dest_image, plan.log_filename)
-        return False
-
-    elapsed_time = int(time.time() - start_time)
-    logger.info(
-        "\n=====================%s  镜像 %s 构建完成，耗时 %s 秒 ======================== \n",
-        plan.target,
-        plan.dest_image,
-        elapsed_time,
-    )
-    return True
+            return True
+        
+        # 构建失败
+        if attempt < max_retries:
+            logger.warning("镜像 %s 构建失败（第 %d 次尝试），准备重试...", plan.dest_image, attempt + 1)
+        else:
+            logger.error("镜像 %s 构建失败（已重试 %d 次），请查看 %s 获取详细信息", 
+                        plan.dest_image, max_retries, plan.log_filename)
+    
+    return False
 
 
 def build_single_image(
@@ -336,6 +355,7 @@ def _stage_layer_artifacts(context: BuildContext, plan: ImageBuildPlan) -> None:
             device=device,
             arch=arch,
             project_root=context.project_root,
+            clean_all=False,
         )
         logger.info("Staged artifacts for layer %s: %s", plan.target, stage_root)
     except Exception as e:

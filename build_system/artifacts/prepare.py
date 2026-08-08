@@ -9,6 +9,8 @@ import logging
 import shlex
 import stat
 import glob
+import shutil
+import tempfile
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 from build_system.artifacts.metadata import (
@@ -55,8 +57,29 @@ def _prepare_steps_for_index(index):
     return prepare_steps_for_layer(_layer_config_for_index(index))
 
 
+def _find_uv_binary():
+    """Locate the uv binary, checking common install paths."""
+    uv = shutil.which("uv")
+    if uv:
+        return uv
+    for candidate in [
+        os.path.expanduser("~/.local/bin/uv"),
+        os.path.expanduser("~/.cargo/bin/uv"),
+        "/usr/local/bin/uv",
+    ]:
+        if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+            return candidate
+    return "uv"
+
+
 def _run_pip_wheel_download(name, artifact, cpu_arch, device, cache_dir):
-    """Download a pip wheel artifact using pip download."""
+    """Download a pip wheel artifact using uv + wheel pack.
+
+    pip download --platform fails against indexes that lack data-requires-python
+    (e.g. the PyTorch CPU wheel index). We work around this by using uv to
+    resolve and install the wheel into a temp directory, then repack it with
+    ``wheel pack`` so the Docker build can COPY the resulting .whl file.
+    """
     build_config = artifact.get("build", {})
     if not build_config:
         raise ValueError(f"pip_wheel artifact {name} missing build config")
@@ -69,32 +92,46 @@ def _run_pip_wheel_download(name, artifact, cpu_arch, device, cache_dir):
     index_url = resolve_env_var(build_config.get("index_url", ""))
     extra_index_urls = [resolve_env_var(u) for u in build_config.get("extra_index_urls", [])]
 
-    cmd = [
-        sys.executable, "-m", "pip", "download",
-        "--no-deps",
-        "--only-binary", ":all:",
-        "-d", cache_dir,
-        "--platform", platform,
-        "--python-version", python_version,
-        "--implementation", build_config.get("implementation", "CPython"),
-        "--abi", abi,
-    ]
-    if index_url:
-        cmd.extend(["--index-url", index_url])
-    for url in extra_index_urls:
-        cmd.extend(["--extra-index-url", url])
-    cmd.append(package_spec)
+    uv_bin = _find_uv_binary()
+    os.makedirs(cache_dir, exist_ok=True)
+    tmp_dir = tempfile.mkdtemp(prefix=f"uv-dl-{name}-")
+    try:
+        install_cmd = [
+            uv_bin, "pip", "install",
+            "--target", tmp_dir,
+            "--no-deps",
+            "--python-platform", platform,
+            "--python-version", python_version,
+            "--index-strategy", "unsafe-best-match",
+        ]
+        if index_url:
+            install_cmd.extend(["--index-url", index_url])
+        for url in extra_index_urls:
+            install_cmd.extend(["--extra-index-url", url])
+        install_cmd.append(package_spec)
 
-    _logger.info("pip download artifact %s: %s -> %s", name, package_spec, cache_dir)
-    result = subprocess.run(cmd, cwd=PROJECT_ROOT)
-    if result.returncode != 0:
-        raise RuntimeError(f"pip download failed for {name}: exit {result.returncode}")
+        _logger.info("uv download artifact %s: %s -> %s", name, package_spec, cache_dir)
+        result = subprocess.run(install_cmd, cwd=PROJECT_ROOT)
+        if result.returncode != 0:
+            raise RuntimeError(f"uv pip install failed for {name}: exit {result.returncode}")
+
+        pack_cmd = [
+            sys.executable, "-m", "wheel", "pack",
+            tmp_dir,
+            "--dest-dir", cache_dir,
+        ]
+        _logger.info("wheel pack %s -> %s", name, cache_dir)
+        result = subprocess.run(pack_cmd, cwd=PROJECT_ROOT)
+        if result.returncode != 0:
+            raise RuntimeError(f"wheel pack failed for {name}: exit {result.returncode}")
+    finally:
+        shutil.rmtree(tmp_dir, ignore_errors=True)
 
     output_files = artifact.get("output_files", [])
     for pattern in output_files:
         full_pattern = os.path.join(cache_dir, format_template(pattern, ctx))
         if not glob.glob(full_pattern):
-            raise RuntimeError(f"pip download for {name} did not produce expected: {full_pattern}")
+            raise RuntimeError(f"download for {name} did not produce expected: {full_pattern}")
 
 
 def _run_direct_download_artifact(name, cpu_arch, device="a2"):
@@ -242,6 +279,9 @@ def _build_source_wheel_artifact_single(name, cpu_arch, device):
         arg_value = source_artifact_build_arg_value(arg_name, device, layers)
         if arg_value:
             build_args.extend(["--build-arg", f"{arg_name}={arg_value}"])
+
+    # Prepare host context (copy dependency wheels to .source-context)
+    _source_artifact_host_context_dir([name], cpu_arch, device)
 
     dockerfile = os.path.join(PROJECT_ROOT, "config", "forge", "build.dockerfile")
     container_arch = cpu_to_container_arch(cpu_arch)
@@ -446,19 +486,43 @@ def _source_artifact_batch_output_dir(artifact_names, cpu_arch, device):
 
 
 def _source_artifact_host_context_dir(artifact_names, cpu_arch, device="a2"):
-    """Create the smallest host-cache context required by source build scripts."""
+    """Create the smallest host-cache context required by source build scripts.
+    
+    Copies needed artifact wheels from cache/ to cache/.source-context/<arch>/
+    so the Dockerfile can COPY them as /host_cache/ without transferring the
+    entire multi-GB cache directory.
+    """
     from build_system.artifacts.metadata import SOURCE_WHEEL_ARTIFACTS
-    from build_system.artifacts.paths import cpu_to_container_arch, SOFTWARE_PATH
+    from build_system.artifacts.paths import cpu_to_container_arch, artifact_cache_dir
+    from build_system.artifacts.metadata import SOFTWARE_PATH
     container_arch = cpu_to_container_arch(cpu_arch)
-    context_root = os.path.join(SOFTWARE_PATH, ".source-context", container_arch)
+    context_root = os.path.join(SOFTWARE_PATH, ".source-context")
     shutil.rmtree(context_root, ignore_errors=True)
     os.makedirs(context_root, exist_ok=True)
 
-    host_artifacts = []
+    # Collect all host_context_artifacts dependencies
+    host_artifact_names = set()
     for artifact_name in artifact_names:
         artifact = SOURCE_WHEEL_ARTIFACTS[artifact_name]
-        for host_artifact in artifact.get("host_context_artifacts", []):
-            host_artifacts.append(host_artifact)
+        for dep_name in artifact.get("host_context_artifacts", []):
+            host_artifact_names.add(dep_name)
+
+    # Copy each dependency's cache directory into the context root
+    # Dependencies can be either download or source-wheel artifacts
+    from build_system.artifacts.metadata import artifact_metadata as _artifact_metadata
+    for dep_name in host_artifact_names:
+        try:
+            dep_artifact = _artifact_metadata(dep_name)
+        except ValueError:
+            _logger.warning("host-context: dependency %s not found in artifacts", dep_name)
+            continue
+        dep_version = resolve_env_var(dep_artifact.get("version", ""))
+        dep_cache = artifact_cache_dir(dep_name, dep_artifact, cpu_arch, device)
+        if os.path.isdir(dep_cache):
+            dst = os.path.join(context_root, dep_name, dep_version, container_arch)
+            os.makedirs(os.path.dirname(dst), exist_ok=True)
+            shutil.copytree(dep_cache, dst, dirs_exist_ok=True)
+            _logger.info("host-context: copied %s -> %s", dep_cache, dst)
 
     return context_root
 

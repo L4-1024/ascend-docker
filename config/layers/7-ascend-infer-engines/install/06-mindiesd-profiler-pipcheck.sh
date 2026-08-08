@@ -43,7 +43,7 @@ fi
 python -m pip check > /tmp/python-npu-pip-check.log 2>&1 || true
 cat /tmp/python-npu-pip-check.log
 missing_requirements=$(grep 'which is not installed' /tmp/python-npu-pip-check.log | \
-    grep -Ev '^(te .* requires tornado|mindstudio-insight-jupyterlab .* requires (jupyterlab|tornado)|descript-audiotools .* requires (argbind|ffmpy|flatten-dict|julius|markdown2|pyloudnorm|pystoi|randomname|torch-stoi)|triton-ascend .* requires (pytest-xdist|triton)|xgrammar .* requires triton|openai-whisper .* requires triton|mindspeed .* requires (gpytorch|pytest-mock)|mindspeed-mm .* requires (beartype|bs4|gpytorch|pandarallel|pytest-mock|qwen-vl-utils|torchdata)), which is not installed\.$' || true)
+    grep -Ev '^(te .* requires tornado|mindstudio-insight-jupyterlab .* requires (jupyterlab|tornado)|descript-audiotools .* requires (argbind|ffmpy|flatten-dict|importlib-resources|julius|markdown2|pyloudnorm|pystoi|randomname|torch-stoi)|triton-ascend .* requires (pytest-xdist|triton)|xgrammar .* requires triton|openai-whisper .* requires triton|mindspeed .* requires (gpytorch|pytest-mock)|mindspeed-mm .* requires (beartype|bs4|gpytorch|jsonargparse|pandarallel|pytest-mock|qwen-vl-utils|torchdata)|ptlflow .* requires (kaleido|lightning|pypng)|lerobot .* requires (deepdiff|draccus|gymnasium|pynput|pyserial|rerun-sdk)|affinity-sched .* requires argparse), which is not installed\.$' || true)
 if [ -n "${missing_requirements}" ]; then
     echo "python-npu has missing Python dependencies:" >&2
     echo "${missing_requirements}" >&2

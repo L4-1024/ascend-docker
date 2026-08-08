@@ -8,7 +8,7 @@ PYTHON_MODULE="build_system.cli.build"
 cd "$PROJECT_ROOT"
 
 print_help() {
-    echo "Docker 镜像批量构建脚本 — 统一入口（cache → stage → build）"
+    echo "Docker 镜像批量构建脚本 — 统一入口（逐层: cache → stage → build）"
     echo ""
     echo "用法: $0 [选项] [构建目标...]"
     echo ""
@@ -36,8 +36,8 @@ print_help() {
     echo "  --dry-run                    只输出构建计划，不下载依赖且不执行 docker build"
     echo "  --list-images, --list        只列出本次会产出的镜像清单（不构建）；加 --exists 标注已存在状态"
     echo "  --force                      即使目标镜像已存在也强制重新构建"
-    echo "  --skip-cache                 跳过 Phase 1 缓存准备（假设缓存已就绪）"
-    echo "  --skip-stage                 跳过 Phase 2 staging（假设 stage 已就绪）"
+    echo "  --skip-cache                 跳过缓存准备（假设缓存已就绪）"
+    echo "  --skip-stage                 跳过 staging（假设 stage 已就绪）"
     echo "  -h, --help                   显示帮助信息并退出"
     echo ""
 }
@@ -270,68 +270,35 @@ mkdir -p "$cache_dir"
 export ASCEND_ARTIFACT_CACHE_DIR="$(cd "$cache_dir" && pwd)"
 
 
-# ── Phase 1: Cache preparation ───────────────────────────────────
-if [ "$skip_cache" -eq 0 ] && [ "$dry_run" -eq 0 ] && [ "$list_images" -eq 0 ]; then
-    echo "============================================================"
-    echo "Phase 1/3: Preparing artifact cache"
-    echo "============================================================"
-    mkdir -p "$PROJECT_ROOT/logs/cache"
-    cache_log="$PROJECT_ROOT/logs/cache/run.log"
-
-    export _CACHE_PROJECT_ROOT="$PROJECT_ROOT"
-    export _CACHE_ARCH="$arch"
-    export _CACHE_DEVICE="$device"
-    export _CACHE_LIST_ONLY="0"
-    export _CACHE_TARGETS="$targets_joined"
-
-    set +e
-    python3 -m build_system.cli.cache 2>&1 | tee -a "$cache_log"
-    rc=${PIPESTATUS[0]}
-    set -e
-    if [ "$rc" -ne 0 ]; then
-        echo "错误: Phase 1 缓存准备失败 (rc=$rc)，请检查 $cache_log" >&2
-        exit "$rc"
-    fi
-fi
-
-# ── Phase 2: Staging (hardlinks into stage) ────────────────
-if [ "$skip_stage" -eq 0 ] && [ "$dry_run" -eq 0 ] && [ "$list_images" -eq 0 ]; then
-    echo "============================================================"
-    echo "Phase 2/3: Staging artifacts into stage/"
-    echo "============================================================"
-    mkdir -p "$PROJECT_ROOT/logs/stage"
-    stage_log="$PROJECT_ROOT/logs/stage/run.log"
-
-    export _STAGE_PROJECT_ROOT="$PROJECT_ROOT"
-    export _STAGE_ARCH="$arch"
-    # stage uses a2 as default for npu; gpu for gpu
-    stage_device="$device"
-    if [ "$device" = "all" ]; then
-        stage_device="a2"
-    fi
-    export _STAGE_DEVICE="$stage_device"
-    export _STAGE_TARGETS="$targets_joined"
-
-    set +e
-    python3 -m build_system.cli.stage 2>&1 | tee -a "$stage_log"
-    rc=${PIPESTATUS[0]}
-    set -e
-    if [ "$rc" -ne 0 ]; then
-        echo "错误: Phase 2 staging 失败 (rc=$rc)，请检查 $stage_log" >&2
-        exit "$rc"
-    fi
-fi
-
-# ── BuildKit mirrors ─────────────────────────────────────────────
-# registry mirror 已在 ensure_multi_node_builder 中通过 --buildkitd-config 注入两个节点,
-# 无需事后 docker exec 配置(远程节点容器本机不可见, 旧方式触达不到)。
-
-# ── Phase 3: Docker build ────────────────────────────────────────
-if [ "$list_images" -eq 0 ]; then
-    echo "============================================================"
-    echo "Phase 3/3: Building Docker images"
-    echo "============================================================"
-fi
+# ── Expand targets to ordered layer list ─────────────────────────
+# 将 npu/gpu/all 等公共目标展开为有序的层索引列表，用于逐层构建。
+expand_target_layers() {
+    local targets_str="$1"
+    python3 -c "
+import sys, os
+sys.path.insert(0, '$PROJECT_ROOT')
+from build_system.core.context import BuildContext
+ctx = BuildContext('$PROJECT_ROOT')
+targets_raw = '$targets_str'
+targets = [t for t in targets_raw.split('\x1f') if t] if targets_raw else []
+if not targets:
+    targets = ['npu']
+expanded = []
+for t in targets:
+    if t in ctx.public_targets():
+        expanded.extend(ctx.public_target_indices(t))
+    else:
+        expanded.append(str(t))
+# 去重并保持顺序
+seen = set()
+result = []
+for idx in expanded:
+    if idx not in seen:
+        seen.add(idx)
+        result.append(idx)
+print(' '.join(result))
+"
+}
 
 # Filter out build.sh-only flags before forwarding to Python build CLI
 build_args=()
@@ -342,4 +309,140 @@ for arg in "$@"; do
     esac
 done
 
-exec python3 -m "$PYTHON_MODULE" "${build_args[@]}"
+# 计算有序层列表
+ordered_layers=($(expand_target_layers "$targets_joined"))
+
+
+# ── 逐层构建: cache → stage → build ─────────────────────────────
+# 每一层独立走完缓存准备、staging、Docker 构建三个阶段后再进入下一层。
+# 好处: 早期失败快速暴露、stage 目录按需清理、源码构建产物在对应层才触发。
+#
+# dry-run / list-images 模式不需要逐层循环，直接交给 build CLI 处理。
+if [ "$dry_run" -eq 1 ] || [ "$list_images" -eq 1 ]; then
+    exec python3 -m "$PYTHON_MODULE" "${build_args[@]}"
+fi
+
+total_layers=${#ordered_layers[@]}
+layer_idx=0
+
+for layer in "${ordered_layers[@]}"; do
+    layer_idx=$((layer_idx + 1))
+    echo ""
+    echo "============================================================"
+    echo "Layer ${layer_idx}/${total_layers}: ${layer}"
+    echo "============================================================"
+
+    # ── Step 1: Cache preparation (这一层需要的缓存产物) ──────────
+    if [ "$skip_cache" -eq 0 ] && [ "$dry_run" -eq 0 ] && [ "$list_images" -eq 0 ]; then
+        echo "────────────────────────────────────────────────────────────"
+        echo "  [1/3] cache  — layer ${layer}"
+        echo "────────────────────────────────────────────────────────────"
+        mkdir -p "$PROJECT_ROOT/logs/cache"
+        cache_log="$PROJECT_ROOT/logs/cache/layer-${layer}.log"
+
+        export _CACHE_PROJECT_ROOT="$PROJECT_ROOT"
+        export _CACHE_ARCH="$arch"
+        export _CACHE_DEVICE="$device"
+        export _CACHE_LIST_ONLY="0"
+        export _CACHE_TARGETS="$layer"
+
+        set +e
+        python3 -m build_system.cli.cache 2>&1 | tee -a "$cache_log"
+        rc=${PIPESTATUS[0]}
+        set -e
+        if [ "$rc" -ne 0 ]; then
+            echo "错误: Layer ${layer} 缓存准备失败 (rc=$rc)，请检查 $cache_log" >&2
+            exit "$rc"
+        fi
+    fi
+
+    # ── Step 2: Staging (这一层的产物 hardlink 到 stage/) ────────
+    if [ "$skip_stage" -eq 0 ] && [ "$dry_run" -eq 0 ] && [ "$list_images" -eq 0 ]; then
+        echo "────────────────────────────────────────────────────────────"
+        echo "  [2/3] stage  — layer ${layer}"
+        echo "────────────────────────────────────────────────────────────"
+        mkdir -p "$PROJECT_ROOT/logs/stage"
+        stage_log="$PROJECT_ROOT/logs/stage/layer-${layer}.log"
+
+        # stage device: 共享层用 a2 即可; 设备相关层需要真实设备名
+        stage_device="$device"
+        if [ "$device" = "all" ]; then
+            stage_device="a2"
+        fi
+        export _STAGE_PROJECT_ROOT="$PROJECT_ROOT"
+        export _STAGE_ARCH="$arch"
+        export _STAGE_DEVICE="$stage_device"
+        export _STAGE_TARGETS="$layer"
+        # 逐层模式: 只清理当前层的 stage 目录，保留已 stage 的其他层
+        export _STAGE_CLEAN_ALL="0"
+
+        set +e
+        python3 -m build_system.cli.stage 2>&1 | tee -a "$stage_log"
+        rc=${PIPESTATUS[0]}
+        set -e
+        if [ "$rc" -ne 0 ]; then
+            echo "错误: Layer ${layer} staging 失败 (rc=$rc)，请检查 $stage_log" >&2
+            exit "$rc"
+        fi
+    fi
+
+    # ── Step 3: Docker build (构建这一层的镜像) ──────────────────
+    if [ "$dry_run" -eq 0 ] && [ "$list_images" -eq 0 ]; then
+        echo "────────────────────────────────────────────────────────────"
+        echo "  [3/3] build  — layer ${layer}"
+        echo "────────────────────────────────────────────────────────────"
+
+        # 构造这一层的 build CLI 参数: 替换原始目标为当前单层
+        layer_build_args=("--device" "$device")
+        [ -n "$arch" ] && layer_build_args+=("--arch" "$arch")
+        # 透传用户指定的控制参数（--force/--parallel/--workers 等）
+        # 跳过 --device/-d 和 --arch/-a 的值（已在上面显式处理）以及原始 target
+        _skip_next_layer=0
+        _last_was_valued_flag=0
+        for arg in "${build_args[@]}"; do
+            if [ "$_skip_next_layer" -eq 1 ]; then
+                _skip_next_layer=0
+                continue
+            fi
+            # 如果上一个参数是需要值的选项（--workers/-w），当前参数是其值，透传
+            if [ "$_last_was_valued_flag" -eq 1 ]; then
+                _last_was_valued_flag=0
+                layer_build_args+=("$arg")
+                continue
+            fi
+            case "$arg" in
+                --device|--arch|-d|-a)
+                    # 已在上面显式处理; 跳过其值
+                    _skip_next_layer=1
+                    ;;
+                --device=*|--arch=*)
+                    # 带值的选项形式; 跳过
+                    ;;
+                --workers|-w)
+                    # 透传选项及其值
+                    layer_build_args+=("$arg")
+                    _last_was_valued_flag=1
+                    ;;
+                -*)
+                    # 其他选项（--force, --parallel 等）直接透传
+                    layer_build_args+=("$arg")
+                    ;;
+                *)
+                    # 非选项参数 = 原始 target，当前层会替换为单层 target; 跳过
+                    ;;
+            esac
+        done
+        layer_build_args+=("$layer")
+
+        set +e
+        python3 -m "$PYTHON_MODULE" "${layer_build_args[@]}"
+        rc=$?
+        set -e
+        if [ "$rc" -ne 0 ]; then
+            echo "错误: Layer ${layer} Docker 构建失败 (rc=$rc)" >&2
+            exit "$rc"
+        fi
+    fi
+done
+
+

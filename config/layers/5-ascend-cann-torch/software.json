@@ -16,14 +16,14 @@
     ]
   },
   "torch_npu": {
-    "version": "${TORCH_NPU_VERSION:-2.13.0}",
-    "method": "build",
+    "version": "${TORCH_NPU_VERSION:-2.13.0rc1}",
+    "method": "download",
     "cache_reuse": "arch_bound",
-    "description": "PyTorch NPU 扩展（源码构建）",
+    "description": "PyTorch NPU 扩展（预编译 wheel）",
     "homepage": "https://gitcode.com/Ascend/pytorch",
     "version_source": {
       "type": "manual",
-      "note": "基于源码构建，对应 pytorch 2.13.0，见 gitcode Ascend/pytorch"
+      "note": "从 gitcode releases 下载预编译 wheel，版本 2.13.0rc1"
     },
     "output_files": [
       "torch_npu-*.whl"
@@ -60,7 +60,7 @@
     ]
   },
   "torchaudio": {
-    "version": "${TORCH_VERSION:-2.13.0}",
+    "version": "${TORCHAUDIO_VERSION:-2.11.0}",
     "method": "download",
     "cache_reuse": "arch_bound",
     "description": "TorchAudio CPU 版本",
@@ -72,20 +72,6 @@
     },
     "output_files": [
       "torchaudio-*.whl"
-    ]
-  },
-  "torchvision_npu": {
-    "version": "${TORCHVISION_VERSION:-0.28.0}",
-    "method": "build",
-    "cache_reuse": "arch_bound",
-    "description": "TorchVision NPU 扩展",
-    "homepage": "https://gitee.com/ascend/vision",
-    "version_source": {
-      "type": "manual",
-      "note": "pin 用上游 torchvision 版本(0.28.0)，Ascend fork tag 体系不同，见 gitcode Ascend/vision"
-    },
-    "output_files": [
-      "torchvision_npu-*.whl"
     ]
   }
 }

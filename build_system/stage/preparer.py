@@ -55,6 +55,7 @@ def stage_artifacts_for_build(
     device: str,
     arch: str = None,
     project_root: str = PROJECT_ROOT,
+    clean_all: bool = True,
 ) -> str:
     """Stage install scripts and packages into stage/{version}/{layer}/{arch}/.
 
@@ -67,6 +68,10 @@ def stage_artifacts_for_build(
         device: Device type (gpu, a2, a3, a5)
         arch: Target architecture (amd64, arm64) or None for all
         project_root: Project root directory
+        clean_all: When True (default), clean the entire stage root before
+            staging. When False, only clean directories for the specified
+            layers — used by per-layer build flow to preserve previously
+            staged layers.
 
     Returns:
         Path to the stage directory (stage/{version})
@@ -74,11 +79,27 @@ def stage_artifacts_for_build(
     build_version = get_build_version(project_root)
     stage_root = os.path.join(project_root, "stage", build_version)
 
-    # Clean stage directory — no stale files
-    if os.path.exists(stage_root):
-        logger.info("Cleaning stage directory: %s", stage_root)
-        shutil.rmtree(stage_root)
-    os.makedirs(stage_root, exist_ok=True)
+    if clean_all:
+        # Clean entire stage directory — no stale files
+        if os.path.exists(stage_root):
+            logger.info("Cleaning stage directory: %s", stage_root)
+            shutil.rmtree(stage_root)
+        os.makedirs(stage_root, exist_ok=True)
+    else:
+        # Per-layer mode: only clean directories for the layers being staged
+        os.makedirs(stage_root, exist_ok=True)
+        layers = load_config_data(project_root)
+        layer_name_map = {
+            str(layer["index"]): f"{layer['index']}-{layer.get('name', 'unknown')}"
+            for layer in layers
+        }
+        for layer_idx in target_layers:
+            layer_name = layer_name_map.get(str(layer_idx))
+            if layer_name:
+                layer_stage = os.path.join(stage_root, layer_name)
+                if os.path.exists(layer_stage):
+                    logger.info("Cleaning layer stage: %s", layer_stage)
+                    shutil.rmtree(layer_stage)
 
     layers = load_config_data(project_root)
     layer_map = {str(layer["index"]): layer for layer in layers}

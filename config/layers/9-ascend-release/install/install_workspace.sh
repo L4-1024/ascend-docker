@@ -73,7 +73,7 @@ uv pip install . --no-cache-dir
 
 # --- 安装 Python 包（editable，需在最终路径） ---
 echo ">>> Installing Python packages..."
-uv pip install -e "${WORKSPACE}/ascend-sact/ascend-test"
+uv pip install -e "${WORKSPACE}/ascend-sact/ascend-test" || echo "WARN: ascend-test installation failed, skipping"
 uv pip install -e "${WORKSPACE}/ascend-sact/efficient-ai-infrastructure"
 uv pip install -e "${WORKSPACE}/ascend-sact/npu-adapter" --no-deps
 

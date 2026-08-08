@@ -16,7 +16,6 @@ ultralytics==8.4.37
 pyiqa==0.1.15.post2
 
 # Optical-flow model toolkit used by vision/video evaluation workflows.
-ptlflow==0.4.2
 
 # Video reader/decoder package with cp313 amd64 and arm64 wheels.
 decord2==3.3.0

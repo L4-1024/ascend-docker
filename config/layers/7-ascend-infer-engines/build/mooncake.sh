@@ -40,9 +40,12 @@ fi
 # Limit parallelism to avoid OOM kills in memory-constrained build containers.
 mkdir -p build
 cd build
+# Disable Ascend transport to avoid llm_datadist dependency
+# (llm_datadist is part of torchair which requires building torch_npu from source)
 cmake .. \
     -DCMAKE_BUILD_TYPE=Release \
-    -DUSE_ASCEND_DIRECT=ON \
+    -DUSE_ASCEND_DIRECT=OFF \
+    -DUSE_ASCEND=OFF \
     -DCMAKE_INSTALL_PREFIX=/usr/local \
     -Dpybind11_DIR="$(python -c 'import pybind11; print(pybind11.get_cmake_dir())')" \
     -DCMAKE_EXE_LINKER_FLAGS="-lcurl -lssl -lcrypto -lhiredis" \

@@ -14,6 +14,7 @@ def main():
     arch = os.environ.get("_STAGE_ARCH", "")
     device = os.environ.get("_STAGE_DEVICE", "a2")
     targets_raw = os.environ.get("_STAGE_TARGETS", "")
+    clean_all = os.environ.get("_STAGE_CLEAN_ALL", "1") == "1"
 
     if project_root not in sys.path:
         sys.path.insert(0, project_root)
@@ -52,6 +53,7 @@ def main():
         device=device,
         arch=arch or None,
         project_root=project_root,
+        clean_all=clean_all,
     )
 
     logger.info(f"Staging complete: {stage_root}")
