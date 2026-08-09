@@ -375,7 +375,7 @@ smoke --json
 |------|------|
 | [ascend-docker](https://gitcode.com/Ascend-SACT/ascend-docker) | 容器镜像构建工具 |
 | [ascend-test](https://gitcode.com/Ascend-SACT/ascend-test) | 镜像配套模型测试验证工具 |
-| [supported-model](https://gitcode.com/Ascend-SACT/ascend-test/blob/main/reports/total-report.md) | 支持的模型清单列表 |
+| [ascend-inference](https://gitcode.com/Ascend-SACT/ascend-inference) | 昇腾推理框架适配 |
 
 ## 免责说明
 
