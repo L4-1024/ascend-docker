@@ -4,7 +4,7 @@
 2. 当前配置的默认发布标签是 `v4.2`，来源于 `config/global-config.json` 的 `GLOBAL_TAG`。`config/layers/layers-npu.json` 当前只配置发布版本标签；`latest` 需要通过 `./build.sh release` 显式发布。
 3. 软件构建详细信息参考镜像内文件 `/opt/ascend_install.md`。
 4. `ascend-torch`、`ascend-mind`、`ascend-infer` 环境软件清单参考镜像内 `/opt/requirements/ascend-*.txt`。
-5. 受构建资源限制，当前版本未全量构建 A2/A3/A5 三种设备镜像，主要覆盖 **A2**。如需 A3 或 A5 镜像，请联系项目维护者按需构建。
+5. 受构建资源限制，当前版本未全量构建 A2/A3/A5 三种设备镜像，主要覆盖 **A2**。如需 A3 或 A5 镜像，请[提交 Issue](https://gitcode.com/Ascend-SACT/ascend-docker/issues)按需构建。
 
 ## 镜像获取
 
@@ -35,6 +35,29 @@ docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a5-ubuntu:${tag}
 | v3.0 | amd64/arm64 | ubuntu:24.04 | transformers:5.2.0、sglang:0.5.9、vllm:0.14.1、vllm-ascend:v0.14.04c1、mindspeed:2.3.0、mindie:2.3、torch:2.9.0、cann:8.5.0 | 2026-02-26 | 历史版本 |
 | v2.8 | amd64/arm64 | ubuntu:24.04 | sglang:0.5.5.post3、vllm:0.13.0、mindspeed:2.2.0、mindie:2.2.rc1、torch:2.8.0、cann:8.3.rc2 | 2026-01-29 | 支持 MOVA 模型 lora 微调和推理 |
 | v2.0 | amd64/arm64 | ubuntu:24.04 | sglang:0.5.5.post3、vllm:0.13.0、mindspeed:2.2.0、mindie:2.2.rc1、torch:2.8.0、cann:8.3.rc2 | 2026-01-09 | 历史版本 |
+
+## 设备镜像构建申请 Issue 模板
+
+如需 A3 或 A5 设备镜像，请提交 Issue 并参考以下模板：
+
+```markdown
+### 申请设备镜像构建
+
+**目标设备**：A3 / A5
+
+**镜像版本**：v4.2 / v4.3 / 其他
+
+**使用场景**：
+简要描述业务场景或模型需求，例如：
+- 推理部署：xxx 模型
+- 训练任务：xxx 模型微调
+
+**期望交付时间**：YYYY-MM-DD
+
+**其他说明**：
+- 是否需要特定软件版本组合
+- 是否有性能或兼容性要求
+```
 
 ## 其它版本（不推荐）
 
