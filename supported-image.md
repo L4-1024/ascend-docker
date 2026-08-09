@@ -4,6 +4,7 @@
 2. 当前配置的默认发布标签是 `v4.2`，来源于 `config/global-config.json` 的 `GLOBAL_TAG`。`config/layers/layers-npu.json` 当前只配置发布版本标签；`latest` 需要通过 `./build.sh release` 显式发布。
 3. 软件构建详细信息参考镜像内文件 `/opt/ascend_install.md`。
 4. `ascend-torch`、`ascend-mind`、`ascend-infer` 环境软件清单参考镜像内 `/opt/requirements/ascend-*.txt`。
+5. 受构建资源限制，当前版本未全量构建 A2/A3/A5 三种设备镜像，主要覆盖 **A2**。如需 A3 或 A5 镜像，请联系项目维护者按需构建。
 
 ## 镜像获取
 
