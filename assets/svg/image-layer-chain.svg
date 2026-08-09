@@ -2,13 +2,13 @@
   <title id="title">镜像分层架构</title>
   <desc id="desc">9 层链式构建 — GPU: 1→2→3→4→6→9-nvidia, NPU: 1→2→3→5→6→7→8→9-ascend</desc>
   <defs>
-    <marker id="arrowShared" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+    <marker id="arrowShared" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748B"/>
     </marker>
-    <marker id="arrowGpu" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+    <marker id="arrowGpu" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path d="M 0 0 L 10 5 L 0 10 z" fill="#F59E0B"/>
     </marker>
-    <marker id="arrowNpu" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse">
+    <marker id="arrowNpu" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path d="M 0 0 L 10 5 L 0 10 z" fill="#10B981"/>
     </marker>
     <linearGradient id="sharedGrad" x1="0%" y1="0%" x2="0%" y2="100%">
@@ -128,9 +128,11 @@
   <text class="boxDesc" x="760" y="592">GPU 发布补丁</text>
   <text class="boxDesc" x="760" y="615">→ ascend-gpu-ubuntu</text>
 
-  <!-- 共享基础层连线 (灰色) - L1→L2→L3 -->
-  <line class="connLineShared" x1="190" y1="210" x2="190" y2="225"/>
-  <line class="connLineShared" x1="190" y1="295" x2="190" y2="310"/>
+  <!-- 共享基础层连线 (灰色) - 使用曲线路径增加长度 -->
+  <!-- L1→L2: 从 L1 底部 (y=210) 到 L2 顶部 (y=225) -->
+  <path class="connLineShared" d="M 190 210 Q 190 217 190 225"/>
+  <!-- L2→L3: 从 L2 底部 (y=295) 到 L3 顶部 (y=310) -->
+  <path class="connLineShared" d="M 190 295 Q 190 302 190 310"/>
 
   <!-- L3 分叉到 L4 和 L5 (弯曲箭头) -->
   <path class="connLineGpu" d="M 310 332 Q 345 332 380 205"/>
@@ -139,14 +141,14 @@
   <!-- GPU 路径: L4→L6 (从 L4 底部右侧向下到 L6 顶部右侧) -->
   <path class="connLineGpu" d="M 580 200 Q 580 280 580 360"/>
 
-  <!-- NPU 路径: L5→L6 (从 L5 顶部中间向上到 L6 底部中间) -->
-  <path class="connLineNpu" d="M 520 275 Q 520 318 520 360"/>
+  <!-- NPU 路径: L5→L6 (从 L5 底部中间向上到 L6 顶部中间) -->
+  <path class="connLineNpu" d="M 520 320 Q 520 340 520 360"/>
 
   <!-- NPU 路径继续: L6→L7 (弯曲向左下) -->
   <path class="connLineNpu" d="M 400 425 Q 280 425 190 480"/>
 
-  <!-- NPU 路径: L7→L8 (垂直向下，从 L7 底部到 L8 顶部) -->
-  <line class="connLineNpu" x1="190" y1="570" x2="190" y2="590"/>
+  <!-- NPU 路径: L7→L8 (从 L7 底部到 L8 顶部) -->
+  <path class="connLineNpu" d="M 190 570 Q 190 580 190 590"/>
 
   <!-- GPU 路径: L6→L9-nvidia (弯曲向右下) -->
   <path class="connLineGpu" d="M 640 425 Q 690 490 740 585"/>
