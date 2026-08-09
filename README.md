@@ -75,6 +75,10 @@ docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.2
 
 **NPU 同时支持 A2/A3/A5**
 
+<p align="center">
+  <img src="assets/svg/device-branch.svg" alt="设备分支与镜像链复用" width="90%"/>
+</p>
+
 - **硬件覆盖**：昇腾 910B（A2）、910C（A3）、950DT 和 950X（A5）等不同代际设备，用户可根据实际硬件选择对应镜像
 - **统一构建**：层 1-7 在 A2/A3/A5 间完全共享，仅层 8（设备算子）按设备分别构建，最大化复用、最小化维护成本
 - **快速适配**：新增设备型号时，只需添加层 8 的设备算子配置，无需重建整个镜像栈
@@ -92,6 +96,10 @@ docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.2
 | Agent 工具 | Codex, Claude Code, OpenCode | 智能体开发工具链 |
 
 ### 架构层次
+
+<p align="center">
+  <img src="assets/svg/image-layer-chain.svg" alt="镜像分层架构" width="90%"/>
+</p>
 
 ```mermaid
 flowchart TB
@@ -208,6 +216,10 @@ docker buildx inspect multi-arch-builder --bootstrap
 - [ ] 扩展更多模型支持
 
 ## 开发者构建
+
+<p align="center">
+  <img src="assets/svg/build-pipeline.svg" alt="三阶段构建流程" width="90%"/>
+</p>
 
 ### 构建命令
 

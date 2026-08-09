@@ -1,0 +1,220 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1800 900" font-family="'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif">
+  <defs>
+    <filter id="shadow" x="-2%" y="-2%" width="104%" height="104%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#000" flood-opacity="0.1"/>
+    </filter>
+    <marker id="arrowBlue" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto">
+      <path d="M0,0 L10,3.5 L0,7" fill="#1565c0"/>
+    </marker>
+    <marker id="arrowOrange" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto">
+      <path d="M0,0 L10,3.5 L0,7" fill="#ef6c00"/>
+    </marker>
+    <marker id="arrowGreen" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto">
+      <path d="M0,0 L10,3.5 L0,7" fill="#2e7d32"/>
+    </marker>
+    <marker id="arrowPurple" markerWidth="10" markerHeight="7" refX="10" refY="3.5" orient="auto">
+      <path d="M0,0 L10,3.5 L0,7" fill="#6a1b9a"/>
+    </marker>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1800" height="900" fill="#fafafa"/>
+
+  <!-- Title -->
+  <text x="900" y="48" text-anchor="middle" font-size="30" font-weight="700" fill="#0d47a1">设备分支与镜像链复用</text>
+  <text x="900" y="78" text-anchor="middle" font-size="15" fill="#37474f">NPU 目标链: 1→2→3→5→6→7→8→9 | GPU 独立分支: 1→2→3→4 | 设备专属仅 Layer 8-9</text>
+
+  <!-- Shared base column -->
+  <rect x="60" y="110" width="220" height="680" rx="12" fill="#e3f2fd" stroke="#1565c0" stroke-width="2" filter="url(#shadow)"/>
+  <text x="170" y="142" text-anchor="middle" font-size="17" font-weight="700" fill="#0d47a1">共享基础</text>
+  <text x="170" y="164" text-anchor="middle" font-size="12" fill="#1565c0">所有目标共用</text>
+
+  <!-- Layer 1 -->
+  <rect x="80" y="185" width="180" height="100" rx="8" fill="#ffffff" stroke="#1565c0" stroke-width="1.5"/>
+  <text x="170" y="210" text-anchor="middle" font-size="14" font-weight="600" fill="#0d47a1">L1 ubuntu</text>
+  <text x="170" y="232" text-anchor="middle" font-size="11" fill="#37474f">OS · rustup · Node</text>
+  <text x="170" y="252" text-anchor="middle" font-size="11" fill="#37474f">uv · start.sh</text>
+  <text x="170" y="275" text-anchor="middle" font-size="10" fill="#78909c">device_variant: 无</text>
+
+  <path d="M170,285 L170,300" stroke="#1565c0" stroke-width="2" marker-end="url(#arrowBlue)"/>
+
+  <!-- Layer 2 -->
+  <rect x="80" y="303" width="180" height="100" rx="8" fill="#ffffff" stroke="#1565c0" stroke-width="1.5"/>
+  <text x="170" y="328" text-anchor="middle" font-size="14" font-weight="600" fill="#0d47a1">L2 python-runtime</text>
+  <text x="170" y="350" text-anchor="middle" font-size="11" fill="#37474f">Miniforge · conda</text>
+  <text x="170" y="370" text-anchor="middle" font-size="11" fill="#37474f">CPU PyTorch 索引</text>
+  <text x="170" y="393" text-anchor="middle" font-size="10" fill="#78909c">device_variant: 无</text>
+
+  <path d="M170,403 L170,418" stroke="#1565c0" stroke-width="2" marker-end="url(#arrowBlue)"/>
+
+  <!-- Layer 3 -->
+  <rect x="80" y="421" width="180" height="100" rx="8" fill="#ffffff" stroke="#1565c0" stroke-width="1.5"/>
+  <text x="170" y="446" text-anchor="middle" font-size="14" font-weight="600" fill="#0d47a1">L3 node-toolkit</text>
+  <text x="170" y="468" text-anchor="middle" font-size="11" fill="#37474f">wstunnel · pm2</text>
+  <text x="170" y="488" text-anchor="middle" font-size="11" fill="#37474f">Codex · Claude Code</text>
+  <text x="170" y="511" text-anchor="middle" font-size="10" fill="#78909c">device_variant: 无</text>
+
+  <!-- Branch point -->
+  <circle cx="170" cy="555" r="12" fill="#1565c0"/>
+  <text x="170" y="560" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">⑂</text>
+
+  <!-- GPU Branch (Layer 4) -->
+  <rect x="340" y="110" width="220" height="280" rx="12" fill="#fff3e0" stroke="#ef6c00" stroke-width="2" filter="url(#shadow)"/>
+  <text x="450" y="142" text-anchor="middle" font-size="17" font-weight="700" fill="#e65100">GPU/CUDA 分支</text>
+  <text x="450" y="164" text-anchor="middle" font-size="12" fill="#ef6c00">独立链 · 不进 NPU</text>
+
+  <rect x="360" y="185" width="180" height="170" rx="8" fill="#ffffff" stroke="#ef6c00" stroke-width="1.5"/>
+  <text x="450" y="210" text-anchor="middle" font-size="14" font-weight="600" fill="#e65100">L4 nvidia-cuda-torch</text>
+  <text x="450" y="238" text-anchor="middle" font-size="11" fill="#37474f">CUDA Toolkit</text>
+  <text x="450" y="258" text-anchor="middle" font-size="11" fill="#37474f">CUDA PyTorch</text>
+  <text x="450" y="278" text-anchor="middle" font-size="11" fill="#37474f">torchvision_cuda</text>
+  <text x="450" y="298" text-anchor="middle" font-size="11" fill="#37474f">torchaudio_cuda</text>
+  <text x="450" y="340" text-anchor="middle" font-size="10" fill="#78909c">artifacts: torch_cuda family</text>
+
+  <!-- Branch arrow to GPU -->
+  <path d="M182,555 C260,555 260,280 340,280" stroke="#ef6c00" stroke-width="2.5" fill="none" marker-end="url(#arrowOrange)"/>
+  <text x="245" y="400" font-size="12" font-weight="600" fill="#ef6c00" transform="rotate(-70,245,400)">GPU</text>
+
+  <!-- NPU Shared Section -->
+  <rect x="340" y="420" width="780" height="370" rx="12" fill="#e8f5e9" stroke="#2e7d32" stroke-width="2" filter="url(#shadow)"/>
+  <text x="730" y="452" text-anchor="middle" font-size="17" font-weight="700" fill="#1b5e20">NPU 共享层 — A2/A3/A5 共用</text>
+  <text x="730" y="474" text-anchor="middle" font-size="12" fill="#2e7d32">设备无关 · 强推理依赖 · 最大复用</text>
+
+  <!-- Layer 5 -->
+  <rect x="360" y="490" width="230" height="120" rx="8" fill="#ffffff" stroke="#2e7d32" stroke-width="1.5"/>
+  <text x="475" y="515" text-anchor="middle" font-size="13" font-weight="600" fill="#1b5e20">L5 cann-torch</text>
+  <text x="475" y="540" text-anchor="middle" font-size="11" fill="#37474f">CANN Toolkit/NNAL</text>
+  <text x="475" y="560" text-anchor="middle" font-size="11" fill="#37474f">CPU PyTorch + torch_npu</text>
+  <text x="475" y="580" text-anchor="middle" font-size="11" fill="#37474f">torchvision_npu</text>
+  <text x="475" y="600" text-anchor="middle" font-size="10" fill="#78909c">device_variant: 无</text>
+
+  <path d="M590,550 L610,550" stroke="#2e7d32" stroke-width="2" marker-end="url(#arrowGreen)"/>
+
+  <!-- Layer 6 -->
+  <rect x="612" y="490" width="230" height="120" rx="8" fill="#ffffff" stroke="#2e7d32" stroke-width="1.5"/>
+  <text x="727" y="515" text-anchor="middle" font-size="13" font-weight="600" fill="#1b5e20">L6 infer-deps</text>
+  <text x="727" y="540" text-anchor="middle" font-size="11" fill="#37474f">vLLM · diffusers</text>
+  <text x="727" y="560" text-anchor="middle" font-size="11" fill="#37474f">torchcodec · yunchang</text>
+  <text x="727" y="580" text-anchor="middle" font-size="11" fill="#37474f">分组包安装</text>
+  <text x="727" y="600" text-anchor="middle" font-size="10" fill="#78909c">device_variant: 无</text>
+
+  <path d="M842,550 L862,550" stroke="#2e7d32" stroke-width="2" marker-end="url(#arrowGreen)"/>
+
+  <!-- Layer 7 -->
+  <rect x="864" y="490" width="236" height="120" rx="8" fill="#ffffff" stroke="#2e7d32" stroke-width="1.5"/>
+  <text x="982" y="515" text-anchor="middle" font-size="13" font-weight="600" fill="#1b5e20">L7 infer-engines</text>
+  <text x="982" y="540" text-anchor="middle" font-size="11" fill="#37474f">MindSpeed · SGLang</text>
+  <text x="982" y="560" text-anchor="middle" font-size="11" fill="#37474f">vLLM-Ascend · triton</text>
+  <text x="982" y="580" text-anchor="middle" font-size="11" fill="#37474f">MindIE · memfabric</text>
+  <text x="982" y="600" text-anchor="middle" font-size="10" fill="#78909c">device_variant: 无</text>
+
+  <!-- Branch arrow from shared to NPU -->
+  <path d="M182,555 C260,555 260,550 340,550" stroke="#2e7d32" stroke-width="2.5" fill="none" marker-end="url(#arrowGreen)"/>
+  <text x="260" y="540" text-anchor="middle" font-size="12" font-weight="600" fill="#2e7d32">NPU</text>
+
+  <!-- Device fan-out point -->
+  <circle cx="1100" cy="550" r="12" fill="#2e7d32"/>
+  <text x="1100" y="555" text-anchor="middle" font-size="14" font-weight="700" fill="#ffffff">⑂</text>
+  <path d="M1100,550 L1100,550" stroke="#2e7d32" stroke-width="2"/>
+
+  <!-- Device-specific section -->
+  <rect x="1180" y="110" width="580" height="680" rx="12" fill="#f3e5f5" stroke="#6a1b9a" stroke-width="2" filter="url(#shadow)"/>
+  <text x="1470" y="142" text-anchor="middle" font-size="17" font-weight="700" fill="#4a148c">设备专属层 — device_variant</text>
+  <text x="1470" y="164" text-anchor="middle" font-size="12" fill="#6a1b9a">仅 CANN ops + 发布补丁因设备而异</text>
+
+  <!-- A2 column -->
+  <rect x="1200" y="185" width="170" height="580" rx="8" fill="#ffffff" stroke="#6a1b9a" stroke-width="1.5"/>
+  <rect x="1200" y="185" width="170" height="36" rx="8" fill="#6a1b9a"/>
+  <rect x="1200" y="205" width="170" height="16" fill="#6a1b9a"/>
+  <text x="1285" y="208" text-anchor="middle" font-size="15" font-weight="700" fill="#ffffff">A2 / 910B</text>
+
+  <rect x="1215" y="240" width="140" height="100" rx="6" fill="#f3e5f5" stroke="#6a1b9a" stroke-width="1"/>
+  <text x="1285" y="265" text-anchor="middle" font-size="12" font-weight="600" fill="#4a148c">L8 device</text>
+  <text x="1285" y="288" text-anchor="middle" font-size="10" fill="#37474f">910b-ops .run</text>
+  <text x="1285" y="308" text-anchor="middle" font-size="10" fill="#37474f">soc: ascend910b1</text>
+  <text x="1285" y="328" text-anchor="middle" font-size="10" fill="#78909c">device_bound</text>
+
+  <rect x="1215" y="355" width="140" height="100" rx="6" fill="#eceff1" stroke="#78909c" stroke-width="1"/>
+  <text x="1285" y="380" text-anchor="middle" font-size="12" font-weight="600" fill="#455a64">L9 release</text>
+  <text x="1285" y="403" text-anchor="middle" font-size="10" fill="#37474f">workspace 克隆</text>
+  <text x="1285" y="423" text-anchor="middle" font-size="10" fill="#37474f">latest.txt 补丁</text>
+  <text x="1285" y="443" text-anchor="middle" font-size="10" fill="#78909c">→ ascend-a2-ubuntu</text>
+
+  <!-- A2 output badge -->
+  <rect x="1215" y="475" width="140" height="30" rx="6" fill="#1b5e20"/>
+  <text x="1285" y="495" text-anchor="middle" font-size="11" font-weight="600" fill="#ffffff">✓ v4.2 已发布</text>
+
+  <!-- A2 dual-arch -->
+  <rect x="1215" y="520" width="140" height="60" rx="6" fill="#e8f5e9" stroke="#2e7d32" stroke-width="1"/>
+  <text x="1285" y="545" text-anchor="middle" font-size="11" font-weight="600" fill="#1b5e20">双架构</text>
+  <text x="1285" y="565" text-anchor="middle" font-size="10" fill="#37474f">amd64 + arm64</text>
+
+  <!-- A3 column -->
+  <rect x="1390" y="185" width="170" height="580" rx="8" fill="#ffffff" stroke="#6a1b9a" stroke-width="1.5"/>
+  <rect x="1390" y="185" width="170" height="36" rx="8" fill="#6a1b9a"/>
+  <rect x="1390" y="205" width="170" height="16" fill="#6a1b9a"/>
+  <text x="1475" y="208" text-anchor="middle" font-size="15" font-weight="700" fill="#ffffff">A3 / 910_9391</text>
+
+  <rect x="1405" y="240" width="140" height="100" rx="6" fill="#f3e5f5" stroke="#6a1b9a" stroke-width="1"/>
+  <text x="1475" y="265" text-anchor="middle" font-size="12" font-weight="600" fill="#4a148c">L8 device</text>
+  <text x="1475" y="288" text-anchor="middle" font-size="10" fill="#37474f">A3-ops .run</text>
+  <text x="1475" y="308" text-anchor="middle" font-size="10" fill="#37474f">soc: ascend910_9391</text>
+  <text x="1475" y="328" text-anchor="middle" font-size="10" fill="#78909c">device_bound</text>
+
+  <rect x="1405" y="355" width="140" height="100" rx="6" fill="#eceff1" stroke="#78909c" stroke-width="1"/>
+  <text x="1475" y="380" text-anchor="middle" font-size="12" font-weight="600" fill="#455a64">L9 release</text>
+  <text x="1475" y="403" text-anchor="middle" font-size="10" fill="#37474f">workspace 克隆</text>
+  <text x="1475" y="423" text-anchor="middle" font-size="10" fill="#37474f">latest.txt 补丁</text>
+  <text x="1475" y="443" text-anchor="middle" font-size="10" fill="#78909c">→ ascend-a3-ubuntu</text>
+
+  <!-- A3 output badge -->
+  <rect x="1405" y="475" width="140" height="30" rx="6" fill="#ef6c00"/>
+  <text x="1475" y="495" text-anchor="middle" font-size="11" font-weight="600" fill="#ffffff">⏳ v4.2 待发布</text>
+
+  <!-- A3 dual-arch -->
+  <rect x="1405" y="520" width="140" height="60" rx="6" fill="#e8f5e9" stroke="#2e7d32" stroke-width="1"/>
+  <text x="1475" y="545" text-anchor="middle" font-size="11" font-weight="600" fill="#1b5e20">双架构</text>
+  <text x="1475" y="565" text-anchor="middle" font-size="10" fill="#37474f">amd64 + arm64</text>
+
+  <!-- A5 column -->
+  <rect x="1580" y="185" width="170" height="580" rx="8" fill="#ffffff" stroke="#6a1b9a" stroke-width="1.5"/>
+  <rect x="1580" y="185" width="170" height="36" rx="8" fill="#6a1b9a"/>
+  <rect x="1580" y="205" width="170" height="16" fill="#6a1b9a"/>
+  <text x="1665" y="208" text-anchor="middle" font-size="15" font-weight="700" fill="#ffffff">A5 / 950</text>
+
+  <rect x="1595" y="240" width="140" height="100" rx="6" fill="#f3e5f5" stroke="#6a1b9a" stroke-width="1"/>
+  <text x="1665" y="265" text-anchor="middle" font-size="12" font-weight="600" fill="#4a148c">L8 device</text>
+  <text x="1665" y="288" text-anchor="middle" font-size="10" fill="#37474f">950-ops .run</text>
+  <text x="1665" y="308" text-anchor="middle" font-size="10" fill="#37474f">soc: ascend950</text>
+  <text x="1665" y="328" text-anchor="middle" font-size="10" fill="#78909c">device_bound</text>
+
+  <rect x="1595" y="355" width="140" height="100" rx="6" fill="#eceff1" stroke="#78909c" stroke-width="1"/>
+  <text x="1665" y="380" text-anchor="middle" font-size="12" font-weight="600" fill="#455a64">L9 release</text>
+  <text x="1665" y="403" text-anchor="middle" font-size="10" fill="#37474f">workspace 克隆</text>
+  <text x="1665" y="423" text-anchor="middle" font-size="10" fill="#37474f">latest.txt 补丁</text>
+  <text x="1665" y="443" text-anchor="middle" font-size="10" fill="#78909c">→ ascend-a5-ubuntu</text>
+
+  <!-- A5 output badge -->
+  <rect x="1595" y="475" width="140" height="30" rx="6" fill="#ef6c00"/>
+  <text x="1665" y="495" text-anchor="middle" font-size="11" font-weight="600" fill="#ffffff">⏳ v4.2 待发布</text>
+
+  <!-- A5 dual-arch -->
+  <rect x="1595" y="520" width="140" height="60" rx="6" fill="#e8f5e9" stroke="#2e7d32" stroke-width="1"/>
+  <text x="1665" y="545" text-anchor="middle" font-size="11" font-weight="600" fill="#1b5e20">双架构</text>
+  <text x="1665" y="565" text-anchor="middle" font-size="10" fill="#37474f">amd64 + arm64</text>
+
+  <!-- Fan-out arrows from NPU shared to devices -->
+  <path d="M1112,550 C1140,550 1160,300 1200,300" stroke="#6a1b9a" stroke-width="2.5" fill="none" marker-end="url(#arrowPurple)"/>
+  <path d="M1112,550 C1150,550 1170,400 1200,400" stroke="#6a1b9a" stroke-width="2.5" fill="none" marker-end="url(#arrowPurple)"/>
+  <path d="M1112,550 C1160,550 1180,500 1200,500" stroke="#6a1b9a" stroke-width="2.5" fill="none" marker-end="url(#arrowPurple)"/>
+
+  <!-- Reuse annotation -->
+  <rect x="360" y="630" width="740" height="60" rx="8" fill="#c8e6c9" stroke="#2e7d32" stroke-width="1"/>
+  <text x="730" y="655" text-anchor="middle" font-size="13" font-weight="600" fill="#1b5e20">↑ 以上 6 层 (L1-L3, L5-L7) 在 A2/A3/A5 间完全复用，不重复构建</text>
+  <text x="730" y="678" text-anchor="middle" font-size="12" fill="#33691e">仅 Layer 8 (CANN ops) 和 Layer 9 (发布补丁) 因设备而异</text>
+
+  <!-- Bottom summary -->
+  <rect x="60" y="810" width="1700" height="60" rx="10" fill="#ffffff" stroke="#9e9e9e" stroke-width="1"/>
+  <text x="120" y="846" font-size="15" font-weight="600" fill="#0d47a1">复用原则</text>
+  <text x="260" y="846" font-size="13" fill="#37474f">共享层保持 device-agnostic · device_variant 是唯一的设备扇出标记 · CANN ops 是唯一真正设备绑定的 artifact</text>
+</svg>
