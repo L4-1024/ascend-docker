@@ -51,15 +51,6 @@ docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.2
 # 完整版本覆盖情况请查看 supported-image.md
 ```
 
-### 指定架构
-
-```bash
-# ARM64 架构
-docker pull --platform=linux/arm64 swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:${tag}
-
-# AMD64 架构
-docker pull --platform=linux/amd64 swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:${tag}
-```
 
 > 默认构建只发布版本标签，例如 `v4.2`；需要移动 `latest` 时显式执行 `./build.sh release`。完整版本列表请查看 [supported-image](supported-image.md)。
 
