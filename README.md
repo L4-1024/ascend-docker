@@ -44,10 +44,11 @@ Status: Image is up to date for swr.cn-north-4.myhuaweicloud.com/ascend-sact/asc
 ### 指定版本
 
 ```bash
-# 替换 v4.1 为实际版本号
+# 当前版本 v4.2 仅覆盖 A2 设备
 docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.2
-docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:v4.2
-docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a5-ubuntu:v4.2
+
+# 如需 A3/A5 镜像，请查看历史版本或提交 Issue
+# 完整版本覆盖情况请查看 supported-image.md
 ```
 
 ### 指定架构
@@ -88,38 +89,37 @@ docker pull --platform=linux/amd64 swr.cn-north-4.myhuaweicloud.com/ascend-sact/
 
 ```mermaid
 flowchart TD
-    subgraph L1["硬件层"]
-        HW["Ascend A2/A3/A5"]
+    subgraph Shared["共享层（A2/A3/A5 通用）"]
+        L1["1-ubuntu<br/>OS/工具链/uv/rustup/nodejs"]
+        L2["2-python-runtime<br/>Miniforge/Python 3.13"]
+        L3["3-node-toolkit<br/>wstunnel/pm2/codex/claude"]
+        L5["5-ascend-cann-torch<br/>CANN 9.x + PyTorch CPU + torch_npu"]
+        L6["6-infer-deps<br/>vllm/vllm-omni/diffusers/torchcodec"]
+        L7["7-ascend-infer-engines<br/>SGLang/vllm-ascend/MindSpeed/MindIE/triton-ascend"]
     end
-    subgraph L2["系统层"]
-        OS["Ubuntu (amd64/arm64)"]
+    
+    subgraph Device["设备层（按设备区分）"]
+        L8["8-ascend-device<br/>CANN 设备算子"]
+        L9["9-ascend-release<br/>workspace + 发布补丁"]
     end
-    subgraph L3["基础软件"]
-        CANN["CANN"]
-        PY["Python"]
-    end
-    subgraph L4["框架层"]
-        TORCH["ascend-torch"]
-    end
-    subgraph L5["核心组件"]
-        MIND["ascend-mind"]
-    end
-    subgraph L6["应用层"]
-        AGENT["ascend-agent"]
-        RUNTIME["ascend-runtime-base"]
-    end
-    subgraph L7["设备差异层"]
-        DEV["ascend-device"]
-        INFER["ascend-infer"]
-        LATEST["ascend-latest"]
+    
+    subgraph GPU["GPU 分支（独立）"]
+        L4["4-nvidia-cuda-torch<br/>CUDA toolkit + PyTorch CUDA"]
     end
 
-    HW --> OS --> CANN --> PY --> TORCH
-    TORCH --> MIND
-    MIND --> AGENT
-    AGENT --> RUNTIME
-    RUNTIME --> DEV --> INFER --> LATEST
+    L1 --> L2 --> L3 --> L5 --> L6 --> L7
+    L7 --> L8 --> L9
+    
+    style Shared fill:#e1f5fe
+    style Device fill:#fff3e0
+    style GPU fill:#f3e5f5
 ```
+
+**镜像链说明**：
+- **NPU 目标链**：1 → 2 → 3 → 5 → 6 → 7 → 8 → 9
+- **GPU 分支**：1 → 2 → 3 → 4（独立分支，不进入 NPU 链）
+- **共享层**：1-3, 5-7 在 A2/A3/A5 间完全复用
+- **设备层**：8-9 按设备（A2/A3/A5）分别构建
 
 ## 安装
 
