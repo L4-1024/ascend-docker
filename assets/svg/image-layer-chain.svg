@@ -1,220 +1,203 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="100%" viewBox="0 0 1800 900" font-family="'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 450" width="100%" font-family="'PingFang SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif">
   <defs>
     <filter id="shadow" x="-2%" y="-2%" width="104%" height="104%">
-      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#000" flood-opacity="0.1"/>
+      <feDropShadow dx="0" dy="1" stdDeviation="1.5" flood-color="#000" flood-opacity="0.1"/>
     </filter>
     <linearGradient id="bgGrad" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0%" stop-color="#fafafa"/>
       <stop offset="100%" stop-color="#f0f0f0"/>
     </linearGradient>
+    <marker id="arrowBlue" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L8,3 L0,6" fill="#1565c0"/>
+    </marker>
+    <marker id="arrowOrange" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L8,3 L0,6" fill="#ef6c00"/>
+    </marker>
+    <marker id="arrowGreen" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L8,3 L0,6" fill="#2e7d32"/>
+    </marker>
+    <marker id="arrowPurple" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+      <path d="M0,0 L8,3 L0,6" fill="#6a1b9a"/>
+    </marker>
   </defs>
 
-  <!-- Background -->
-  <rect width="1800" height="900" fill="url(#bgGrad)"/>
+  <rect width="900" height="450" fill="url(#bgGrad)"/>
 
-  <!-- Title -->
-  <text x="900" y="52" text-anchor="middle" font-size="58.5" font-weight="700" fill="#0d47a1">镜像分层架构 — 9 层链式构建</text>
-  <text x="900" y="82" text-anchor="middle" font-size="29.2" fill="#37474f">Layer 1-3 共享基础 → Layer 4 GPU 分支 / Layer 5-7 NPU 共享 → Layer 8-9 设备专属</text>
+  <text x="450" y="26" text-anchor="middle" font-size="15" font-weight="700" fill="#0d47a1">镜像分层架构 — 9 层链式构建</text>
+  <text x="450" y="41" text-anchor="middle" font-size="8" fill="#37474f">Layer 1-3 共享基础 → Layer 4 GPU 分支 / Layer 5-7 NPU 共享 → Layer 8-9 设备专属</text>
 
-  <!-- Legend -->
-  <rect x="480" y="100" width="16" height="16" rx="3" fill="#e3f2fd" stroke="#1565c0" stroke-width="1.5"/>
-  <text x="502" y="113" font-size="25.3" fill="#37474f">共享基础层</text>
-  <rect x="620" y="100" width="16" height="16" rx="3" fill="#fff3e0" stroke="#ef6c00" stroke-width="1.5"/>
-  <text x="642" y="113" font-size="25.3" fill="#37474f">GPU/CUDA 分支</text>
-  <rect x="790" y="100" width="16" height="16" rx="3" fill="#e8f5e9" stroke="#2e7d32" stroke-width="1.5"/>
-  <text x="812" y="113" font-size="25.3" fill="#37474f">NPU 共享层</text>
-  <rect x="940" y="100" width="16" height="16" rx="3" fill="#f3e5f5" stroke="#6a1b9a" stroke-width="1.5"/>
-  <text x="962" y="113" font-size="25.3" fill="#37474f">设备专属层</text>
-  <rect x="1090" y="100" width="16" height="16" rx="3" fill="#eceff1" stroke="#78909c" stroke-width="1.5"/>
-  <text x="1112" y="113" font-size="25.3" fill="#37474f">发布输出</text>
+  <rect x="240" y="50" width="8" height="8" rx="1.5" fill="#e3f2fd" stroke="#1565c0" stroke-width="0.75"/>
+  <text x="251" y="56.5" font-size="6.5" fill="#37474f">共享基础层</text>
+  <rect x="310" y="50" width="8" height="8" rx="1.5" fill="#fff3e0" stroke="#ef6c00" stroke-width="0.75"/>
+  <text x="321" y="56.5" font-size="6.5" fill="#37474f">GPU/CUDA 分支</text>
+  <rect x="395" y="50" width="8" height="8" rx="1.5" fill="#e8f5e9" stroke="#2e7d32" stroke-width="0.75"/>
+  <text x="406" y="56.5" font-size="6.5" fill="#37474f">NPU 共享层</text>
+  <rect x="470" y="50" width="8" height="8" rx="1.5" fill="#f3e5f5" stroke="#6a1b9a" stroke-width="0.75"/>
+  <text x="481" y="56.5" font-size="6.5" fill="#37474f">设备专属层</text>
+  <rect x="545" y="50" width="8" height="8" rx="1.5" fill="#eceff1" stroke="#78909c" stroke-width="0.75"/>
+  <text x="556" y="56.5" font-size="6.5" fill="#37474f">发布输出</text>
 
-  <!-- Shared Base Section (Layers 1-3) -->
-  <rect x="60" y="140" width="340" height="540" rx="12" fill="#e3f2fd" stroke="#1565c0" stroke-width="2" filter="url(#shadow)"/>
-  <text x="230" y="172" text-anchor="middle" font-size="35.1" font-weight="700" fill="#0d47a1">共享基础层</text>
-  <text x="230" y="194" text-anchor="middle" font-size="23.4" fill="#1565c0">设备无关 · A2/A3/A5/GPU 共用</text>
+  <rect x="30" y="70" width="170" height="270" rx="6" fill="#e3f2fd" stroke="#1565c0" stroke-width="1" filter="url(#shadow)"/>
+  <text x="115" y="86" text-anchor="middle" font-size="9" font-weight="700" fill="#0d47a1">共享基础层</text>
+  <text x="115" y="97" text-anchor="middle" font-size="6" fill="#1565c0">设备无关 · A2/A3/A5/GPU 共用</text>
 
-  <!-- Layer 1 -->
-  <rect x="80" y="210" width="300" height="130" rx="8" fill="#ffffff" stroke="#1565c0" stroke-width="1.5"/>
-  <rect x="80" y="210" width="300" height="32" rx="8" fill="#1565c0"/>
-  <rect x="80" y="226" width="300" height="16" fill="#1565c0"/>
-  <text x="230" y="232" text-anchor="middle" font-size="27.3" font-weight="600" fill="#ffffff">Layer 1 · ubuntu</text>
-  <text x="100" y="264" font-size="23.4" fill="#37474f">Ubuntu 24.04 基础包</text>
-  <text x="100" y="284" font-size="23.4" fill="#37474f">rustup · Node.js · uv/uvx</text>
-  <text x="100" y="304" font-size="23.4" fill="#37474f">start.sh 入口</text>
-  <text x="100" y="328" font-size="21.5" fill="#78909c">artifacts: uv, rustup, nodejs</text>
+  <rect x="40" y="105" width="150" height="65" rx="4" fill="#ffffff" stroke="#1565c0" stroke-width="0.75"/>
+  <rect x="40" y="105" width="150" height="16" rx="4" fill="#1565c0"/>
+  <rect x="40" y="113" width="150" height="8" fill="#1565c0"/>
+  <text x="115" y="116" text-anchor="middle" font-size="7" font-weight="600" fill="#ffffff">Layer 1 · ubuntu</text>
+  <text x="50" y="132" font-size="6" fill="#37474f">Ubuntu 24.04 基础包</text>
+  <text x="50" y="142" font-size="6" fill="#37474f">rustup · Node.js · uv/uvx</text>
+  <text x="50" y="152" font-size="6" fill="#37474f">start.sh 入口</text>
+  <text x="50" y="164" font-size="5.5" fill="#78909c">artifacts: uv, rustup, nodejs</text>
 
-  <!-- Arrow 1→2 -->
-  <path d="M230,340 L230,355" stroke="#1565c0" stroke-width="2" marker-end="url(#arrowBlue)"/>
-  <defs><marker id="arrowBlue" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="#1565c0"/></marker></defs>
+  <path d="M115,170 L115,177.5" stroke="#1565c0" stroke-width="1" marker-end="url(#arrowBlue)"/>
 
-  <!-- Layer 2 -->
-  <rect x="80" y="358" width="300" height="130" rx="8" fill="#ffffff" stroke="#1565c0" stroke-width="1.5"/>
-  <rect x="80" y="358" width="300" height="32" rx="8" fill="#1565c0"/>
-  <rect x="80" y="374" width="300" height="16" fill="#1565c0"/>
-  <text x="230" y="380" text-anchor="middle" font-size="27.3" font-weight="600" fill="#ffffff">Layer 2 · python-runtime</text>
-  <text x="100" y="412" font-size="23.4" fill="#37474f">Miniforge / conda / mamba</text>
-  <text x="100" y="432" font-size="23.4" fill="#37474f">uv/pip 配置 · CPU PyTorch 索引</text>
-  <text x="100" y="452" font-size="23.4" fill="#37474f">Python 环境引导</text>
-  <text x="100" y="476" font-size="21.5" fill="#78909c">artifacts: miniforge</text>
+  <rect x="40" y="179" width="150" height="65" rx="4" fill="#ffffff" stroke="#1565c0" stroke-width="0.75"/>
+  <rect x="40" y="179" width="150" height="16" rx="4" fill="#1565c0"/>
+  <rect x="40" y="187" width="150" height="8" fill="#1565c0"/>
+  <text x="115" y="190" text-anchor="middle" font-size="7" font-weight="600" fill="#ffffff">Layer 2 · python-runtime</text>
+  <text x="50" y="206" font-size="6" fill="#37474f">Miniforge / conda / mamba</text>
+  <text x="50" y="216" font-size="6" fill="#37474f">uv/pip 配置 · CPU PyTorch 索引</text>
+  <text x="50" y="226" font-size="6" fill="#37474f">Python 环境引导</text>
+  <text x="50" y="238" font-size="5.5" fill="#78909c">artifacts: miniforge</text>
 
-  <!-- Arrow 2→3 -->
-  <path d="M230,488 L230,503" stroke="#1565c0" stroke-width="2" marker-end="url(#arrowBlue)"/>
+  <path d="M115,244 L115,251.5" stroke="#1565c0" stroke-width="1" marker-end="url(#arrowBlue)"/>
 
-  <!-- Layer 3 -->
-  <rect x="80" y="506" width="300" height="130" rx="8" fill="#ffffff" stroke="#1565c0" stroke-width="1.5"/>
-  <rect x="80" y="506" width="300" height="32" rx="8" fill="#1565c0"/>
-  <rect x="80" y="522" width="300" height="16" fill="#1565c0"/>
-  <text x="230" y="528" text-anchor="middle" font-size="27.3" font-weight="600" fill="#ffffff">Layer 3 · node-toolkit</text>
-  <text x="100" y="560" font-size="23.4" fill="#37474f">wstunnel · pm2 · Codex</text>
-  <text x="100" y="580" font-size="23.4" fill="#37474f">Claude Code · OpenCode</text>
-  <text x="100" y="600" font-size="23.4" fill="#37474f">Agent CLI 工具链</text>
-  <text x="100" y="624" font-size="21.5" fill="#78909c">artifacts: 无</text>
+  <rect x="40" y="253" width="150" height="65" rx="4" fill="#ffffff" stroke="#1565c0" stroke-width="0.75"/>
+  <rect x="40" y="253" width="150" height="16" rx="4" fill="#1565c0"/>
+  <rect x="40" y="261" width="150" height="8" fill="#1565c0"/>
+  <text x="115" y="264" text-anchor="middle" font-size="7" font-weight="600" fill="#ffffff">Layer 3 · node-toolkit</text>
+  <text x="50" y="280" font-size="6" fill="#37474f">wstunnel · pm2 · Codex</text>
+  <text x="50" y="290" font-size="6" fill="#37474f">Claude Code · OpenCode</text>
+  <text x="50" y="300" font-size="6" fill="#37474f">Agent CLI 工具链</text>
+  <text x="50" y="312" font-size="5.5" fill="#78909c">artifacts: 无</text>
 
-  <!-- GPU Branch (Layer 4) -->
-  <rect x="460" y="140" width="280" height="260" rx="12" fill="#fff3e0" stroke="#ef6c00" stroke-width="2" filter="url(#shadow)"/>
-  <text x="600" y="172" text-anchor="middle" font-size="35.1" font-weight="700" fill="#e65100">GPU/CUDA 分支</text>
-  <text x="600" y="194" text-anchor="middle" font-size="23.4" fill="#ef6c00">独立分支 · 不进 NPU 链</text>
+  <rect x="230" y="70" width="140" height="130" rx="6" fill="#fff3e0" stroke="#ef6c00" stroke-width="1" filter="url(#shadow)"/>
+  <text x="300" y="86" text-anchor="middle" font-size="9" font-weight="700" fill="#e65100">GPU/CUDA 分支</text>
+  <text x="300" y="97" text-anchor="middle" font-size="6" fill="#ef6c00">独立分支 · 不进 NPU 链</text>
 
-  <rect x="480" y="210" width="240" height="160" rx="8" fill="#ffffff" stroke="#ef6c00" stroke-width="1.5"/>
-  <rect x="480" y="210" width="240" height="32" rx="8" fill="#ef6c00"/>
-  <rect x="480" y="226" width="240" height="16" fill="#ef6c00"/>
-  <text x="600" y="232" text-anchor="middle" font-size="27.3" font-weight="600" fill="#ffffff">Layer 4 · nvidia-cuda-torch</text>
-  <text x="500" y="264" font-size="23.4" fill="#37474f">CUDA Toolkit</text>
-  <text x="500" y="284" font-size="23.4" fill="#37474f">CUDA PyTorch 安装</text>
-  <text x="500" y="304" font-size="23.4" fill="#37474f">torchvision_cuda · torchaudio_cuda</text>
-  <text x="500" y="338" font-size="21.5" fill="#78909c">artifacts: torch_cuda family</text>
+  <rect x="240" y="105" width="120" height="80" rx="4" fill="#ffffff" stroke="#ef6c00" stroke-width="0.75"/>
+  <rect x="240" y="105" width="120" height="16" rx="4" fill="#ef6c00"/>
+  <rect x="240" y="113" width="120" height="8" fill="#ef6c00"/>
+  <text x="300" y="116" text-anchor="middle" font-size="7" font-weight="600" fill="#ffffff">Layer 4 · nvidia-cuda-torch</text>
+  <text x="250" y="132" font-size="6" fill="#37474f">CUDA Toolkit</text>
+  <text x="250" y="142" font-size="6" fill="#37474f">CUDA PyTorch 安装</text>
+  <text x="250" y="152" font-size="6" fill="#37474f">torchvision_cuda · torchaudio_cuda</text>
+  <text x="250" y="164" font-size="5.5" fill="#78909c">artifacts: torch_cuda family</text>
 
-  <!-- Branch arrow from Layer 3 to Layer 4 -->
-  <path d="M380,280 C420,280 440,280 460,280" stroke="#ef6c00" stroke-width="2" stroke-dasharray="6,3" marker-end="url(#arrowOrange)"/>
-  <defs><marker id="arrowOrange" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="#ef6c00"/></marker></defs>
-  <text x="420" y="270" text-anchor="middle" font-size="21.5" fill="#ef6c00">GPU 分支</text>
+  <path d="M190,140 C210,140 220,140 230,140" stroke="#ef6c00" stroke-width="1" stroke-dasharray="3,1.5" marker-end="url(#arrowOrange)"/>
+  <text x="210" y="135" text-anchor="middle" font-size="5.5" fill="#ef6c00">GPU 分支</text>
 
-  <!-- NPU Shared Section (Layers 5-7) -->
-  <rect x="460" y="420" width="870" height="260" rx="12" fill="#e8f5e9" stroke="#2e7d32" stroke-width="2" filter="url(#shadow)"/>
-  <text x="895" y="452" text-anchor="middle" font-size="35.1" font-weight="700" fill="#1b5e20">NPU 共享层 — 设备无关</text>
-  <text x="895" y="474" text-anchor="middle" font-size="23.4" fill="#2e7d32">A2 / A3 / A5 共用 · 强推理依赖</text>
+  <rect x="230" y="210" width="435" height="130" rx="6" fill="#e8f5e9" stroke="#2e7d32" stroke-width="1" filter="url(#shadow)"/>
+  <text x="447.5" y="226" text-anchor="middle" font-size="9" font-weight="700" fill="#1b5e20">NPU 共享层 — 设备无关</text>
+  <text x="447.5" y="237" text-anchor="middle" font-size="6" fill="#2e7d32">A2 / A3 / A5 共用 · 强推理依赖</text>
 
-  <!-- Layer 5 -->
-  <rect x="480" y="490" width="260" height="170" rx="8" fill="#ffffff" stroke="#2e7d32" stroke-width="1.5"/>
-  <rect x="480" y="490" width="260" height="32" rx="8" fill="#2e7d32"/>
-  <rect x="480" y="506" width="260" height="16" fill="#2e7d32"/>
-  <text x="610" y="512" text-anchor="middle" font-size="25.3" font-weight="600" fill="#ffffff">Layer 5 · cann-torch</text>
-  <text x="498" y="542" font-size="21.5" fill="#37474f">CANN Toolkit/NNAL (.run)</text>
-  <text x="498" y="562" font-size="21.5" fill="#37474f">CPU PyTorch + torch_npu</text>
-  <text x="498" y="582" font-size="21.5" fill="#37474f">torchvision_npu</text>
-  <text x="498" y="610" font-size="19.5" fill="#78909c">cann_common · torch_npu</text>
-  <text x="498" y="628" font-size="19.5" fill="#78909c">torch · torchvision · torchaudio</text>
-  <text x="498" y="646" font-size="19.5" fill="#78909c">torchvision_npu</text>
+  <rect x="240" y="245" width="130" height="85" rx="4" fill="#ffffff" stroke="#2e7d32" stroke-width="0.75"/>
+  <rect x="240" y="245" width="130" height="16" rx="4" fill="#2e7d32"/>
+  <rect x="240" y="253" width="130" height="8" fill="#2e7d32"/>
+  <text x="305" y="256" text-anchor="middle" font-size="6.5" font-weight="600" fill="#ffffff">Layer 5 · cann-torch</text>
+  <text x="249" y="271" font-size="5.5" fill="#37474f">CANN Toolkit/NNAL (.run)</text>
+  <text x="249" y="281" font-size="5.5" fill="#37474f">CPU PyTorch + torch_npu</text>
+  <text x="249" y="291" font-size="5.5" fill="#37474f">torchvision_npu</text>
+  <text x="249" y="305" font-size="5" fill="#78909c">cann_common · torch_npu</text>
+  <text x="249" y="315" font-size="5" fill="#78909c">torch · torchvision · torchaudio</text>
+  <text x="249" y="323" font-size="5" fill="#78909c">torchvision_npu</text>
 
-  <!-- Arrow 5→6 -->
-  <path d="M740,575 L760,575" stroke="#2e7d32" stroke-width="2" marker-end="url(#arrowGreen)"/>
-  <defs><marker id="arrowGreen" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="#2e7d32"/></marker></defs>
+  <path d="M370,287.5 L380,287.5" stroke="#2e7d32" stroke-width="1" marker-end="url(#arrowGreen)"/>
 
-  <!-- Layer 6 -->
-  <rect x="762" y="490" width="260" height="170" rx="8" fill="#ffffff" stroke="#2e7d32" stroke-width="1.5"/>
-  <rect x="762" y="490" width="260" height="32" rx="8" fill="#2e7d32"/>
-  <rect x="762" y="506" width="260" height="16" fill="#2e7d32"/>
-  <text x="892" y="512" text-anchor="middle" font-size="25.3" font-weight="600" fill="#ffffff">Layer 6 · infer-deps</text>
-  <text x="780" y="542" font-size="21.5" fill="#37474f">vLLM · vLLM-Omni · diffusers</text>
-  <text x="780" y="562" font-size="21.5" fill="#37474f">torchcodec · yunchang</text>
-  <text x="780" y="582" font-size="21.5" fill="#37474f">audiotools · 分组包安装</text>
-  <text x="780" y="610" font-size="19.5" fill="#78909c">core · media · modeling</text>
-  <text x="780" y="628" font-size="19.5" fill="#78909c">data-tools · dev-tools</text>
-  <text x="780" y="646" font-size="19.5" fill="#78909c">alt exports (transformers, numpy)</text>
+  <rect x="381" y="245" width="130" height="85" rx="4" fill="#ffffff" stroke="#2e7d32" stroke-width="0.75"/>
+  <rect x="381" y="245" width="130" height="16" rx="4" fill="#2e7d32"/>
+  <rect x="381" y="253" width="130" height="8" fill="#2e7d32"/>
+  <text x="446" y="256" text-anchor="middle" font-size="6.5" font-weight="600" fill="#ffffff">Layer 6 · infer-deps</text>
+  <text x="390" y="271" font-size="5.5" fill="#37474f">vLLM · vLLM-Omni · diffusers</text>
+  <text x="390" y="281" font-size="5.5" fill="#37474f">torchcodec · yunchang</text>
+  <text x="390" y="291" font-size="5.5" fill="#37474f">audiotools · 分组包安装</text>
+  <text x="390" y="305" font-size="5" fill="#78909c">core · media · modeling</text>
+  <text x="390" y="315" font-size="5" fill="#78909c">data-tools · dev-tools</text>
+  <text x="390" y="323" font-size="5" fill="#78909c">alt exports (transformers, numpy)</text>
 
-  <!-- Arrow 6→7 -->
-  <path d="M1022,575 L1042,575" stroke="#2e7d32" stroke-width="2" marker-end="url(#arrowGreen)"/>
+  <path d="M511,287.5 L521,287.5" stroke="#2e7d32" stroke-width="1" marker-end="url(#arrowGreen)"/>
 
-  <!-- Layer 7 -->
-  <rect x="1044" y="490" width="266" height="170" rx="8" fill="#ffffff" stroke="#2e7d32" stroke-width="1.5"/>
-  <rect x="1044" y="490" width="266" height="32" rx="8" fill="#2e7d32"/>
-  <rect x="1044" y="506" width="266" height="16" fill="#2e7d32"/>
-  <text x="1177" y="512" text-anchor="middle" font-size="25.3" font-weight="600" fill="#ffffff">Layer 7 · infer-engines</text>
-  <text x="1062" y="542" font-size="21.5" fill="#37474f">MindSpeed · MindSpeed-MM</text>
-  <text x="1062" y="562" font-size="21.5" fill="#37474f">vLLM-Ascend · SGLang</text>
-  <text x="1062" y="582" font-size="21.5" fill="#37474f">triton-ascend · MindIE-SD</text>
-  <text x="1062" y="610" font-size="19.5" fill="#78909c">sgl-kernel-npu · memfabric</text>
-  <text x="1062" y="628" font-size="19.5" fill="#78909c">mooncake · onnxruntime-cann</text>
-  <text x="1062" y="646" font-size="19.5" fill="#78909c">MindStudio Jupyter · profiler</text>
+  <rect x="522" y="245" width="133" height="85" rx="4" fill="#ffffff" stroke="#2e7d32" stroke-width="0.75"/>
+  <rect x="522" y="245" width="133" height="16" rx="4" fill="#2e7d32"/>
+  <rect x="522" y="253" width="133" height="8" fill="#2e7d32"/>
+  <text x="588.5" y="256" text-anchor="middle" font-size="6.5" font-weight="600" fill="#ffffff">Layer 7 · infer-engines</text>
+  <text x="531" y="271" font-size="5.5" fill="#37474f">MindSpeed · MindSpeed-MM</text>
+  <text x="531" y="281" font-size="5.5" fill="#37474f">vLLM-Ascend · SGLang</text>
+  <text x="531" y="291" font-size="5.5" fill="#37474f">triton-ascend · MindIE-SD</text>
+  <text x="531" y="305" font-size="5" fill="#78909c">sgl-kernel-npu · memfabric</text>
+  <text x="531" y="315" font-size="5" fill="#78909c">mooncake · onnxruntime-cann</text>
+  <text x="531" y="323" font-size="5" fill="#78909c">MindStudio Jupyter · profiler</text>
 
-  <!-- Branch arrow from Layer 3 to Layer 5 -->
-  <path d="M230,636 L230,660 Q230,680 250,680 L460,680 Q480,680 480,660 L480,575" stroke="#2e7d32" stroke-width="2" stroke-dasharray="6,3" fill="none" marker-end="url(#arrowGreen)"/>
-  <text x="350" y="695" text-anchor="middle" font-size="21.5" fill="#2e7d32">NPU 链</text>
+  <path d="M115,318 L115,330 Q115,340 125,340 L230,340 Q240,340 240,330 L240,287.5" stroke="#2e7d32" stroke-width="1" stroke-dasharray="3,1.5" fill="none" marker-end="url(#arrowGreen)"/>
+  <text x="175" y="347.5" text-anchor="middle" font-size="5.5" fill="#2e7d32">NPU 链</text>
 
-  <!-- Device-specific Section (Layers 8-9) -->
-  <!-- A2 -->
-  <rect x="1390" y="140" width="180" height="260" rx="12" fill="#f3e5f5" stroke="#6a1b9a" stroke-width="2" filter="url(#shadow)"/>
-  <text x="1480" y="170" text-anchor="middle" font-size="31.2" font-weight="700" fill="#4a148c">A2 / 910B</text>
+  <rect x="695" y="70" width="90" height="130" rx="6" fill="#f3e5f5" stroke="#6a1b9a" stroke-width="1" filter="url(#shadow)"/>
+  <text x="740" y="85" text-anchor="middle" font-size="8" font-weight="700" fill="#4a148c">A2 / 910B</text>
 
-  <rect x="1400" y="185" width="160" height="90" rx="6" fill="#ffffff" stroke="#6a1b9a" stroke-width="1.2"/>
-  <rect x="1400" y="185" width="160" height="26" rx="6" fill="#6a1b9a"/>
-  <rect x="1400" y="198" width="160" height="13" fill="#6a1b9a"/>
-  <text x="1480" y="204" text-anchor="middle" font-size="23.4" font-weight="600" fill="#ffffff">L8 · device</text>
-  <text x="1414" y="232" font-size="19.5" fill="#37474f">910b-ops .run</text>
-  <text x="1414" y="250" font-size="19.5" fill="#37474f">CANN ops 安装</text>
-  <text x="1414" y="268" font-size="19.5" fill="#78909c">soc: ascend910b1</text>
+  <rect x="700" y="92.5" width="80" height="45" rx="3" fill="#ffffff" stroke="#6a1b9a" stroke-width="0.6"/>
+  <rect x="700" y="92.5" width="80" height="13" rx="3" fill="#6a1b9a"/>
+  <rect x="700" y="99" width="80" height="6.5" fill="#6a1b9a"/>
+  <text x="740" y="102" text-anchor="middle" font-size="6" font-weight="600" fill="#ffffff">L8 · device</text>
+  <text x="707" y="116" font-size="5" fill="#37474f">910b-ops .run</text>
+  <text x="707" y="125" font-size="5" fill="#37474f">CANN ops 安装</text>
+  <text x="707" y="134" font-size="5" fill="#78909c">soc: ascend910b1</text>
 
-  <rect x="1400" y="290" width="160" height="90" rx="6" fill="#eceff1" stroke="#78909c" stroke-width="1.2"/>
-  <rect x="1400" y="290" width="160" height="26" rx="6" fill="#546e7a"/>
-  <rect x="1400" y="303" width="160" height="13" fill="#546e7a"/>
-  <text x="1480" y="309" text-anchor="middle" font-size="23.4" font-weight="600" fill="#ffffff">L9 · release</text>
-  <text x="1414" y="337" font-size="19.5" fill="#37474f">workspace 克隆</text>
-  <text x="1414" y="355" font-size="19.5" fill="#37474f">latest.txt 补丁</text>
-  <text x="1414" y="373" font-size="19.5" fill="#78909c">→ ascend-a2-ubuntu</text>
+  <rect x="700" y="145" width="80" height="45" rx="3" fill="#eceff1" stroke="#78909c" stroke-width="0.6"/>
+  <rect x="700" y="145" width="80" height="13" rx="3" fill="#546e7a"/>
+  <rect x="700" y="151.5" width="80" height="6.5" fill="#546e7a"/>
+  <text x="740" y="154.5" text-anchor="middle" font-size="6" font-weight="600" fill="#ffffff">L9 · release</text>
+  <text x="707" y="168.5" font-size="5" fill="#37474f">workspace 克隆</text>
+  <text x="707" y="177.5" font-size="5" fill="#37474f">latest.txt 补丁</text>
+  <text x="707" y="186.5" font-size="5" fill="#78909c">→ ascend-a2-ubuntu</text>
 
-  <!-- A3 -->
-  <rect x="1390" y="420" width="180" height="260" rx="12" fill="#f3e5f5" stroke="#6a1b9a" stroke-width="2" filter="url(#shadow)"/>
-  <text x="1480" y="450" text-anchor="middle" font-size="31.2" font-weight="700" fill="#4a148c">A3 / 910_9391</text>
+  <rect x="695" y="210" width="90" height="130" rx="6" fill="#f3e5f5" stroke="#6a1b9a" stroke-width="1" filter="url(#shadow)"/>
+  <text x="740" y="225" text-anchor="middle" font-size="8" font-weight="700" fill="#4a148c">A3 / 910_9391</text>
 
-  <rect x="1400" y="465" width="160" height="90" rx="6" fill="#ffffff" stroke="#6a1b9a" stroke-width="1.2"/>
-  <rect x="1400" y="465" width="160" height="26" rx="6" fill="#6a1b9a"/>
-  <rect x="1400" y="478" width="160" height="13" fill="#6a1b9a"/>
-  <text x="1480" y="484" text-anchor="middle" font-size="23.4" font-weight="600" fill="#ffffff">L8 · device</text>
-  <text x="1414" y="512" font-size="19.5" fill="#37474f">A3-ops .run</text>
-  <text x="1414" y="530" font-size="19.5" fill="#37474f">CANN ops 安装</text>
-  <text x="1414" y="548" font-size="19.5" fill="#78909c">soc: ascend910_9391</text>
+  <rect x="700" y="232.5" width="80" height="45" rx="3" fill="#ffffff" stroke="#6a1b9a" stroke-width="0.6"/>
+  <rect x="700" y="232.5" width="80" height="13" rx="3" fill="#6a1b9a"/>
+  <rect x="700" y="239" width="80" height="6.5" fill="#6a1b9a"/>
+  <text x="740" y="242" text-anchor="middle" font-size="6" font-weight="600" fill="#ffffff">L8 · device</text>
+  <text x="707" y="256" font-size="5" fill="#37474f">A3-ops .run</text>
+  <text x="707" y="265" font-size="5" fill="#37474f">CANN ops 安装</text>
+  <text x="707" y="274" font-size="5" fill="#78909c">soc: ascend910_9391</text>
 
-  <rect x="1400" y="570" width="160" height="90" rx="6" fill="#eceff1" stroke="#78909c" stroke-width="1.2"/>
-  <rect x="1400" y="570" width="160" height="26" rx="6" fill="#546e7a"/>
-  <rect x="1400" y="583" width="160" height="13" fill="#546e7a"/>
-  <text x="1480" y="589" text-anchor="middle" font-size="23.4" font-weight="600" fill="#ffffff">L9 · release</text>
-  <text x="1414" y="617" font-size="19.5" fill="#37474f">workspace 克隆</text>
-  <text x="1414" y="635" font-size="19.5" fill="#37474f">latest.txt 补丁</text>
-  <text x="1414" y="653" font-size="19.5" fill="#78909c">→ ascend-a3-ubuntu</text>
+  <rect x="700" y="285" width="80" height="45" rx="3" fill="#eceff1" stroke="#78909c" stroke-width="0.6"/>
+  <rect x="700" y="285" width="80" height="13" rx="3" fill="#546e7a"/>
+  <rect x="700" y="291.5" width="80" height="6.5" fill="#546e7a"/>
+  <text x="740" y="294.5" text-anchor="middle" font-size="6" font-weight="600" fill="#ffffff">L9 · release</text>
+  <text x="707" y="308.5" font-size="5" fill="#37474f">workspace 克隆</text>
+  <text x="707" y="317.5" font-size="5" fill="#37474f">latest.txt 补丁</text>
+  <text x="707" y="326.5" font-size="5" fill="#78909c">→ ascend-a3-ubuntu</text>
 
-  <!-- A5 -->
-  <rect x="1600" y="280" width="180" height="260" rx="12" fill="#f3e5f5" stroke="#6a1b9a" stroke-width="2" filter="url(#shadow)"/>
-  <text x="1690" y="310" text-anchor="middle" font-size="31.2" font-weight="700" fill="#4a148c">A5 / 950</text>
+  <rect x="800" y="140" width="90" height="130" rx="6" fill="#f3e5f5" stroke="#6a1b9a" stroke-width="1" filter="url(#shadow)"/>
+  <text x="845" y="155" text-anchor="middle" font-size="8" font-weight="700" fill="#4a148c">A5 / 950</text>
 
-  <rect x="1610" y="325" width="160" height="90" rx="6" fill="#ffffff" stroke="#6a1b9a" stroke-width="1.2"/>
-  <rect x="1610" y="325" width="160" height="26" rx="6" fill="#6a1b9a"/>
-  <rect x="1610" y="338" width="160" height="13" fill="#6a1b9a"/>
-  <text x="1690" y="344" text-anchor="middle" font-size="23.4" font-weight="600" fill="#ffffff">L8 · device</text>
-  <text x="1624" y="372" font-size="19.5" fill="#37474f">950-ops .run</text>
-  <text x="1624" y="390" font-size="19.5" fill="#37474f">CANN ops 安装</text>
-  <text x="1624" y="408" font-size="19.5" fill="#78909c">soc: ascend950</text>
+  <rect x="805" y="162.5" width="80" height="45" rx="3" fill="#ffffff" stroke="#6a1b9a" stroke-width="0.6"/>
+  <rect x="805" y="162.5" width="80" height="13" rx="3" fill="#6a1b9a"/>
+  <rect x="805" y="169" width="80" height="6.5" fill="#6a1b9a"/>
+  <text x="845" y="172" text-anchor="middle" font-size="6" font-weight="600" fill="#ffffff">L8 · device</text>
+  <text x="812" y="186" font-size="5" fill="#37474f">950-ops .run</text>
+  <text x="812" y="195" font-size="5" fill="#37474f">CANN ops 安装</text>
+  <text x="812" y="204" font-size="5" fill="#78909c">soc: ascend950</text>
 
-  <rect x="1610" y="430" width="160" height="90" rx="6" fill="#eceff1" stroke="#78909c" stroke-width="1.2"/>
-  <rect x="1610" y="430" width="160" height="26" rx="6" fill="#546e7a"/>
-  <rect x="1610" y="443" width="160" height="13" fill="#546e7a"/>
-  <text x="1690" y="449" text-anchor="middle" font-size="23.4" font-weight="600" fill="#ffffff">L9 · release</text>
-  <text x="1624" y="477" font-size="19.5" fill="#37474f">workspace 克隆</text>
-  <text x="1624" y="495" font-size="19.5" fill="#37474f">latest.txt 补丁</text>
-  <text x="1624" y="513" font-size="19.5" fill="#78909c">→ ascend-a5-ubuntu</text>
+  <rect x="805" y="215" width="80" height="45" rx="3" fill="#eceff1" stroke="#78909c" stroke-width="0.6"/>
+  <rect x="805" y="215" width="80" height="13" rx="3" fill="#546e7a"/>
+  <rect x="805" y="221.5" width="80" height="6.5" fill="#546e7a"/>
+  <text x="845" y="224.5" text-anchor="middle" font-size="6" font-weight="600" fill="#ffffff">L9 · release</text>
+  <text x="812" y="238.5" font-size="5" fill="#37474f">workspace 克隆</text>
+  <text x="812" y="247.5" font-size="5" fill="#37474f">latest.txt 补丁</text>
+  <text x="812" y="256.5" font-size="5" fill="#78909c">→ ascend-a5-ubuntu</text>
 
-  <!-- Fan-out arrows from Layer 7 to devices -->
-  <path d="M1310,540 C1340,540 1360,300 1390,300" stroke="#6a1b9a" stroke-width="2" fill="none" marker-end="url(#arrowPurple)"/>
-  <path d="M1310,575 C1340,575 1360,550 1390,550" stroke="#6a1b9a" stroke-width="2" fill="none" marker-end="url(#arrowPurple)"/>
-  <path d="M1310,610 C1360,610 1560,610 1610,430" stroke="#6a1b9a" stroke-width="2" fill="none" marker-end="url(#arrowPurple)"/>
-  <defs><marker id="arrowPurple" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6" fill="#6a1b9a"/></marker></defs>
+  <path d="M655,270 C670,270 680,150 695,150" stroke="#6a1b9a" stroke-width="1" fill="none" marker-end="url(#arrowPurple)"/>
+  <path d="M655,287.5 C670,287.5 680,275 695,275" stroke="#6a1b9a" stroke-width="1" fill="none" marker-end="url(#arrowPurple)"/>
+  <path d="M655,305 C680,305 780,305 805,215" stroke="#6a1b9a" stroke-width="1" fill="none" marker-end="url(#arrowPurple)"/>
 
-  <!-- Dual-arch badge -->
-  <rect x="60" y="720" width="1680" height="60" rx="10" fill="#ffffff" stroke="#9e9e9e" stroke-width="1"/>
-  <text x="120" y="756" font-size="29.2" font-weight="600" fill="#0d47a1">双架构支持</text>
-  <text x="280" y="756" font-size="27.3" fill="#37474f">每层均构建 linux/amd64 + linux/arm64 双平台镜像，通过 docker buildx 多节点构建实现</text>
+  <rect x="30" y="360" width="840" height="30" rx="5" fill="#ffffff" stroke="#9e9e9e" stroke-width="0.5"/>
+  <text x="60" y="378" font-size="7.5" font-weight="600" fill="#0d47a1">双架构支持</text>
+  <text x="140" y="378" font-size="7" fill="#37474f">每层均构建 linux/amd64 + linux/arm64 双平台镜像，通过 docker buildx 多节点构建实现</text>
 
-  <!-- NPU target label -->
-  <rect x="60" y="800" width="1680" height="60" rx="10" fill="#ffffff" stroke="#9e9e9e" stroke-width="1"/>
-  <text x="120" y="836" font-size="29.2" font-weight="600" fill="#1b5e20">NPU 目标链</text>
-  <text x="280" y="836" font-size="27.3" fill="#37474f">1 → 2 → 3 → 5 → 6 → 7 → 8 → 9（Layer 4 为独立 GPU 分支，不在 NPU 链中）</text>
+  <rect x="30" y="400" width="840" height="30" rx="5" fill="#ffffff" stroke="#9e9e9e" stroke-width="0.5"/>
+  <text x="60" y="418" font-size="7.5" font-weight="600" fill="#1b5e20">NPU 目标链</text>
+  <text x="140" y="418" font-size="7" fill="#37474f">1 → 2 → 3 → 5 → 6 → 7 → 8 → 9（Layer 4 为独立 GPU 分支，不在 NPU 链中）</text>
 </svg>
