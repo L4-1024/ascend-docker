@@ -23,7 +23,7 @@
       <stop offset="0%" style="stop-color:#ECFDF5;stop-opacity:1"/>
       <stop offset="100%" style="stop-color:#D1FAE5;stop-opacity:1"/>
     </linearGradient>
-    <linearGradient id="deviceGrad" x1="0%" y1="0%" x2="0%" y2="100%">
+    <linearGradient id="releaseGrad" x1="0%" y1="0%" x2="0%" y2="100%">
       <stop offset="0%" style="stop-color:#F5F3FF;stop-opacity:1"/>
       <stop offset="100%" style="stop-color:#EDE9FE;stop-opacity:1"/>
     </linearGradient>
@@ -32,21 +32,19 @@
       .layerShared { fill: url(#sharedGrad); stroke: #3B82F6; stroke-width: 2; rx: 10; }
       .layerGpu { fill: url(#gpuGrad); stroke: #F59E0B; stroke-width: 2; rx: 10; }
       .layerNpu { fill: url(#npuGrad); stroke: #10B981; stroke-width: 2; rx: 10; }
-      .layerDevice { fill: url(#deviceGrad); stroke: #8B5CF6; stroke-width: 2; rx: 10; }
+      .layerRelease { fill: url(#releaseGrad); stroke: #8B5CF6; stroke-width: 2; rx: 10; }
       .layerTitle { font: 700 18px 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; fill: #1E293B; }
       .layerSubtitle { font: 400 13px 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; fill: #64748B; }
       .box { fill: #ffffff; stroke-width: 1.5; rx: 8; }
       .boxShared { stroke: #3B82F6; }
       .boxGpu { stroke: #F59E0B; }
       .boxNpu { stroke: #10B981; }
-      .boxDevice { stroke: #8B5CF6; }
+      .boxRelease { stroke: #8B5CF6; }
       .boxTitle { font: 600 15px 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; fill: #1E293B; }
       .boxDesc { font: 400 12px 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; fill: #475569; }
-      .boxTag { font: 600 11px monospace; fill: #6366F1; }
       .connLine { stroke: #4a5568; stroke-width: 2; fill: none; marker-end: url(#arrow); }
       .connLineGpu { stroke: #F59E0B; stroke-width: 2.5; fill: none; marker-end: url(#arrowGpu); }
       .connLineNpu { stroke: #10B981; stroke-width: 2.5; fill: none; marker-end: url(#arrowNpu); }
-      .connLabel { font: 500 12px 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; fill: #64748B; }
       .mainTitle { font: 700 24px 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; fill: #0F172A; }
       .mainSubtitle { font: 400 14px 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif; fill: #64748B; }
     </style>
@@ -58,97 +56,95 @@
   <text class="mainSubtitle" x="600" y="60" text-anchor="middle">GPU: 1→2→3→4→6→9 | NPU: 1→2→3→5→6→7→8→9</text>
 
   <!-- 共享基础层 (L1-L3) -->
-  <rect class="layerShared" x="40" y="80" width="280" height="250"/>
+  <rect class="layerShared" x="40" y="80" width="280" height="220"/>
   <text class="layerTitle" x="60" y="108">共享基础层</text>
-  <text class="layerSubtitle" x="140" y="108">L1-L3 (GPU/NPU)</text>
+  <text class="layerSubtitle" x="200" y="108">L1-L3 (GPU/NPU)</text>
 
-  <rect class="box boxShared" x="60" y="125" width="240" height="60"/>
-  <text class="boxTitle" x="80" y="150">Layer 1 · ubuntu</text>
-  <text class="boxDesc" x="80" y="170">OS · rustup · Node · uv</text>
+  <rect class="box boxShared" x="60" y="125" width="240" height="55"/>
+  <text class="boxTitle" x="80" y="148">Layer 1 · ubuntu</text>
+  <text class="boxDesc" x="80" y="168">OS · rustup · Node · uv</text>
 
-  <rect class="box boxShared" x="60" y="200" width="240" height="60"/>
-  <text class="boxTitle" x="80" y="225">Layer 2 · python-runtime</text>
-  <text class="boxDesc" x="80" y="245">Miniforge · CPU PyTorch</text>
+  <rect class="box boxShared" x="60" y="195" width="240" height="55"/>
+  <text class="boxTitle" x="80" y="218">Layer 2 · python-runtime</text>
+  <text class="boxDesc" x="80" y="238">Miniforge · CPU PyTorch</text>
 
-  <rect class="box boxShared" x="60" y="275" width="240" height="40"/>
-  <text class="boxTitle" x="80" y="300">Layer 3 · node-toolkit</text>
+  <rect class="box boxShared" x="60" y="265" width="240" height="25"/>
+  <text class="boxTitle" x="80" y="282">Layer 3 · node-toolkit</text>
 
   <!-- GPU 分支 (L4) -->
-  <rect class="layerGpu" x="360" y="150" width="280" height="120"/>
+  <rect class="layerGpu" x="360" y="150" width="280" height="100"/>
   <text class="layerTitle" x="380" y="178">GPU 分支</text>
-  <text class="layerSubtitle" x="440" y="178">Layer 4</text>
+  <text class="layerSubtitle" x="500" y="178">Layer 4</text>
 
-  <rect class="box boxGpu" x="380" y="195" width="240" height="60"/>
-  <text class="boxTitle" x="400" y="220">Layer 4 · nvidia-cuda-torch</text>
-  <text class="boxDesc" x="400" y="240">CUDA Toolkit · CUDA PyTorch</text>
+  <rect class="box boxGpu" x="380" y="195" width="240" height="45"/>
+  <text class="boxTitle" x="400" y="218">Layer 4 · nvidia-cuda-torch</text>
 
   <!-- NPU 分支 (L5) -->
-  <rect class="layerNpu" x="360" y="290" width="280" height="120"/>
-  <text class="layerTitle" x="380" y="318">NPU 分支</text>
-  <text class="layerSubtitle" x="440" y="318">Layer 5</text>
+  <rect class="layerNpu" x="360" y="270" width="280" height="100"/>
+  <text class="layerTitle" x="380" y="298">NPU 分支</text>
+  <text class="layerSubtitle" x="500" y="298">Layer 5</text>
 
-  <rect class="box boxNpu" x="380" y="335" width="240" height="60"/>
-  <text class="boxTitle" x="400" y="360">Layer 5 · cann-torch</text>
-  <text class="boxDesc" x="400" y="380">CANN · torch_npu</text>
+  <rect class="box boxNpu" x="380" y="315" width="240" height="45"/>
+  <text class="boxTitle" x="400" y="338">Layer 5 · cann-torch</text>
 
   <!-- 共享推理依赖层 (L6) -->
-  <rect class="layerShared" x="40" y="430" width="600" height="80"/>
-  <text class="layerTitle" x="60" y="458">共享推理依赖层</text>
-  <text class="layerSubtitle" x="160" y="458">Layer 6 (GPU/NPU 汇合)</text>
+  <rect class="layerShared" x="40" y="400" width="600" height="70"/>
+  <text class="layerTitle" x="60" y="428">共享推理依赖层</text>
+  <text class="layerSubtitle" x="280" y="428">Layer 6 (GPU/NPU 汇合)</text>
 
-  <rect class="box boxShared" x="60" y="475" width="560" height="25"/>
-  <text class="boxTitle" x="80" y="492">Layer 6 · infer-deps — vLLM · diffusers · torchcodec</text>
+  <rect class="box boxShared" x="60" y="445" width="560" height="18"/>
+  <text class="boxTitle" x="80" y="458">Layer 6 · infer-deps</text>
 
   <!-- NPU 专用推理引擎 (L7) -->
-  <rect class="layerNpu" x="40" y="530" width="600" height="80"/>
-  <text class="layerTitle" x="60" y="558">NPU 专用推理引擎</text>
-  <text class="layerSubtitle" x="160" y="558">Layer 7 (NPU Only)</text>
+  <rect class="layerNpu" x="40" y="490" width="600" height="70"/>
+  <text class="layerTitle" x="60" y="518">NPU 专用推理引擎</text>
+  <text class="layerSubtitle" x="280" y="518">Layer 7 (NPU Only)</text>
 
-  <rect class="box boxNpu" x="60" y="575" width="560" height="25"/>
-  <text class="boxTitle" x="80" y="592">Layer 7 · infer-engines — MindSpeed · SGLang · vLLM-Ascend</text>
+  <rect class="box boxNpu" x="60" y="535" width="560" height="18"/>
+  <text class="boxTitle" x="80" y="548">Layer 7 · infer-engines</text>
 
-  <!-- 设备专属层 (L8-L9) -->
-  <rect class="layerDevice" x="680" y="430" width="480" height="180"/>
-  <text class="layerTitle" x="700" y="458">设备专属层</text>
-  <text class="layerSubtitle" x="760" y="458">Layer 8-9 (A2/A3/A5)</text>
+  <!-- 设备专属层 (L8) -->
+  <rect class="layerNpu" x="40" y="580" width="600" height="70"/>
+  <text class="layerTitle" x="60" y="608">设备专属算子</text>
+  <text class="layerSubtitle" x="280" y="608">Layer 8 (A2/A3/A5)</text>
 
-  <rect class="box boxDevice" x="700" y="475" width="440" height="50"/>
-  <text class="boxTitle" x="720" y="500">Layer 8 · ascend-device — CANN 设备算子</text>
-  <text class="boxDesc" x="720" y="518">A2: 910b-ops · A3: A3-ops · A5: 950-ops</text>
+  <rect class="box boxNpu" x="60" y="625" width="560" height="18"/>
+  <text class="boxTitle" x="80" y="638">Layer 8 · ascend-device — CANN 设备算子</text>
 
-  <rect class="box boxDevice" x="700" y="540" width="440" height="50"/>
-  <text class="boxTitle" x="720" y="565">Layer 9 · ascend-release — workspace + 发布补丁</text>
-  <text class="boxDesc" x="720" y="583">→ ascend-{device}-ubuntu:{tag}</text>
+  <!-- 统一发布层 (L9) -->
+  <rect class="layerRelease" x="40" y="670" width="1120" height="80"/>
+  <text class="layerTitle" x="60" y="698">统一发布层</text>
+  <text class="layerSubtitle" x="280" y="698">Layer 9 (GPU/NPU)</text>
 
-  <!-- GPU 路径连线 (橙色) -->
-  <line class="connLineGpu" x1="180" y1="185" x2="180" y2="200"/>
-  <line class="connLineGpu" x1="180" y1="260" x2="180" y2="275"/>
-  <line class="connLineGpu" x1="300" y1="295" x2="360" y2="210"/>
-  <line class="connLineGpu" x1="500" y1="255" x2="500" y2="430"/>
-  <line class="connLineGpu" x1="500" y1="510" x2="700" y2="565"/>
+  <rect class="box boxRelease" x="60" y="715" width="1080" height="25"/>
+  <text class="boxTitle" x="80" y="732">Layer 9 · ascend-release — workspace + 发布补丁 → ascend-{device}-ubuntu:{tag}</text>
 
-  <!-- NPU 路径连线 (绿色) -->
-  <line class="connLineNpu" x1="180" y1="185" x2="180" y2="200"/>
-  <line class="connLineNpu" x1="180" y1="260" x2="180" y2="275"/>
-  <line class="connLineNpu" x1="300" y1="315" x2="360" y2="350"/>
-  <line class="connLineNpu" x1="500" y1="395" x2="500" y2="430"/>
-  <line class="connLineNpu" x1="340" y1="510" x2="340" y2="530"/>
-  <line class="connLineNpu" x1="640" y1="592" x2="680" y2="500"/>
+  <!-- GPU 路径连线 -->
+  <line class="connLineGpu" x1="180" y1="180" x2="180" y2="195"/>
+  <line class="connLineGpu" x1="180" y1="250" x2="180" y2="265"/>
+  <path class="connLineGpu" d="M 300 290 Q 330 290 360 217"/>
+  <line class="connLineGpu" x1="500" y1="240" x2="500" y2="400"/>
+  <line class="connLineGpu" x1="500" y1="470" x2="500" y2="670"/>
+
+  <!-- NPU 路径连线 -->
+  <line class="connLineNpu" x1="180" y1="180" x2="180" y2="195"/>
+  <line class="connLineNpu" x1="180" y1="250" x2="180" y2="265"/>
+  <path class="connLineNpu" d="M 300 290 Q 330 290 360 337"/>
+  <line class="connLineNpu" x1="500" y1="360" x2="500" y2="400"/>
+  <line class="connLineNpu" x1="340" y1="470" x2="340" y2="490"/>
+  <line class="connLineNpu" x1="340" y1="560" x2="340" y2="580"/>
+  <line class="connLineNpu" x1="340" y1="650" x2="340" y2="670"/>
 
   <!-- 路径标签 -->
-  <text x="320" y="240" font-size="11" font-weight="600" fill="#F59E0B">GPU</text>
-  <text x="320" y="340" font-size="11" font-weight="600" fill="#10B981">NPU</text>
+  <text x="315" y="255" font-size="11" font-weight="600" fill="#F59E0B">GPU</text>
+  <text x="315" y="325" font-size="11" font-weight="600" fill="#10B981">NPU</text>
 
   <!-- 底部说明 -->
-  <rect x="40" y="640" width="1120" height="60" rx="8" fill="#F9FAFB" stroke="#E5E7EB" stroke-width="1"/>
-  <text x="60" y="668" font-size="14" font-weight="600" fill="#F59E0B">GPU 目标链</text>
-  <text x="180" y="668" font-size="13" fill="#475569">1 → 2 → 3 → 4 → 6 → 9（CUDA 分支，跳过 NPU 专用层 5/7/8）</text>
+  <rect x="40" y="770" width="1120" height="50" rx="8" fill="#F9FAFB" stroke="#E5E7EB" stroke-width="1"/>
+  <text x="60" y="798" font-size="13" font-weight="600" fill="#F59E0B">GPU 目标链</text>
+  <text x="170" y="798" font-size="12" fill="#475569">1 → 2 → 3 → 4 → 6 → 9</text>
 
-  <rect x="40" y="715" width="1120" height="60" rx="8" fill="#F9FAFB" stroke="#E5E7EB" stroke-width="1"/>
-  <text x="60" y="743" font-size="14" font-weight="600" fill="#10B981">NPU 目标链</text>
-  <text x="180" y="743" font-size="13" fill="#475569">1 → 2 → 3 → 5 → 6 → 7 → 8 → 9（昇腾设备完整链路，支持 A2/A3/A5）</text>
-
-  <rect x="40" y="790" width="1120" height="60" rx="8" fill="#F9FAFB" stroke="#E5E7EB" stroke-width="1"/>
-  <text x="60" y="818" font-size="14" font-weight="600" fill="#3B82F6">双架构支持</text>
-  <text x="180" y="818" font-size="13" fill="#475569">每层均构建 linux/amd64 + linux/arm64 双平台镜像，通过 docker buildx 多节点构建实现</text>
+  <rect x="40" y="830" width="1120" height="50" rx="8" fill="#F9FAFB" stroke="#E5E7EB" stroke-width="1"/>
+  <text x="60" y="858" font-size="13" font-weight="600" fill="#10B981">NPU 目标链</text>
+  <text x="170" y="858" font-size="12" fill="#475569">1 → 2 → 3 → 5 → 6 → 7 → 8 → 9</text>
 </svg>
