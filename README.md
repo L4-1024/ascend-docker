@@ -102,8 +102,8 @@ docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.2
 
 | 路径 | 层级链路 | 说明 |
 |------|----------|------|
-| **NPU 路径** | 1 → 2 → 3 → 5 → 6 → 7 → 8 → 9 | 昇腾设备完整链路，支持 A2/A3/A5 |
-| **GPU 路径** | 1 → 2 → 3 → 4 → 6 → 9 | CUDA 分支，跳过 NPU 专用层 5/7/8 |
+| **NPU 路径** | 1 → 2 → 3 → 5 → 6 → 7 → 8 → 9-ascend-release | 昇腾设备完整链路，支持 A2/A3/A5 |
+| **GPU 路径** | 1 → 2 → 3 → 4 → 6 → 9-nvidia-release | CUDA 分支，跳过 NPU 专用层 5/7/8 |
 
 **核心设计原则**：
 
@@ -251,7 +251,7 @@ cd ascend-docker
 | 6 | `6-infer-deps.dockerfile` | `diffusers`, `torchcodec`, `audiotools`, `yunchang`, `vllm`, `vllm_omni` |
 | 7 | `7-ascend-infer-engines.dockerfile` | `mindstudio_jupyter`, `triton_ascend`, `mindie_sd`, `mindspeed`, `mindspeed_mm`, `sgl_kernel_npu`, `sglang`, `vllm_ascend`, `memfabric_zbal`, `mindstudio_service_profiler`, `mooncake`, `onnxruntime_cann` |
 | 8 | `8-ascend-device.dockerfile` | `cann_device_ops` |
-| 9 | `9-ascend-release.dockerfile` | 无 |
+| 9 | `9-ascend-release.dockerfile` / `9-nvidia-release.dockerfile` | 无 |
 
 ## 目录结构
 

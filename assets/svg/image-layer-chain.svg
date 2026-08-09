@@ -111,13 +111,18 @@
   <rect class="box boxNpu" x="60" y="625" width="560" height="18"/>
   <text class="boxTitle" x="80" y="638">Layer 8 · ascend-device — CANN 设备算子</text>
 
-  <!-- 统一发布层 (L9) -->
-  <rect class="layerRelease" x="40" y="670" width="1120" height="80"/>
-  <text class="layerTitle" x="60" y="698">统一发布层</text>
-  <text class="layerSubtitle" x="280" y="698">Layer 9 (GPU/NPU)</text>
+  <!-- 发布层 (L9) - 区分 GPU 和 NPU -->
+  <rect class="layerRelease" x="40" y="670" width="560" height="110"/>
+  <text class="layerTitle" x="60" y="698">发布层</text>
+  <text class="layerSubtitle" x="160" y="698">Layer 9 (GPU/NPU 分叉)</text>
 
-  <rect class="box boxRelease" x="60" y="715" width="1080" height="25"/>
-  <text class="boxTitle" x="80" y="732">Layer 9 · ascend-release — workspace + 发布补丁 → ascend-{device}-ubuntu:{tag}</text>
+  <rect class="box boxGpu" x="60" y="715" width="260" height="50"/>
+  <text class="boxTitle" x="80" y="735">9-nvidia-release</text>
+  <text class="boxDesc" x="80" y="753">GPU 发布补丁</text>
+
+  <rect class="box boxNpu" x="340" y="715" width="260" height="50"/>
+  <text class="boxTitle" x="360" y="735">9-ascend-release</text>
+  <text class="boxDesc" x="360" y="753">NPU 发布补丁</text>
 
   <!-- GPU 路径连线 -->
   <line class="connLineGpu" x1="180" y1="180" x2="180" y2="195"/>
@@ -125,6 +130,7 @@
   <path class="connLineGpu" d="M 300 290 Q 330 290 360 217"/>
   <line class="connLineGpu" x1="500" y1="240" x2="500" y2="400"/>
   <line class="connLineGpu" x1="500" y1="470" x2="500" y2="670"/>
+  <line class="connLineGpu" x1="500" y1="740" x2="320" y2="740"/>
 
   <!-- NPU 路径连线 -->
   <line class="connLineNpu" x1="180" y1="180" x2="180" y2="195"/>
@@ -134,17 +140,18 @@
   <line class="connLineNpu" x1="340" y1="470" x2="340" y2="490"/>
   <line class="connLineNpu" x1="340" y1="560" x2="340" y2="580"/>
   <line class="connLineNpu" x1="340" y1="650" x2="340" y2="670"/>
+  <line class="connLineNpu" x1="340" y1="740" x2="470" y2="740"/>
 
   <!-- 路径标签 -->
   <text x="315" y="255" font-size="11" font-weight="600" fill="#F59E0B">GPU</text>
   <text x="315" y="325" font-size="11" font-weight="600" fill="#10B981">NPU</text>
 
   <!-- 底部说明 -->
-  <rect x="40" y="770" width="1120" height="50" rx="8" fill="#F9FAFB" stroke="#E5E7EB" stroke-width="1"/>
-  <text x="60" y="798" font-size="13" font-weight="600" fill="#F59E0B">GPU 目标链</text>
-  <text x="170" y="798" font-size="12" fill="#475569">1 → 2 → 3 → 4 → 6 → 9</text>
+  <rect x="40" y="800" width="1120" height="40" rx="8" fill="#F9FAFB" stroke="#E5E7EB" stroke-width="1"/>
+  <text x="60" y="825" font-size="13" font-weight="600" fill="#F59E0B">GPU 目标链</text>
+  <text x="170" y="825" font-size="12" fill="#475569">1 → 2 → 3 → 4 → 6 → 9-nvidia-release</text>
 
-  <rect x="40" y="830" width="1120" height="50" rx="8" fill="#F9FAFB" stroke="#E5E7EB" stroke-width="1"/>
-  <text x="60" y="858" font-size="13" font-weight="600" fill="#10B981">NPU 目标链</text>
-  <text x="170" y="858" font-size="12" fill="#475569">1 → 2 → 3 → 5 → 6 → 7 → 8 → 9</text>
+  <rect x="40" y="850" width="1120" height="40" rx="8" fill="#F9FAFB" stroke="#E5E7EB" stroke-width="1"/>
+  <text x="60" y="875" font-size="13" font-weight="600" fill="#10B981">NPU 目标链</text>
+  <text x="170" y="875" font-size="12" fill="#475569">1 → 2 → 3 → 5 → 6 → 7 → 8 → 9-ascend-release</text>
 </svg>
