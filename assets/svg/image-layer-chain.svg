@@ -57,19 +57,19 @@
   <rect class="box boxShared" x="60" y="125" width="240" height="100"/>
   <text class="boxTitle" x="80" y="150">Layer 1 · ubuntu</text>
   <text class="boxDesc" x="80" y="170">Ubuntu 24.04 基础包</text>
-  <text class="boxDesc" x="80" y="188">rustup · Node.js · uv/uvx</text>
+  <text class="boxDesc" x="80" y="188">rustup · Node.js · uv</text>
   <text class="boxDesc" x="80" y="206">start.sh 入口</text>
 
   <rect class="box boxShared" x="60" y="240" width="240" height="100"/>
   <text class="boxTitle" x="80" y="265">Layer 2 · python-runtime</text>
-  <text class="boxDesc" x="80" y="285">Miniforge / conda / mamba</text>
-  <text class="boxDesc" x="80" y="303">uv/pip 配置 · CPU PyTorch 索引</text>
+  <text class="boxDesc" x="80" y="285">Miniforge / conda</text>
+  <text class="boxDesc" x="80" y="303">uv/pip · CPU PyTorch 索引</text>
   <text class="boxDesc" x="80" y="321">Python 环境引导</text>
 
   <rect class="box boxShared" x="60" y="355" width="240" height="100"/>
   <text class="boxTitle" x="80" y="380">Layer 3 · node-toolkit</text>
-  <text class="boxDesc" x="80" y="400">wstunnel · pm2 · Codex</text>
-  <text class="boxDesc" x="80" y="418">Claude Code · OpenCode</text>
+  <text class="boxDesc" x="80" y="400">wstunnel · pm2</text>
+  <text class="boxDesc" x="80" y="418">Codex · Claude Code</text>
   <text class="boxDesc" x="80" y="436">Agent CLI 工具链</text>
 
   <!-- GPU 分支 -->
@@ -81,33 +81,33 @@
   <text class="boxTitle" x="400" y="150">Layer 4 · nvidia-cuda-torch</text>
   <text class="boxDesc" x="400" y="170">CUDA Toolkit</text>
   <text class="boxDesc" x="400" y="188">CUDA PyTorch 安装</text>
-  <text class="boxDesc" x="400" y="206">torchvision_cuda · torchaudio_cuda</text>
+  <text class="boxDesc" x="400" y="206">torchvision/torchaudio_cuda</text>
 
   <!-- NPU 共享层 -->
   <rect class="layerNpu" x="360" y="280" width="520" height="200"/>
   <text class="layerTitle" x="380" y="308">NPU 共享层</text>
   <text class="layerSubtitle" x="460" y="308">NPU Shared (A2/A3/A5)</text>
 
-  <rect class="box boxNpu" x="380" y="325" width="150" height="130"/>
+  <rect class="box boxNpu" x="380" y="325" width="160" height="130"/>
   <text class="boxTitle" x="400" y="350">Layer 5</text>
   <text class="boxTitle" x="400" y="370">cann-torch</text>
   <text class="boxDesc" x="400" y="390">CANN Toolkit/NNAL</text>
   <text class="boxDesc" x="400" y="408">CPU PyTorch + torch_npu</text>
   <text class="boxDesc" x="400" y="426">torchvision_npu</text>
 
-  <rect class="box boxNpu" x="545" y="325" width="150" height="130"/>
-  <text class="boxTitle" x="565" y="350">Layer 6</text>
-  <text class="boxTitle" x="565" y="370">infer-deps</text>
-  <text class="boxDesc" x="565" y="390">vLLM · diffusers</text>
-  <text class="boxDesc" x="565" y="408">torchcodec · yunchang</text>
-  <text class="boxDesc" x="565" y="426">audiotools · 分组包</text>
+  <rect class="box boxNpu" x="555" y="325" width="160" height="130"/>
+  <text class="boxTitle" x="575" y="350">Layer 6</text>
+  <text class="boxTitle" x="575" y="370">infer-deps</text>
+  <text class="boxDesc" x="575" y="390">vLLM · diffusers</text>
+  <text class="boxDesc" x="575" y="408">torchcodec · yunchang</text>
+  <text class="boxDesc" x="575" y="426">audiotools · 分组包</text>
 
-  <rect class="box boxNpu" x="710" y="325" width="150" height="130"/>
-  <text class="boxTitle" x="730" y="350">Layer 7</text>
-  <text class="boxTitle" x="730" y="370">infer-engines</text>
-  <text class="boxDesc" x="730" y="390">MindSpeed · SGLang</text>
-  <text class="boxDesc" x="730" y="408">vLLM-Ascend · triton</text>
-  <text class="boxDesc" x="730" y="426">MindIE · memfabric</text>
+  <rect class="box boxNpu" x="730" y="325" width="130" height="130"/>
+  <text class="boxTitle" x="750" y="350">Layer 7</text>
+  <text class="boxTitle" x="750" y="370">infer-engines</text>
+  <text class="boxDesc" x="750" y="390">MindSpeed</text>
+  <text class="boxDesc" x="750" y="408">SGLang · vLLM</text>
+  <text class="boxDesc" x="750" y="426">triton · MindIE</text>
 
   <!-- 设备专属层 -->
   <rect class="layerDevice" x="920" y="80" width="240" height="400"/>
@@ -139,8 +139,8 @@
   <text class="connLabel" x="330" y="170">GPU</text>
   <line class="connLine" x1="320" y1="405" x2="360" y2="405"/>
   <text class="connLabel" x="330" y="395">NPU</text>
-  <line class="connLine" x1="530" y1="390" x2="545" y2="390"/>
-  <line class="connLine" x1="695" y1="390" x2="710" y2="390"/>
+  <line class="connLine" x1="540" y1="390" x2="555" y2="390"/>
+  <line class="connLine" x1="715" y1="390" x2="730" y2="390"/>
   <line class="connLine" x1="860" y1="390" x2="920" y2="390"/>
 
   <!-- 底部说明 -->

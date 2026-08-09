@@ -49,8 +49,8 @@
 
   <rect class="box boxCache" x="60" y="145" width="320" height="80"/>
   <text class="boxTitle" x="80" y="170"> 二进制包下载</text>
-  <text class="boxDesc" x="80" y="190">CANN .run · Miniforge · torch_npu wheel</text>
-  <text class="boxDesc" x="80" y="208">uv/rustup/Node · CPU PyTorch</text>
+  <text class="boxDesc" x="80" y="190">CANN .run · Miniforge</text>
+  <text class="boxDesc" x="80" y="208">torch_npu · uv/rustup/Node</text>
 
   <rect class="box boxCache" x="60" y="240" width="320" height="80"/>
   <text class="boxTitle" x="80" y="265">🔨 源码 wheel 预构建</text>
@@ -59,16 +59,16 @@
 
   <rect class="box boxCache" x="60" y="335" width="320" height="80"/>
   <text class="boxTitle" x="80" y="360">️ 重型源码构建</text>
-  <text class="boxDesc" x="80" y="380">MindSpeed · SGLang · vLLM-Ascend</text>
-  <text class="boxDesc" x="80" y="398">sgl-kernel-npu · MindIE-SD</text>
+  <text class="boxDesc" x="80" y="380">MindSpeed · SGLang</text>
+  <text class="boxDesc" x="80" y="398">vLLM-Ascend · sgl-kernel-npu</text>
 
   <rect class="box boxCache" x="60" y="430" width="320" height="80"/>
   <text class="boxTitle" x="80" y="455"> 版本元数据驱动</text>
-  <text class="boxDesc" x="80" y="475">config/layers/&lt;layer&gt;/download/meta.json</text>
+  <text class="boxDesc" x="80" y="475">config/layers/&lt;layer&gt;/meta.json</text>
   <text class="boxDesc" x="80" y="493">build/meta.json</text>
 
   <rect class="box boxCache" x="60" y="525" width="320" height="60"/>
-  <text class="boxTitle" x="80" y="550">输出 → cache/&lt;artifact&gt;/&lt;version&gt;/&lt;arch&gt;/</text>
+  <text class="boxTitle" x="80" y="550">输出 → cache/&lt;artifact&gt;/&lt;arch&gt;/</text>
 
   <!-- Phase 2: Staging -->
   <rect class="phaseStage" x="420" y="80" width="360" height="520"/>
@@ -77,25 +77,25 @@
 
   <rect class="box boxStage" x="440" y="145" width="320" height="80"/>
   <text class="boxTitle" x="460" y="170">🔗 Hardlink 装配</text>
-  <text class="boxDesc" x="460" y="190">从 cache/ hardlink 到 stage/ 目录</text>
+  <text class="boxDesc" x="460" y="190">从 cache/ hardlink 到 stage/</text>
   <text class="boxDesc" x="460" y="208">零拷贝，按层组装</text>
 
   <rect class="box boxStage" x="440" y="240" width="320" height="160"/>
   <text class="boxTitle" x="460" y="265">📂 各层装配内容</text>
   <text class="boxDesc" x="460" y="285">1-ubuntu: uv · rustup · nodejs</text>
-  <text class="boxDesc" x="460" y="303">5-cann-torch: CANN .run · torch_npu</text>
-  <text class="boxDesc" x="460" y="321">6-infer-deps: torchcodec · diffusers</text>
-  <text class="boxDesc" x="460" y="339">7-infer-engines: MindSpeed · SGLang</text>
-  <text class="boxDesc" x="460" y="357">8-device: 设备 CANN ops .run</text>
-  <text class="boxDesc" x="460" y="375">9-release: workspace · latest.txt</text>
+  <text class="boxDesc" x="460" y="303">5-cann-torch: CANN · torch_npu</text>
+  <text class="boxDesc" x="460" y="321">6-infer-deps: torchcodec</text>
+  <text class="boxDesc" x="460" y="339">7-infer-engines: MindSpeed</text>
+  <text class="boxDesc" x="460" y="357">8-device: 设备 CANN ops</text>
+  <text class="boxDesc" x="460" y="375">9-release: workspace</text>
 
   <rect class="box boxStage" x="440" y="415" width="320" height="80"/>
   <text class="boxTitle" x="460" y="440">🎯 解耦 Docker 构建上下文</text>
-  <text class="boxDesc" x="460" y="460">Docker 不再直接访问 cache/ 原始布局</text>
-  <text class="boxDesc" x="460" y="478">支持 per-layer artifact 版本追溯</text>
+  <text class="boxDesc" x="460" y="460">Docker 不再直接访问 cache/</text>
+  <text class="boxDesc" x="460" y="478">支持 per-layer 版本追溯</text>
 
   <rect class="box boxStage" x="440" y="510" width="320" height="75"/>
-  <text class="boxTitle" x="460" y="535">输出 → stage/${BUILD_VERSION}/&lt;layer&gt;/&lt;arch&gt;/</text>
+  <text class="boxTitle" x="460" y="535">输出 → stage/&lt;version&gt;/&lt;layer&gt;/</text>
 
   <!-- Phase 3: Docker Build -->
   <rect class="phaseDocker" x="800" y="80" width="360" height="520"/>
@@ -104,12 +104,12 @@
 
   <rect class="box boxDocker" x="820" y="145" width="320" height="80"/>
   <text class="boxTitle" x="840" y="170">📋 COPY 本地装配</text>
-  <text class="boxDesc" x="840" y="190">Dockerfile 通过 COPY stage/... 消费</text>
-  <text class="boxDesc" x="840" y="208">已装配文件，确定性安装</text>
+  <text class="boxDesc" x="840" y="190">Dockerfile COPY stage/...</text>
+  <text class="boxDesc" x="840" y="208">确定性安装，无网络依赖</text>
 
   <rect class="box boxDocker" x="820" y="240" width="320" height="80"/>
   <text class="boxTitle" x="840" y="265"> 禁止重型网络操作</text>
-  <text class="boxDesc" x="840" y="285">不重复 git clone / wget / 源码构建</text>
+  <text class="boxDesc" x="840" y="285">不重复 git clone / wget</text>
   <text class="boxDesc" x="840" y="303">已有 cache 复用</text>
 
   <rect class="box boxDocker" x="820" y="335" width="320" height="80"/>
@@ -123,7 +123,7 @@
   <text class="boxDesc" x="840" y="493">BuildKit cache ref</text>
 
   <rect class="box boxDocker" x="820" y="525" width="320" height="60"/>
-  <text class="boxTitle" x="840" y="550">发布 → swr.cn-north-4.myhuaweicloud.com</text>
+  <text class="boxTitle" x="840" y="550">发布 → swr 镜像仓库</text>
 
   <!-- 连接线 -->
   <line class="connLine" x1="400" y1="340" x2="420" y2="340"/>
