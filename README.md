@@ -88,16 +88,17 @@ docker pull --platform=linux/amd64 swr.cn-north-4.myhuaweicloud.com/ascend-sact/
 - **统一构建**：层 1-7 在 A2/A3/A5 间完全共享，仅层 8（设备算子）按设备分别构建，最大化复用、最小化维护成本
 - **快速适配**：新增设备型号时，只需添加层 8 的设备算子配置，无需重建整个镜像栈
 
-## 支持的环境
+## 支持的软件栈
 
-本项目提供三个主要 conda 环境和一组 Agent 工具能力，分别对应不同场景：
+镜像提供统一的 Python 环境（mamba base），预装完整的昇腾软件栈，覆盖训练、推理、智能体等多种场景：
 
-| 环境 | 场景 | 关键软件 |
-|------|------|----------|
-| `ascend-torch` | 原生 PyTorch 场景 | PyTorch, CANN |
-| `ascend-mind` | 昇腾自研训练框架 | MindSpeed, MindIE |
-| `ascend-infer` | 昇腾大模型推理 | vLLM, SGLang |
-| Agent 工具 | 智能体应用场景 | Codex, OMX, OpenCode, Claude Code |
+| 软件类别 | 关键组件 | 说明 |
+|----------|----------|------|
+| 基础框架 | PyTorch, CANN, torch_npu | 原生 PyTorch 昇腾适配 |
+| 训练加速 | MindSpeed, MindSpeed-MM | 分布式训练、多模态训练 |
+| 推理引擎 | vLLM, SGLang, MindIE | 大模型高性能推理 |
+| 多模态处理 | diffusers, torchcodec | 图像/视频生成与处理 |
+| Agent 工具 | Codex, Claude Code, OpenCode | 智能体开发工具链 |
 
 ### 架构层次
 
