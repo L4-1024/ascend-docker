@@ -56,25 +56,25 @@
   <text class="mainSubtitle" x="700" y="65" text-anchor="middle">GPU: 1→2→3→4→6→9-nvidia | NPU: 1→2→3→5→6→7→8→9-ascend</text>
 
   <!-- 共享基础层 (L1-L3) - 左侧垂直排列 -->
-  <rect class="layerShared" x="50" y="90" width="280" height="260"/>
+  <rect class="layerShared" x="50" y="90" width="280" height="280"/>
   <text class="layerTitle" x="70" y="120">共享基础层</text>
-  <text class="layerSubtitle" x="190" y="120">L1-L3</text>
+  <text class="layerSubtitle" x="200" y="120">L1-L3</text>
 
-  <rect class="box boxShared" x="70" y="140" width="240" height="65"/>
-  <text class="boxTitle" x="90" y="168">Layer 1 · ubuntu</text>
-  <text class="boxDesc" x="90" y="190">OS · rustup · Node · uv</text>
+  <rect class="box boxShared" x="70" y="140" width="240" height="70"/>
+  <text class="boxTitle" x="90" y="170">Layer 1 · ubuntu</text>
+  <text class="boxDesc" x="90" y="195">OS · rustup · Node · uv</text>
 
-  <rect class="box boxShared" x="70" y="220" width="240" height="65"/>
-  <text class="boxTitle" x="90" y="248">Layer 2 · python-runtime</text>
-  <text class="boxDesc" x="90" y="270">Miniforge · CPU PyTorch</text>
+  <rect class="box boxShared" x="70" y="225" width="240" height="70"/>
+  <text class="boxTitle" x="90" y="255">Layer 2 · python-runtime</text>
+  <text class="boxDesc" x="90" y="280">Miniforge · CPU PyTorch</text>
 
-  <rect class="box boxShared" x="70" y="300" width="240" height="40"/>
-  <text class="boxTitle" x="90" y="325">Layer 3 · node-toolkit</text>
+  <rect class="box boxShared" x="70" y="310" width="240" height="45"/>
+  <text class="boxTitle" x="90" y="337">Layer 3 · node-toolkit</text>
 
   <!-- GPU 分支 (L4) - 中上 -->
   <rect class="layerGpu" x="380" y="110" width="280" height="100"/>
   <text class="layerTitle" x="400" y="140">GPU 分支</text>
-  <text class="layerSubtitle" x="500" y="140">Layer 4</text>
+  <text class="layerSubtitle" x="510" y="140">Layer 4</text>
 
   <rect class="box boxGpu" x="400" y="155" width="240" height="45"/>
   <text class="boxTitle" x="420" y="182">Layer 4 · nvidia-cuda-torch</text>
@@ -82,7 +82,7 @@
   <!-- NPU 分支 (L5) - 中下 -->
   <rect class="layerNpu" x="380" y="230" width="280" height="100"/>
   <text class="layerTitle" x="400" y="260">NPU 分支</text>
-  <text class="layerSubtitle" x="500" y="260">Layer 5</text>
+  <text class="layerSubtitle" x="510" y="260">Layer 5</text>
 
   <rect class="box boxNpu" x="400" y="275" width="240" height="45"/>
   <text class="boxTitle" x="420" y="302">Layer 5 · cann-torch</text>
@@ -90,7 +90,7 @@
   <!-- 共享推理依赖层 (L6) - 中间汇合 -->
   <rect class="layerShared" x="380" y="360" width="280" height="90"/>
   <text class="layerTitle" x="400" y="390">共享推理依赖</text>
-  <text class="layerSubtitle" x="500" y="390">Layer 6</text>
+  <text class="layerSubtitle" x="520" y="390">Layer 6</text>
 
   <rect class="box boxShared" x="400" y="410" width="240" height="30"/>
   <text class="boxTitle" x="420" y="430">Layer 6 · infer-deps</text>
@@ -98,7 +98,7 @@
   <!-- NPU 专用推理引擎 (L7) - 左下 -->
   <rect class="layerNpu" x="50" y="480" width="280" height="90"/>
   <text class="layerTitle" x="70" y="510">NPU 推理引擎</text>
-  <text class="layerSubtitle" x="170" y="510">Layer 7</text>
+  <text class="layerSubtitle" x="190" y="510">Layer 7</text>
 
   <rect class="box boxNpu" x="70" y="530" width="240" height="30"/>
   <text class="boxTitle" x="90" y="550">Layer 7 · infer-engines</text>
@@ -106,7 +106,7 @@
   <!-- 设备专属层 (L8) - 左下 -->
   <rect class="layerNpu" x="50" y="590" width="280" height="90"/>
   <text class="layerTitle" x="70" y="620">设备专属算子</text>
-  <text class="layerSubtitle" x="170" y="620">Layer 8</text>
+  <text class="layerSubtitle" x="190" y="620">Layer 8</text>
 
   <rect class="box boxNpu" x="70" y="640" width="240" height="30"/>
   <text class="boxTitle" x="90" y="660">Layer 8 · ascend-device</text>
@@ -114,7 +114,7 @@
   <!-- 发布层 (L9) - 右侧 -->
   <rect class="layerRelease" x="720" y="360" width="630" height="320"/>
   <text class="layerTitle" x="740" y="390">发布层</text>
-  <text class="layerSubtitle" x="820" y="390">Layer 9</text>
+  <text class="layerSubtitle" x="830" y="390">Layer 9</text>
 
   <!-- NPU 发布在上 -->
   <rect class="box boxNpu" x="740" y="415" width="590" height="100"/>
@@ -128,24 +128,24 @@
   <text class="boxDesc" x="760" y="592">GPU 发布补丁</text>
   <text class="boxDesc" x="760" y="615">→ ascend-gpu-ubuntu</text>
 
-  <!-- 共享基础层连线 (灰色) -->
-  <line class="connLineShared" x1="190" y1="205" x2="190" y2="220"/>
-  <line class="connLineShared" x1="190" y1="285" x2="190" y2="300"/>
+  <!-- 共享基础层连线 (灰色) - L1→L2→L3 -->
+  <line class="connLineShared" x1="190" y1="210" x2="190" y2="225"/>
+  <line class="connLineShared" x1="190" y1="295" x2="190" y2="310"/>
 
   <!-- L3 分叉到 L4 和 L5 (弯曲箭头) -->
-  <path class="connLineGpu" d="M 310 320 Q 345 320 380 210"/>
-  <path class="connLineNpu" d="M 310 320 Q 345 320 380 298"/>
+  <path class="connLineGpu" d="M 310 332 Q 345 332 380 205"/>
+  <path class="connLineNpu" d="M 310 332 Q 345 332 380 298"/>
 
-  <!-- GPU 路径: L4→L6 (从 L4 底部右侧向下弯曲到 L6 顶部右侧) -->
+  <!-- GPU 路径: L4→L6 (从 L4 底部右侧向下到 L6 顶部右侧) -->
   <path class="connLineGpu" d="M 580 200 Q 580 280 580 360"/>
 
-  <!-- NPU 路径: L5→L6 (从 L5 顶部左侧向上弯曲到 L6 顶部左侧) -->
-  <path class="connLineNpu" d="M 460 275 Q 460 318 460 360"/>
+  <!-- NPU 路径: L5→L6 (从 L5 顶部中间向上到 L6 底部中间) -->
+  <path class="connLineNpu" d="M 520 275 Q 520 318 520 360"/>
 
   <!-- NPU 路径继续: L6→L7 (弯曲向左下) -->
   <path class="connLineNpu" d="M 400 425 Q 280 425 190 480"/>
 
-  <!-- NPU 路径: L7→L8 (垂直向下) -->
+  <!-- NPU 路径: L7→L8 (垂直向下，从 L7 底部到 L8 顶部) -->
   <line class="connLineNpu" x1="190" y1="570" x2="190" y2="590"/>
 
   <!-- GPU 路径: L6→L9-nvidia (弯曲向右下) -->
