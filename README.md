@@ -101,52 +101,13 @@ docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.2
   <img src="assets/svg/image-layer-chain.svg" alt="镜像分层架构" width="90%"/>
 </p>
 
-```mermaid
-flowchart TB
-    subgraph Base["基座层（GPU/NPU 共享）"]
-        L1["1-ubuntu<br/>OS · 工具链 · uv · rustup · nodejs"]
-        L2["2-python-runtime<br/>Miniforge · Python 3.13"]
-        L3["3-node-toolkit<br/>Agent 工具链 · wstunnel · pm2"]
-    end
-
-    subgraph InferDeps["推理依赖层（GPU/NPU 共享）"]
-        L6["6-infer-deps<br/>vllm · vllm-omni · diffusers · torchcodec"]
-    end
-
-    subgraph Fork["设备后端分叉"]
-        L5["5-ascend-cann-torch<br/>CANN + torch_npu<br/>（NPU 路径）"]
-        L4["4-nvidia-cuda-torch<br/>CUDA + PyTorch CUDA<br/>（GPU 路径）"]
-    end
-
-    subgraph NPUOnly["NPU 专用层"]
-        L7["7-ascend-infer-engines<br/>SGLang · vllm-ascend · MindSpeed · MindIE · triton-ascend"]
-        L8["8-ascend-device<br/>CANN 设备算子<br/>A2 / A3 / A5"]
-        L9N["9-ascend-release<br/>workspace + 发布补丁"]
-    end
-
-    subgraph GPUOnly["GPU 专用层"]
-        L9G["9-nvidia-release<br/>GPU 发布"]
-    end
-
-    L1 --> L2 --> L3 --> L6
-    L6 --> L5
-    L6 --> L4
-    L5 --> L7 --> L8 --> L9N
-    L4 -.->|跳过 7/8| L9G
-    
-    style Base fill:#f5f5f5,stroke:#9e9e9e
-    style InferDeps fill:#f5f5f5,stroke:#9e9e9e
-    style Fork fill:#fff3e0,stroke:#ef6c00
-    style NPUOnly fill:#e3f2fd,stroke:#1565c0
-    style GPUOnly fill:#e8f5e9,stroke:#2e7d32
-```
 
 **镜像链说明**：
 
 | 路径 | 层级链路 | 说明 |
 |------|----------|------|
 | **NPU 路径** | 1 → 2 → 3 → 6 → 5 → 7 → 8 → 9 | 昇腾设备完整链路，支持 A2/A3/A5 |
-| **GPU 路径** | 1 → 2 → 3 → 6 → 4 → 9 | CUDA 分支，跳过 NPU 专用层 7/8 |
+| **GPU 路径** | 1 → 2 → 3 → 6 → 4 → 9 | CUDA 分支，跳过 NPU 专用层 5/7/8 |
 
 **核心设计原则**：
 
