@@ -23,31 +23,31 @@
 ### 拉取当前版本镜像
 
 ```bash
-tag=v4.1
+tag=v4.2
 
 # A2 设备镜像
 docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:${tag}
 
-# A3 设备镜像
-docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:${tag}
+# A3 设备镜像（v4.2 暂未发布，如需请联系）
+# docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:${tag}
 
-# A5 设备镜像
-docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a5-ubuntu:${tag}
+# A5 设备镜像（v4.2 暂未发布，如需请联系）
+# docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a5-ubuntu:${tag}
 ```
 
 **预期输出：**
 ```
-v4.1: Pulling from ascend-sact/ascend-a2-ubuntu
-Status: Image is up to date for swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.1
+v4.2: Pulling from ascend-sact/ascend-a2-ubuntu
+Status: Image is up to date for swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.2
 ```
 
 ### 指定版本
 
 ```bash
 # 替换 v4.1 为实际版本号
-docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.1
-docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:v4.1
-docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a5-ubuntu:v4.1
+docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.2
+docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:v4.2
+docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a5-ubuntu:v4.2
 ```
 
 ### 指定架构
@@ -60,7 +60,7 @@ docker pull --platform=linux/arm64 swr.cn-north-4.myhuaweicloud.com/ascend-sact/
 docker pull --platform=linux/amd64 swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:${tag}
 ```
 
-> 默认构建只发布版本标签，例如 `v4.1`；需要移动 `latest` 时显式执行 `./build.sh release`。完整版本列表请查看 [supported-image](supported-image.md)。
+> 默认构建只发布版本标签，例如 `v4.2`；需要移动 `latest` 时显式执行 `./build.sh release`。完整版本列表请查看 [supported-image](supported-image.md)。
 
 ## 项目简介
 
@@ -260,49 +260,48 @@ cd ascend-docker
 
 ```
 ascend-docker/
-├── build.sh                    # 构建入口脚本
-├── config/                     # 配置文件
-│   ├── layers/                # 镜像层定义
-│   │   ├── common.json        # common 共享层
-│   │   ├── gpu.json           # GPU/CUDA 分支层
-│   │   └── npu.json           # NPU/Ascend 分支层
-│   ├── manifests/             # 构建清单
-│   │   ├── architecture.json  # 通用架构映射
-│   │   └── devices.json       # NPU 设备元数据
-│   └── artifacts/             # 本地下载和源码产物缓存元数据
-│       ├── global-config.json
-│       ├── 1-ubuntu/
-│       │   ├── download.json
-│       │   ├── build.json
-│       │   ├── download/
-│       │   └── build/
-│       ├── ...
-│       ├── 9-ascend-device/
-│       ├── 7-python-npu/
-│       └── 10-ascend-latest/
-├── dockerfiles/               # Dockerfile
+├── build.sh                       # 构建入口脚本
+├── cache.sh                       # 缓存管理入口
+├── stage.sh                       # 阶段化装配入口
+├── config/                        # 配置文件
+│   ├── global-config.json         # 全局版本配置
+│   ├── layers/                    # 镜像层定义
+│   │   ├── layers-common.json     # 共享层（1-3）
+│   │   ├── layers-gpu.json        # GPU/CUDA 分支层（4）
+│   │   ├── layers-npu.json        # NPU/Ascend 分支层（5-9）
+│   │   ├── 1-ubuntu/              # 各层软件清单和元数据
+│   │   ├── 2-python-runtime/
+│   │   ├── 3-node-toolkit/
+│   │   ├── 4-nvidia-cuda-torch/
+│   │   ├── 5-ascend-cann-torch/
+│   │   ├── 6-infer-deps/
+│   │   ├── 7-ascend-infer-engines/
+│   │   ├── 8-ascend-device/
+│   │   └── 9-ascend-release/
+│   ├── manifests/                 # 构建清单
+│   │   ├── architecture.json      # 通用架构映射
+│   │   └── devices.json           # NPU 设备元数据
+│   └── secrets/                   # 密钥配置
+├── dockerfiles/                   # Dockerfile（9 层）
 │   ├── 1-ubuntu.dockerfile
-│   ├── 2-python.dockerfile
-│   ├── 4-cuda-torch.dockerfile
-│   ├── 4-cuda-torch.dockerfile
-│   ├── 5-cann-torch.dockerfile
-│   ├── 3-node.dockerfile
-│   ├── 6-python-base.dockerfile
-│   ├── 7-python-npu.dockerfile
-│   ├── 8-git-source.dockerfile
-│   ├── 9-ascend-device.dockerfile
-
-│   └── 10-ascend-latest.dockerfile
-├── build_system/              # 镜像构建与软件缓存业务代码
-│   ├── cli/                  # CLI 入口和目标调度
-│   ├── core/                 # BuildContext 等核心上下文
-│   ├── config/               # 配置加载、校验和管理
-│   ├── artifacts/            # 软件缓存、下载和源码 wheel 预构建
-│   ├── planning/             # 依赖图、镜像命名和 buildx 命令规划
-│   └── execution/            # Docker 构建执行、多设备和并行调度
-├── config/requirements/       # 按镜像层划分的 Python 依赖配置
-├── test/                      # 测试用例
-└── assets/                    # 资源文件
+│   ├── 2-python-runtime.dockerfile
+│   ├── 3-node-toolkit.dockerfile
+│   ├── 4-nvidia-cuda-torch.dockerfile
+│   ├── 5-ascend-cann-torch.dockerfile
+│   ├── 6-infer-deps.dockerfile
+│   ├── 7-ascend-infer-engines.dockerfile
+│   ├── 8-ascend-device.dockerfile
+│   └── 9-ascend-release.dockerfile
+├── build_system/                  # 镜像构建与软件缓存业务代码
+│   ├── cli/                       # CLI 入口和目标调度
+│   ├── core/                      # BuildContext 等核心上下文
+│   ├── config/                    # 配置加载、校验和管理
+│   ├── artifacts/                 # 软件缓存、下载和源码 wheel 预构建
+│   ├── planning/                  # 依赖图、镜像命名和 buildx 命令规划
+│   ├── execution/                 # Docker 构建执行、多设备和并行调度
+│   └── stage/                     # 阶段化装配逻辑
+├── test/                          # 测试用例
+└── assets/                        # 资源文件
 ```
 
 ## 容器使用
