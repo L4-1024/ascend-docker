@@ -105,6 +105,25 @@ def artifact_cache_exists(name, artifact, cpu_arch, device="a2"):
     return True
 
 
+def artifact_cache_size(name, artifact, cpu_arch, device="a2"):
+    """Return total file size in bytes for cached artifacts, or None if not cached."""
+    import glob as glob_module
+
+    patterns = artifact_cache_content(name, artifact, cpu_arch, device)
+    if not patterns:
+        return None
+
+    total_size = 0
+    for pattern in patterns:
+        matched_files = glob_module.glob(pattern)
+        if not matched_files:
+            return None
+        for file_path in matched_files:
+            if os.path.isfile(file_path):
+                total_size += os.path.getsize(file_path)
+    return total_size
+
+
 def artifact_cache_version(artifact):
     """Return resolved version string for one artifact."""
     return artifact_version(artifact)

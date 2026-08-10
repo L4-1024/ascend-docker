@@ -7,6 +7,7 @@ import json
 
 from build_system.artifacts.env import resolve_env_var, resolve_metadata_env
 from build_system.artifacts.paths import (
+    artifact_cache_size,
     artifact_cache_dir,
     artifact_cache_exists,
     artifact_cache_version,
@@ -285,6 +286,7 @@ def list_prepare_artifacts(index, target_arch=None, device="a2"):
     """Return cache-plan rows for all prepare artifacts declared by one layer."""
     from build_system.config.loader import load_config_data
     from build_system.artifacts.paths import (
+    artifact_cache_size,
     artifact_cache_version,
         container_arch_path,
         container_to_cpu_arch,
@@ -317,6 +319,13 @@ def list_prepare_artifacts(index, target_arch=None, device="a2"):
             method = art.get("method", "")
             kind = method if method else ("download" if step in DOWNLOAD_ARTIFACTS else "build")
             
+            # Calculate cache size if cached
+            cached_status = artifact_cache_exists(step, art, cpu_arch, row_device)
+            cache_size = None
+            if cached_status:
+                from build_system.artifacts.paths import artifact_cache_size
+                cache_size = artifact_cache_size(step, art, cpu_arch, row_device)
+            
             rows.append({
                 "layer": int(layer["index"]),
                 "layer_name": layer.get("name", ""),
@@ -330,6 +339,7 @@ def list_prepare_artifacts(index, target_arch=None, device="a2"):
                 "device": row_device,
                 "cache_dir": artifact_cache_dir(step, art, cpu_arch, row_device),
                 "cache_content": artifact_cache_content(step, art, cpu_arch, row_device),
-                "cached": artifact_cache_exists(step, art, cpu_arch, row_device),
+                "cached": cached_status,
+                "cache_size": cache_size,
             })
     return rows

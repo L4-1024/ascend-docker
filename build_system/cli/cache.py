@@ -88,9 +88,23 @@ def main():
             print("no cache artifacts")
             return
 
-        headers = ["layer", "artifact", "kind", "cache_reuse", "arch", "device", "version", "cached", "cache_content"]
+        headers = ["layer", "artifact", "kind", "cache_reuse", "arch", "device", "version", "cached", "size"]
         table = []
         for row in rows:
+            # Format file size
+            size_str = "-"
+            if row.get("cache_size") is not None:
+                size_bytes = row["cache_size"]
+                # Format size in human-readable format
+                if size_bytes < 1024:
+                    size_str = f"{size_bytes}B"
+                elif size_bytes < 1024 * 1024:
+                    size_str = f"{size_bytes / 1024:.1f}KB"
+                elif size_bytes < 1024 * 1024 * 1024:
+                    size_str = f"{size_bytes / (1024 * 1024):.1f}MB"
+                else:
+                    size_str = f"{size_bytes / (1024 * 1024 * 1024):.2f}GB"
+            
             table.append([
                 f"{row['layer']}-{row['layer_name']}",
                 row["artifact"],
@@ -100,7 +114,7 @@ def main():
                 row["device"] if row["cache_reuse"] == "device_bound" else "-",
                 row["version"],
                 "unknown" if row["cached"] is None else ("yes" if row["cached"] else "no"),
-                row["cache_content"],
+                size_str,
             ])
         widths = [
             max(len(str(item)) for item in [header] + [r[idx] for r in table])

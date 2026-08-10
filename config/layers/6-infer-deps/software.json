@@ -74,7 +74,7 @@
         ]
     },
     "vllm_omni": {
-        "version": "${VLLM_OMNI_VERSION:-v0.26.0}",
+        "version": "${VLLM_OMNI_VERSION:-v0.24.0}",
         "method": "build",
         "cache_reuse": "project_bound",
         "description": "vLLM Omni",

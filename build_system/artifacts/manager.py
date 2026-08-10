@@ -25,6 +25,7 @@ __all__ = [
     "layer_artifact_build_args",
     "layer_artifact_report_rows",
     "list_prepare_artifacts",
+    "artifact_cache_size",
     "load_layer_software_index",
     "prepare_build_dependencies",
     "prepare_steps_for_layer",
@@ -35,7 +36,8 @@ __all__ = [
 ]
 
 from build_system.artifacts.env import resolve_env_var  # noqa: F401
-from build_system.artifacts.metadata import (  # noqa: F401
+from build_system.artifacts.metadata import (
+    artifact_cache_size,  # noqa: F401
     CACHE_REUSE_MODES,
     DEFAULT_SOURCE_ARTIFACT_BASE_IMAGE,
     DOWNLOAD_ARTIFACT_METHODS,
