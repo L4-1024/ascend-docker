@@ -6,6 +6,19 @@ PYTHON="/opt/mamba/bin/python"
 
 echo "=== Layer 10: Testing latest patches ==="
 
+# Source CANN environment before any Python imports
+if [ -f "/usr/local/Ascend/ascend-toolkit/set_env.sh" ]; then
+    set +u
+    source /usr/local/Ascend/ascend-toolkit/set_env.sh
+    set -u
+fi
+
+if [ -f "/usr/local/Ascend/nnal/atb/set_env.sh" ]; then
+    set +u
+    source /usr/local/Ascend/nnal/atb/set_env.sh
+    set -u
+fi
+
 # pip check
 echo "--- pip check ---"
 $PYTHON -m pip check 2>&1 | head -10 || true

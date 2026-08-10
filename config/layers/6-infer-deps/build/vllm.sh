@@ -6,12 +6,12 @@ python -m pip install --no-cache-dir "setuptools-scm>=8.0" "cmake>=3.26.1" ninja
 # Downgrade setuptools to satisfy vllm's build-system.requires (<81.0.0)
 python -m pip install --no-cache-dir 'setuptools<81.0.0,>=77.0.3'
 
-# vllm v0.24.0 requires torch==2.13.0 as a build dependency. The source-artifact
+# vllm v0.24.0 requires torch==2.13.0+cpu as a build dependency. The source-artifact
 # base image (ascend-a2-ubuntu:v4.2) may carry a different torch version.
 # Install torch 2.13.0 from the prepared CPU wheel cache if available, or from PyPI CPU index.
 if ! python -c "import torch; assert torch.__version__.startswith('2.13.0')" 2>/dev/null; then
-    python -m pip install --no-cache-dir torch==2.13.0 --index-url https://download.pytorch.org/whl/cpu/ || \
-    python -m pip install --no-cache-dir torch>=2.13.0 --index-url https://download.pytorch.org/whl/cpu/
+    python -m pip install --no-cache-dir torch==2.13.0+cpu --index-url https://download.pytorch.org/whl/cpu/ || \
+    python -m pip install --no-cache-dir torch>=2.13.0+cpu --index-url https://download.pytorch.org/whl/cpu/
 fi
 
 # Completely remove build-system.requires section to avoid version conflicts

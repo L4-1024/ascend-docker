@@ -6,6 +6,20 @@ set -euo pipefail
 
 echo "=== Layer 5: Testing CANN + NPU PyTorch ==="
 
+# Source CANN environment before any Python imports
+# This ensures libhccl.so and other CANN libraries can find their dependencies
+if [ -f "/usr/local/Ascend/ascend-toolkit/set_env.sh" ]; then
+    set +u
+    source /usr/local/Ascend/ascend-toolkit/set_env.sh
+    set -u
+fi
+
+if [ -f "/usr/local/Ascend/nnal/atb/set_env.sh" ]; then
+    set +u
+    source /usr/local/Ascend/nnal/atb/set_env.sh
+    set -u
+fi
+
 # CANN toolkit
 if [ -d "/usr/local/Ascend/ascend-toolkit/latest" ]; then
     echo "✅ CANN toolkit installed"

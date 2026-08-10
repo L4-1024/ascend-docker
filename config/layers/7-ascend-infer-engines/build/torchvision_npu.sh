@@ -35,10 +35,10 @@ done
 # Install torch_npu from cache
 if [ -n "${torchvision_wheel}" ]; then
     echo "Installing torchvision from cached wheel..."
-    python -m pip install --no-cache-dir --force-reinstall torch==2.13.0 "${torchvision_wheel}" PyYAML "${torch_npu_wheel}" --index-url https://download.pytorch.org/whl/cpu/ --extra-index-url https://pypi.org/simple
+    python -m pip install --no-cache-dir --force-reinstall torch==2.13.0+cpu "${torchvision_wheel}" PyYAML "${torch_npu_wheel}" --index-url https://download.pytorch.org/whl/cpu/ --extra-index-url https://pypi.org/simple
 else
     echo "Installing from network..."
-    python -m pip install --no-cache-dir --force-reinstall torch==2.13.0 torchvision==${SOURCE_ARTIFACT_VERSION} PyYAML "${torch_npu_wheel}" --index-url https://download.pytorch.org/whl/cpu/ --extra-index-url https://pypi.org/simple
+    python -m pip install --no-cache-dir --force-reinstall torch==2.13.0+cpu torchvision==${SOURCE_ARTIFACT_VERSION} PyYAML "${torch_npu_wheel}" --index-url https://download.pytorch.org/whl/cpu/ --extra-index-url https://pypi.org/simple
 fi
 
 cd "${SOURCE_DIR}"
