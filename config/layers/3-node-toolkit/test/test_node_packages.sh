@@ -15,7 +15,6 @@ SOFTWARE=(
     "@anthropic-ai/claude-code|claude"
     "@musistudio/claude-code-router|ccr"
     "opencode-ai|opencode"
-    "opencode-cron|opencode-cron"
 )
 
 # 全局 node_modules 根目录（包真正落盘的位置）
