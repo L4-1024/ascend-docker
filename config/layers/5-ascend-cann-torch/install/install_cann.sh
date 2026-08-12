@@ -23,16 +23,16 @@ install_run "${STAGE_DIR}/Ascend-cann-toolkit_${CANN_VERSION}_linux-${TARGETARCH
 ln -s /usr/local/Ascend/cann-${CANN_VERSION} /usr/local/Ascend/cann
 
 # 创建 libhccl.so 符号链接（某些 CANN 版本只有 libhcomm.so）
-if [ "${TARGETARCH}" = "amd64" ]; then
-    CANN_ARCH_DIR="x86_64-linux"
-else
-    CANN_ARCH_DIR="aarch64-linux"
-fi
-cann_lib_dir="/usr/local/Ascend/cann-${CANN_VERSION}/${CANN_ARCH_DIR}/lib64"
-if [ ! -e "${cann_lib_dir}/libhccl.so" ] && [ -e "${cann_lib_dir}/libhcomm.so" ]; then
-    ln -s libhcomm.so "${cann_lib_dir}/libhccl.so"
-    echo "Created symlink: ${cann_lib_dir}/libhccl.so -> libhcomm.so"
-fi
+# if [ "${TARGETARCH}" = "amd64" ]; then
+#     CANN_ARCH_DIR="x86_64-linux"
+# else
+#     CANN_ARCH_DIR="aarch64-linux"
+# fi
+# cann_lib_dir="/usr/local/Ascend/cann-${CANN_VERSION}/${CANN_ARCH_DIR}/lib64"
+# if [ ! -e "${cann_lib_dir}/libhccl.so" ] && [ -e "${cann_lib_dir}/libhcomm.so" ]; then
+#     ln -s libhcomm.so "${cann_lib_dir}/libhccl.so"
+#     echo "Created symlink: ${cann_lib_dir}/libhccl.so -> libhcomm.so"
+# fi
 
 # 设置环境变量以便 NNAL 安装检测 ATB
 export ASCEND_TOOLKIT_HOME=/usr/local/Ascend/ascend-toolkit/latest
