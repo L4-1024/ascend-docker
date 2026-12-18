@@ -51,7 +51,7 @@ python_speech_features
 hear21passt
 
 # PyAV FFmpeg bindings for audio/video container decoding.
-av==16.1.0
+av==16.0.1
 
 # OpenCLIP vision-language model utilities.
 open_clip_torch==3.2.0
@@ -62,12 +62,18 @@ open_clip_torch==3.2.0
 opencv-python-headless==4.13.0.92
 
 # Image read/write helpers used by media pipelines.
-imageio==2.37.2
+imageio==2.38.1
 
 # Bundled FFmpeg integration for imageio video operations.
-imageio-ffmpeg==0.6.0
+imageio-ffmpeg==0.5.1
 
 # Text normalization helper used by CLIP-style text preprocessing.
 ftfy
+
+# Descript Audio Codec and audio/video training dependencies (aligned with NPU training env).
+descript-audio-codec==1.0.0
+alias-free-torch==0.0.6
+scikit-video==1.1.11
+sox==1.5.0
 
 # Video decoding codec bridge used by PyTorch media pipelines.

@@ -1,8 +1,8 @@
 {
-    "source_artifact_build_base": "swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-cann-torch:${SOURCE_ARTIFACT_BUILD_BASE_VERSION:-v4.3}",
+    "source_artifact_build_base": "swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-cann-torch:${SOURCE_ARTIFACT_BUILD_BASE_VERSION:-v4.9}",
     "image_coordinates": {
         "global_tag": {
-            "version": "${GLOBAL_TAG:-v4.3}",
+            "version": "${GLOBAL_TAG:-v4.9}",
             "description": "Global image tag"
         },
         "ubuntu": {

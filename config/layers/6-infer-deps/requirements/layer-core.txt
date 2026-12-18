@@ -5,34 +5,34 @@
 transformers==5.14.1
 
 # Fast tokenizer implementation aligned with Transformers.
-tokenizers==0.23.1
+tokenizers==0.22.2
 
 # Hugging Face runtime helper for device placement and distributed execution.
-accelerate==1.14.0
+accelerate==1.12.0
 
 # Parameter-efficient fine-tuning utilities for model adaptation (LoRA, etc).
-peft==0.20.0
+peft==0.18.0
 
 # Transformer reinforcement learning/fine-tuning library (SFT/RLHF/DPO).
 trl
 
 # Tensor shape rearrangement utility common in transformer/diffusion models.
-einops==0.8.2
+einops==0.8.1
 
 # SentencePiece tokenizer support for multilingual LLM/tokenizer stacks.
-sentencepiece==0.2.2
+sentencepiece==0.2.1
 
 # Hierarchical config system used by training and model pipelines.
-omegaconf==2.3.1
+omegaconf==2.3.0
 
 # Progress bar utility used by training/evaluation loops.
-tqdm==4.70.0
+tqdm==4.68.4
 
 # Safe tensor serialization format for model weights (used by transformers).
 safetensors
 
 # Hugging Face Hub client for model/dataset download and upload.
-huggingface-hub
+huggingface-hub==1.24.0
 
 # Type-based CLI and config generation from Python type annotations (used by training scripts).
 tyro==1.0.15

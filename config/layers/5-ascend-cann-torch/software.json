@@ -1,7 +1,7 @@
 {
   "_comment": "Layer 5 CANN-Torch 软件清单",
   "cann_common": {
-    "version": "${CANN_VERSION:-9.1.0}",
+    "version": "${CANN_VERSION:-9.2.5}",
     "method": "download",
     "cache_reuse": "arch_bound",
     "description": "CANN toolkit + NNAL",
@@ -16,14 +16,14 @@
     ]
   },
   "torch_npu": {
-    "version": "${TORCH_NPU_VERSION:-2.13.0rc1}",
+    "version": "${TORCH_NPU_VERSION:-2.13.0+gitbcea4fa}",
     "method": "download",
     "cache_reuse": "arch_bound",
     "description": "PyTorch NPU 扩展（预编译 wheel）",
     "homepage": "https://gitcode.com/Ascend/pytorch",
     "version_source": {
       "type": "manual",
-      "note": "从 gitcode releases 下载预编译 wheel，版本 2.13.0rc1"
+      "note": "基于 NPU 训练环境预编译 wheel (torch_npu-2.13.0+gitbcea4fa-cp313-cp313-linux_x86_64.whl)，已导入本地缓存"
     },
     "output_files": [
       "torch_npu-*.whl"

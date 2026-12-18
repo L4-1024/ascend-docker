@@ -35,6 +35,7 @@ packages = [
     'arctic_inference',
     'quart',
     'sglang',
+    'sglang_omni',
     'sgl_kernel_npu',
     'deep_ep',
     'mindiesd',

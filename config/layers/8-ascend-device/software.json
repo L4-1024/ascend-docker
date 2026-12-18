@@ -1,7 +1,7 @@
 {
   "_comment": "Layer 9 Ascend-Device 软件清单",
   "cann_device_ops": {
-    "version": "${CANN_VERSION:-9.1.0}",
+    "version": "${CANN_VERSION:-9.2.5}",
     "method": "download",
     "cache_reuse": "device_bound",
     "description": "CANN 设备特定算子",

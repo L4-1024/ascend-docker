@@ -29,7 +29,7 @@ python "${SCRIPT_DIR}/patch_requirements.py" requirements.txt \
     skip torchaudio \
     skip torch-npu \
     skip triton-ascend \
-    replace memfabric_hybrid "memfabric-zbal==1.1.4" \
+    replace memfabric_hybrid "memfabric-zbal==1.3.1" \
     skip memcache_hybrid \
     skip transformers
 

@@ -10,11 +10,21 @@
   },
   "triton_ascend": {
     "method": "url",
-    "version": "${TRITON_ASCEND_VERSION:-3.2.1}",
+    "version": "${TRITON_ASCEND_VERSION:-3.6.0}",
     "cache_reuse": "arch_bound",
     "download_script": "7-ascend-infer-engines/download/triton_ascend.sh",
     "source": {
       "url_template": "https://mirrors.huaweicloud.com/ascend/repos/pypi/triton-ascend/triton_ascend-{version}-cp313-cp313-manylinux_2_27_{cpu_arch}.manylinux_2_28_{cpu_arch}.whl"
+    }
+  },
+  "sglang_omni": {
+    "method": "url",
+    "version": "${SGLANG_OMNI_VERSION:-0.3.0}",
+    "cache_reuse": "project_bound",
+    "download_script": "7-ascend-infer-engines/download/sglang_omni.sh",
+    "source": {
+      "base_url": "${PYPI_SIMPLE_BASE_URL:-https://mirrors.huaweicloud.com/repository/pypi/simple}",
+      "url_template": "{download_base_url}/sglang-omni/"
     }
   }
 }

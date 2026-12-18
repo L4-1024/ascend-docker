@@ -41,10 +41,22 @@ mmengine==0.10.7
 ray
 
 # PyTorch SPMD distributed training type definitions for tensor/distributed parallel.
-spmd_types==0.2.3
+spmd_types==0.2.2
 
 # Distributed training optimization framework for large-scale model training.
 deepspeed==0.16.9
 
 # Pydantic-style data validation with NumPy array support.
 numpydantic==1.6.9
+
+# TorchTitan NPU distributed training framework (aligned with NPU training env).
+torchtitan-npu==0.2.2.post1
+
+# PyTorch architecture optimization / quantization library (CPU wheel from PyTorch index).
+torchao==0.17.0+cpu
+
+# PyTorch data loading utilities used by training pipelines.
+torchdata==0.11.0
+
+# FlashAttention-3 forward kernel helper used by multimodal training workflows.
+fa3-fwd==0.0.3

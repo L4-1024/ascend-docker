@@ -1,7 +1,7 @@
 {
     "_comment": "Layer 6 Python-Base 软件清单",
     "diffusers": {
-        "version": "${DIFFUSERS_VERSION:-0.39.0}",
+        "version": "${DIFFUSERS_VERSION:-0.43.0}",
         "method": "download",
         "cache_reuse": "project_bound",
         "description": "Hugging Face Diffusion 模型库",
@@ -30,7 +30,7 @@
         ]
     },
     "torchcodec": {
-        "version": "${TORCHCODEC_VERSION:-0.11.1}",
+        "version": "${TORCHCODEC_VERSION:-0.17.0}",
         "method": "download",
         "cache_reuse": "arch_bound",
         "description": "PyTorch 视频解码",
@@ -59,7 +59,7 @@
         ]
     },
     "vllm": {
-        "version": "${VLLM_VERSION:-v0.24.0}",
+        "version": "${VLLM_VERSION:-v0.30.0}",
         "method": "build",
         "cache_reuse": "project_bound",
         "description": "vLLM 推理引擎",
@@ -74,7 +74,7 @@
         ]
     },
     "vllm_omni": {
-        "version": "${VLLM_OMNI_VERSION:-v0.24.0}",
+        "version": "${VLLM_OMNI_VERSION:-v0.30.0}",
         "method": "build",
         "cache_reuse": "project_bound",
         "description": "vLLM Omni",

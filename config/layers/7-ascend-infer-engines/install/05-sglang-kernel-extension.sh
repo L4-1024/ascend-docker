@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# software: sglang, sgl-kernel-npu, deep-ep
+# software: sglang, sglang-omni, sgl-kernel-npu, deep-ep
 # 安装 SGLang 推理引擎生态：主包 + 内核扩展 + deep_ep 软链接
 set -euo pipefail
 
@@ -23,6 +23,12 @@ sglang_wheel=$(find "${STAGE_DIR}" -maxdepth 1 -name 'sglang-*.whl' | head -n 1)
 test -n "${sglang_wheel}"
 
 uv pip install "${sglang_wheel}[all_npu]" --exclude "${exclude_file}" --no-cache-dir
+
+# --- SGLang Omni (纯 Python 包，--no-deps 避免引入 CUDA 13 依赖与版本覆盖) ---
+sglang_omni_wheel=$(find "${STAGE_DIR}" -maxdepth 1 -name 'sglang_omni-*.whl' | head -n 1 || true)
+if [ -n "${sglang_omni_wheel}" ]; then
+    uv pip install "${sglang_omni_wheel}" --no-deps --no-cache-dir
+fi
 
 # --- sgl-kernel-npu + deep-ep ---
 sglang_kernel_wheels=()

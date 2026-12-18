@@ -50,7 +50,7 @@
     "cache_reuse": "arch_bound",
     "repo": {
       "url": "https://gitcode.com/Ascend/memfabric_hybrid.git",
-      "ref": "release/1.1"
+      "ref": "v{version}"
     },
     "build_script": "7-ascend-infer-engines/build/memfabric_zbal.sh"
   },

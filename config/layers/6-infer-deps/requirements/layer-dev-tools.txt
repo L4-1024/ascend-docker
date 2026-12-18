@@ -58,7 +58,7 @@ jinja2
 # MindStudio probe package for Ascend profiling and diagnostics.
 
 # TensorBoard visualization support for training and profiling outputs.
-tensorboard==2.21.0
+tensorboard==2.20.0
 
 
 # Ascend msprof analysis package for profiling result parsing.
@@ -75,6 +75,9 @@ setuptools-scm
 
 # Small C++ extension build helper used by native Python package builds.
 nanobind
+
+# Cython compiler used by native training extension builds (aligned with NPU training env).
+Cython==3.2.8
 
 # Lark OpenAPI client used by notification or integration tooling.
 lark-oapi

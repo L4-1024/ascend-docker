@@ -28,10 +28,10 @@ openai==2.29.0
 runai-model-streamer
 
 # LLVM binding required by numba for JIT-compiled numerical kernels.
-llvmlite==0.47.0
+llvmlite==0.48.0
 
 # JIT compiler used by numerical and signal-processing dependencies.
-numba==0.65.1
+numba==0.66.0
 
 # Primary NumPy runtime for the NPU base environment.
 numpy==2.4.6
