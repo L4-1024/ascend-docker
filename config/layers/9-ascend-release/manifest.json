@@ -1,0 +1,139 @@
+{
+  "schema_version": "1.0",
+  "version": "v4.9.2",
+  "device": "a2",
+  "arch": "amd64",
+  "python": "/opt/mamba/bin/python",
+  "site_packages": "/opt/mamba/lib/python3.13/site-packages",
+  "cann_root": "/usr/local/Ascend/cann",
+  "remove_packages": [
+    {
+      "name": "bitsandbytes",
+      "purge_globs": [
+        "bitsandbytes",
+        "bitsandbytes-*.dist-info"
+      ]
+    }
+  ],
+  "reinstall_clean": [
+    {
+      "name": "scipy",
+      "version": "1.15.1",
+      "purge_globs": [
+        "scipy",
+        "scipy-*.dist-info",
+        "scipy.libs"
+      ]
+    }
+  ],
+  "local_wheels_nodeps": [
+    {
+      "package": "torchvision",
+      "version": "0.28.0+cpu",
+      "file": "wheels/torchvision-0.28.0+cpu-cp313-cp313-manylinux_2_28_x86_64.whl",
+      "sha256": "c6373ec4c2f922e89f45ac91889404d312ba29a31f205b0ad9a725a3894ca246"
+    },
+    {
+      "package": "huggingface_hub",
+      "version": "1.33.0",
+      "file": "wheels/huggingface_hub-1.33.0-py3-none-any.whl",
+      "sha256": "04e434b06e100eddbce9a6e817d72693a7884b10a79bd67ab48080d5c07eb899"
+    },
+    {
+      "package": "protobuf",
+      "version": "7.36.2",
+      "file": "wheels/protobuf-7.36.2-cp310-abi3-manylinux2014_x86_64.whl",
+      "sha256": "89f23aa53c24553a2416fd4fd1ec06f74fa42b14b546d8883128813f775bbfd2"
+    },
+    {
+      "package": "device-adapter",
+      "version": "0.2.1",
+      "file": "wheels/device_adapter-0.2.1-py3-none-any.whl",
+      "sha256": "847bf4148263c90de012314dde4514efba871931a8c14bf3800090a03134741e"
+    },
+    {
+      "package": "decord",
+      "version": "0.6.0",
+      "file": "wheels/decord-0.6.0-py3-none-manylinux2010_x86_64.whl",
+      "sha256": "8b488f1e66a03433f3a0e2cc711953665cd857446410eb7d505572ccdc0530d9"
+    }
+  ],
+  "local_wheels_with_deps": [
+    {
+      "package": "qzcli",
+      "version": "0.6.1",
+      "file": "wheels/qzcli-0.6.1-py3-none-any.whl",
+      "sha256": "5fc1cf40d1e378550e94e66d950a8c5bf82ce3621fa2dc524bb21dc6148413d7"
+    }
+  ],
+  "custom_ops": [
+    {
+      "vendor": "na3d_varlen_npu",
+      "type": "run",
+      "file": "ops/na3d_varlen_npu_custom_opp_stable.run",
+      "sha256": "32909c0920a744d8c269db8b6176c9c8ba8f0ad482549b29441b97bbfc162ec9"
+    },
+    {
+      "vendor": "ear_vae_fused_npu",
+      "type": "source_tar_gz",
+      "subdir": "ascendc_op",
+      "file": "ops/ear_vae_fused_npu_src.tar.gz",
+      "sha256": "d0057abab2e3d46d4cdf6e01290d3911d3b0b4e9ff6ac0f7dce57426eab36ce7"
+    }
+  ],
+  "verify": {
+    "imports": [
+      {
+        "module": "torch"
+      },
+      {
+        "module": "torchvision",
+        "version_contains": "+cpu",
+        "has_attr": "ops.nms"
+      },
+      {
+        "module": "scipy",
+        "version": "1.15.1",
+        "extra_import": "scipy.sparse.linalg"
+      },
+      {
+        "module": "huggingface_hub",
+        "version": "1.33.0"
+      },
+      {
+        "module": "google.protobuf",
+        "version": "7.36.2"
+      },
+      {
+        "module": "decord",
+        "version": "0.6.0"
+      }
+    ],
+    "metadata_only": [
+      {
+        "dist": "device-adapter",
+        "version": "0.2.1",
+        "module_spec": "device_adapter",
+        "required_files": [
+          "/opt/mamba/lib/python3.13/site-packages/device_adapter/ascend_vdec/policy.py"
+        ]
+      }
+    ],
+    "forbidden_modules": [
+      "bitsandbytes"
+    ],
+    "cli_checks": [
+      {
+        "cmd": [
+          "/opt/mamba/bin/qzcli",
+          "--version"
+        ],
+        "contains": "0.6.1"
+      }
+    ],
+    "custom_op_vendors": [
+      "na3d_varlen_npu",
+      "ear_vae_fused_npu"
+    ]
+  }
+}

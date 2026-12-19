@@ -33,6 +33,9 @@ RUN echo "source /usr/local/Ascend/ascend-toolkit/set_env.sh" >> /home/ma-user/.
     echo "source /usr/local/Ascend/nnal/atb/set_env.sh" >> /home/ma-user/.bashrc
 
 COPY config/layers/9-ascend-release/test/ /opt/smoke-tests/9-ascend-release/
+COPY config/layers/9-ascend-release/manifest.json /opt/smoke-tests/9-ascend-release/manifest.json
+COPY scripts/verify_image.py /opt/smoke-tests/verify_image.py
+RUN chmod +x /opt/smoke-tests/verify_image.py && ln -sf /opt/smoke-tests/verify_image.py /usr/local/bin/verify-ascend-image
 
 LABEL name="${DEST_IMAGE}" \
       authors="${AUTHOR}"
