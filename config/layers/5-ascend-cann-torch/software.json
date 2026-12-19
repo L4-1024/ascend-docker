@@ -16,14 +16,14 @@
     ]
   },
   "torch_npu": {
-    "version": "${TORCH_NPU_VERSION:-2.13.0+gitbcea4fa}",
+    "version": "${TORCH_NPU_VERSION:-2.13.0.post1}",
     "method": "download",
     "cache_reuse": "arch_bound",
     "description": "PyTorch NPU 扩展（预编译 wheel）",
     "homepage": "https://gitcode.com/Ascend/pytorch",
     "version_source": {
       "type": "manual",
-      "note": "基于 NPU 训练环境预编译 wheel (torch_npu-2.13.0+gitbcea4fa-cp313-cp313-linux_x86_64.whl)，已导入本地缓存"
+      "note": "Ascend/pytorch GitCode release v26.3.0-pytorch2.13.0 (torch_npu-2.13.0.post1 cp313 x86_64/aarch64)"
     },
     "output_files": [
       "torch_npu-*.whl"

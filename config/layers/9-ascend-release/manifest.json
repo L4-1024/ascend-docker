@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "version": "v4.9.2",
+  "version": "v4.9.3",
   "device": "a2",
   "arch": "amd64",
   "python": "/opt/mamba/bin/python",
@@ -27,7 +27,7 @@
     },
     {
       "name": "openai",
-      "version": "2.29.0",
+      "version": "3.74.1",
       "purge_globs": [
         "openai",
         "openai-*.dist-info"
@@ -106,7 +106,7 @@
       },
       {
         "module": "huggingface_hub",
-        "version": "1.33.0"
+        "version": "2.8.0"
       },
       {
         "module": "google.protobuf",
@@ -118,7 +118,7 @@
       },
       {
         "module": "openai",
-        "version": "2.29.0"
+        "version": "3.74.1"
       }
     ],
     "metadata_only": [

@@ -32,7 +32,7 @@ uv pip install -r "${REQUIREMENTS_DIR}/all-layer.txt" \
 # --- 显式安装被 exclude 控制版本的包 ---
 # npu-exclude.txt 排除了 transformers/protobuf 以防止 vllm 依赖解析时版本漂移，
 # 但主环境仍需要这些包的规范版本（由 layer-core.txt 和 layer-data-tools.txt 定义）。
-uv pip install transformers==5.14.1 protobuf==7.36.2
+uv pip install transformers==5.27.1 tokenizers==0.23.3 huggingface-hub==2.8.0 protobuf==7.36.2
 # --- 单独安装 lerobot（不解析依赖，避免版本冲突） ---
 uv pip install lerobot==0.3.3 --no-deps
 echo "=== Layer 6: Common Python deps installation complete ==="

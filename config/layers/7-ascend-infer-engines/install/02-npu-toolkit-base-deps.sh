@@ -24,6 +24,14 @@ if [ ${#toolkit_wheels[@]} -gt 0 ]; then
     uv pip install "${toolkit_wheels[@]}" \
         --exclude "${REQUIREMENTS_DIR}/npu-exclude.txt"
 fi
+
+# CANN 9.2.5 移除了 MSPROF_GE_TASK_TYPE_AIV，修补 triton_ascend launcher_profiler.h 以避免内核编译报错
+site_packages="$(/opt/mamba/bin/python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')"
+triton_profiler_h="${site_packages}/triton/backends/ascend/launcher_src/launcher_profiler.h"
+if [ -f "${triton_profiler_h}" ] && grep -q 'MSPROF_GE_TASK_TYPE_AIV' "${triton_profiler_h}"; then
+    sed -i 's/\bMSPROF_GE_TASK_TYPE_AIV\b/MSPROF_GE_TASK_TYPE_AI_CORE/g' "${triton_profiler_h}"
+    echo "Patched MSPROF_GE_TASK_TYPE_AIV -> MSPROF_GE_TASK_TYPE_AI_CORE in ${triton_profiler_h}"
+fi
 # --- 推理引擎基础依赖 ---
 uv pip install -r "${REQUIREMENTS_DIR}/02-npu-toolkit-base-deps.txt" \
     --exclude "${REQUIREMENTS_DIR}/npu-exclude.txt"

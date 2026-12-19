@@ -8,7 +8,7 @@ case "${CPU_ARCH}" in
   *) echo "unsupported CPU_ARCH: ${CPU_ARCH}" >&2; exit 1 ;;
 esac
 
-wheel="triton_ascend-${ARTIFACT_VERSION}-cp313-cp313-manylinux_2_27_${CPU_ARCH}.manylinux_2_28_${CPU_ARCH}.whl"
+wheel="triton_ascend-${ARTIFACT_VERSION}-cp313-cp313-manylinux_2_27_${CPU_ARCH}.manylinux_2_34_${CPU_ARCH}.whl"
 WHEEL="$wheel"
 export WHEEL
 

@@ -15,7 +15,7 @@
     ]
   },
   "triton_ascend": {
-    "version": "${TRITON_ASCEND_VERSION:-3.6.0}",
+    "version": "${TRITON_ASCEND_VERSION:-3.6.0.post3}",
     "method": "download",
     "cache_reuse": "arch_bound",
     "description": "Triton Ascend 后端",
@@ -25,7 +25,7 @@
       "note": "wheel 发布在 huaweicloud pypi 镜像，gitee 标签不完整"
     },
     "output_files": [
-      "triton_ascend-{version}-cp313-cp313-manylinux_2_27_{cpu_arch}.manylinux_2_28_{cpu_arch}.whl"
+      "triton_ascend-{version}-cp313-cp313-manylinux_2_27_{cpu_arch}.manylinux_2_34_{cpu_arch}.whl"
     ]
   },
   "onnxruntime_cann": {
@@ -44,7 +44,7 @@
     ]
   },
   "mindie_sd": {
-    "version": "${MINDIE_VERSION:-v3.0.0}",
+    "version": "${MINDIE_VERSION:-3.2.1}",
     "method": "build",
     "cache_reuse": "arch_bound",
     "description": "MindIE 推理引擎",
@@ -87,7 +87,7 @@
     ]
   },
   "sgl_kernel_npu": {
-    "version": "${SGL_KERNEL_NPU_VERSION:-2026.9.8}",
+    "version": "${SGL_KERNEL_NPU_VERSION:-2026.12.0.post7}",
     "method": "build",
     "cache_reuse": "arch_bound",
     "description": "SGLang NPU 内核",
@@ -102,7 +102,7 @@
     ]
   },
   "sglang": {
-    "version": "${SGLANG_VERSION:-v1.0.0}",
+    "version": "${SGLANG_VERSION:-v1.0.1}",
     "method": "build",
     "cache_reuse": "project_bound",
     "description": "SGLang 推理引擎",

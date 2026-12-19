@@ -22,7 +22,7 @@ easydict==1.13
 remote_pdb==2.1.0
 
 # OpenAI-compatible API client used by model service and evaluation tooling.
-openai==2.29.0
+openai==3.74.1
 
 # Streaming model artifact helper used by RunAI-compatible deployments.
 runai-model-streamer
