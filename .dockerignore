@@ -42,6 +42,8 @@ nohup.out
 # Stage 1 build-speed optimization: exclude large host caches and old stages
 cache/*
 !cache/ascend_install.md
+!cache/ascend_install/
+!cache/ascend_install/**
 !cache/.source-context
 !cache/.source-context/**
 stage/v4.1/

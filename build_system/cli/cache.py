@@ -67,7 +67,8 @@ def main():
     else:
         devices = [device]
 
-    write_ascend_install_md(context, targets=targets, device=devices[0])
+    for prepare_device in devices:
+        write_ascend_install_md(context, targets=targets, device=prepare_device, arch=arch or None)
 
     if list_only:
         rows = []

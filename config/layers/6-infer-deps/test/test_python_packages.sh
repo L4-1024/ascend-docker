@@ -2,6 +2,12 @@
 # Layer 6 smoke test: general Python packages
 set -euo pipefail
 
+# 加载 CANN / ATB 运行时库路径（避免 torch 自动加载 torch_npu 时缺少 libhccl.so）
+set +u
+[ -f /usr/local/Ascend/ascend-toolkit/set_env.sh ] && source /usr/local/Ascend/ascend-toolkit/set_env.sh
+[ -f /usr/local/Ascend/nnal/atb/set_env.sh ] && source /usr/local/Ascend/nnal/atb/set_env.sh
+set -u
+
 PYTHON="/opt/mamba/bin/python"
 
 echo "=== Layer 6: Testing general Python packages ==="

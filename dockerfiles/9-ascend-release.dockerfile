@@ -23,9 +23,14 @@ RUN --mount=type=bind,source=stage/${BUILD_VERSION}/9-ascend-release/${DEVICE}/$
 COPY config/layers/common/test/ascend_container_smoke.py /opt/smoke-tests/ascend_container_smoke.py
 RUN ln -sf /opt/smoke-tests/ascend_container_smoke.py /usr/local/bin/smoke
 
+# 确保 yq 在系统默认 PATH (/usr/bin 或 /usr/local/bin) 中可用，避免增量构建或非 mamba shell 缺失 yq
+RUN if [ ! -x /usr/bin/yq ] && [ -x /opt/mamba/bin/yq ]; then \
+      ln -sf /opt/mamba/bin/yq /usr/local/bin/yq; \
+    fi
+
 # 镜像元信息
 RUN mkdir -p /etc/Ascend
-COPY cache/ascend_install.md /opt/ascend_install.md
+COPY cache/ascend_install/${DEVICE}/${TARGETARCH}/ascend_install.md /opt/ascend_install.md
 
 # 为 ma-user 配置 CANN 环境自动加载（CANN 已在下游层安装完毕）
 RUN echo "source /usr/local/Ascend/ascend-toolkit/set_env.sh" >> /home/ma-user/.bashrc && \

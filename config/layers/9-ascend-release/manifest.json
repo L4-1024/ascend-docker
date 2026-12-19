@@ -24,6 +24,14 @@
         "scipy-*.dist-info",
         "scipy.libs"
       ]
+    },
+    {
+      "name": "openai",
+      "version": "2.29.0",
+      "purge_globs": [
+        "openai",
+        "openai-*.dist-info"
+      ]
     }
   ],
   "local_wheels_nodeps": [
@@ -107,6 +115,10 @@
       {
         "module": "decord",
         "version": "0.6.0"
+      },
+      {
+        "module": "openai",
+        "version": "2.29.0"
       }
     ],
     "metadata_only": [
@@ -129,6 +141,13 @@
           "--version"
         ],
         "contains": "0.6.1"
+      },
+      {
+        "cmd": [
+          "yq",
+          "--version"
+        ],
+        "contains": "yq"
       }
     ],
     "custom_op_vendors": [

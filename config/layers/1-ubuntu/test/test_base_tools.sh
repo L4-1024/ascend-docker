@@ -30,4 +30,19 @@ else
     exit 1
 fi
 
+# jq / yq
+if command -v jq &>/dev/null; then
+    echo "✅ jq: $(jq --version)"
+else
+    echo "❌ jq not found" >&2
+    exit 1
+fi
+
+if command -v yq &>/dev/null; then
+    echo "✅ yq: $(yq --version)"
+else
+    echo "❌ yq not found" >&2
+    exit 1
+fi
+
 echo "=== Layer 1: All base tools OK ==="

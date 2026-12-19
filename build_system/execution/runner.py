@@ -83,30 +83,124 @@ def prepare_environment(context: BuildContext, target: str, device: str):
                 os.environ[key] = value
 
 
+def _extract_plan_arches(docker_cmd: Iterable[str]) -> List[str]:
+    """从 docker buildx 命令参数中提取目标容器架构列表（amd64/arm64）。"""
+    cmd_list = list(docker_cmd)
+    platforms_raw = ""
+    for idx, token in enumerate(cmd_list):
+        if token == "--platform" and idx + 1 < len(cmd_list):
+            platforms_raw = cmd_list[idx + 1]
+            break
+        if token.startswith("--platform="):
+            platforms_raw = token.split("=", 1)[1]
+            break
+
+    arches: List[str] = []
+    for item in platforms_raw.split(","):
+        item = item.strip()
+        if not item:
+            continue
+        arch = item.split("/")[-1].strip()
+        if arch and arch not in arches:
+            arches.append(arch)
+    return arches or ["amd64", "arm64"]
+
+
+def _normalize_container_arch(arch: Optional[str]) -> Optional[str]:
+    if not arch:
+        return None
+    mapping = {
+        "amd64": "amd64",
+        "x86_64": "amd64",
+        "arm64": "arm64",
+        "aarch64": "arm64",
+    }
+    return mapping.get(arch.strip().lower(), arch.strip().lower())
+
+
 def write_ascend_install_md(
     context: BuildContext,
     dest_image: Optional[str] = None,
     build_params: Optional[Dict[str, Any]] = None,
     targets: Optional[Iterable[str]] = None,
     device: str = "a2",
-) -> None:
-    """生成 ascend_install.md 文件，记录镜像信息及软件清单。
+    arch: Optional[str] = None,
+) -> List[str]:
+    """生成按设备与架构隔离的 ascend_install.md 文件，记录镜像信息及软件清单。
 
-    合并原 image.info 内容（docker pull 命令），统一为单文件。
-    包含设备/架构信息、分层软件缓存、以及全部 software.json 软件清单。
+    每个 (device, arch) 组合独立落盘到:
+      cache/ascend_install/{device}/{arch}/ascend_install.md
+    同时保留根目录 cache/ascend_install.md 兼容旧脚本读取。
+    当 arch 为 None 时，自动为全部支持的容器架构（amd64/arm64）分别生成。
     """
     from build_system.artifacts.metadata import load_layer_software_index
-    from build_system.artifacts.paths import container_to_cpu_arch, cpu_to_container_arch
+    from build_system.artifacts.paths import (
+        container_to_cpu_arch,
+        cpu_to_container_arch,
+        supported_cpu_arches,
+    )
 
     os.makedirs(context.tmp_dir, exist_ok=True)
-    md_path = os.path.join(context.tmp_dir, "ascend_install.md")
     all_indices_set = set(context.all_indices())
     selected_targets = [t for t in (targets or context.all_indices()) if t in all_indices_set]
     selected_layers = [context.get_config(target) for target in selected_targets]
-
-    cpu_arch = container_to_cpu_arch(device_arch := ("amd64" if device in ("a2", "a3") else "arm64"))
-    container_arch = cpu_to_container_arch(cpu_arch) if cpu_arch else "amd64"
     device_info = context.devices_data.get(device, {})
+
+    normalized_arch = _normalize_container_arch(arch)
+    if normalized_arch:
+        target_arches = [normalized_arch]
+    else:
+        target_arches = [cpu_to_container_arch(c) for c in supported_cpu_arches()]
+
+    written_paths: List[str] = []
+    for container_arch in target_arches:
+        cpu_arch = container_to_cpu_arch(container_arch) or (
+            "x86_64" if container_arch == "amd64" else "aarch64"
+        )
+        scoped_dir = os.path.join(context.tmp_dir, "ascend_install", device, container_arch)
+        os.makedirs(scoped_dir, exist_ok=True)
+        md_path = os.path.join(scoped_dir, "ascend_install.md")
+        _write_single_ascend_install_md(
+            context=context,
+            md_path=md_path,
+            dest_image=dest_image,
+            build_params=build_params,
+            selected_layers=selected_layers,
+            device=device,
+            device_info=device_info,
+            cpu_arch=cpu_arch,
+            container_arch=container_arch,
+        )
+        written_paths.append(md_path)
+
+    # 兼容保留根目录 cache/ascend_install.md（写入当前主目标的最后一份）
+    if written_paths:
+        legacy_path = os.path.join(context.tmp_dir, "ascend_install.md")
+        with open(written_paths[0], "r", encoding="utf-8") as src, open(
+            legacy_path, "w", encoding="utf-8"
+        ) as dst:
+            dst.write(src.read())
+
+    # image.info 保留为构建产物（仅含 docker pull 坐标），供脚本快速读取
+    image_path = os.path.join(context.tmp_dir, "image.info")
+    with open(image_path, "w", encoding="utf-8") as f:
+        f.write(f"{dest_image or ''}\n")
+
+    return written_paths
+
+
+def _write_single_ascend_install_md(
+    context: BuildContext,
+    md_path: str,
+    dest_image: Optional[str],
+    build_params: Optional[Dict[str, Any]],
+    selected_layers: List[Dict[str, Any]],
+    device: str,
+    device_info: Dict[str, Any],
+    cpu_arch: str,
+    container_arch: str,
+) -> None:
+    from build_system.artifacts.metadata import load_layer_software_index
 
     with open(md_path, "w", encoding="utf-8") as f:
         f.write("# Ascend Docker Image Install Info\n\n")
@@ -183,10 +277,7 @@ def write_ascend_install_md(
             homepage = info.get("homepage", "-")
             f.write(f"| {name} | {version} | {cache_reuse} | {description} | {homepage} |\n")
 
-    # image.info 保留为构建产物（仅含 docker pull 坐标），供脚本快速读取
-    image_path = os.path.join(context.tmp_dir, "image.info")
-    with open(image_path, "w", encoding="utf-8") as f:
-        f.write(f"{dest_image or ''}\n")
+
 
 
 def execute_build_plan(context: BuildContext, plan: ImageBuildPlan, max_retries: int = 0) -> bool:
@@ -198,13 +289,15 @@ def execute_build_plan(context: BuildContext, plan: ImageBuildPlan, max_retries:
         max_retries: 最大重试次数（默认 2，即最多尝试 3 次）
     """
     logger.info("开始构建镜像: %s，设备类型: %s", plan.dest_image, plan.device)
-    write_ascend_install_md(
-        context,
-        plan.dest_image,
-        plan.build_params,
-        targets=context.expand_target_final_layers([plan.target]),
-        device=plan.device,
-    )
+    for target_arch in _extract_plan_arches(plan.docker_cmd):
+        write_ascend_install_md(
+            context,
+            plan.dest_image,
+            plan.build_params,
+            targets=context.expand_target_final_layers([plan.target]),
+            device=plan.device,
+            arch=target_arch,
+        )
     _stage_layer_artifacts(context, plan)
     logger.info("\n执行命令: %s", " ".join(plan.docker_cmd))
 

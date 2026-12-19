@@ -315,5 +315,69 @@ class TestBuildHelpText(unittest.TestCase):
             "build.sh help should list npu target as [1,2,3,5,6,7,8,9]")
 
 
+
+
+class TestYqAndScopedInstallMd(unittest.TestCase):
+    """Validate yq installation and per-device/per-arch ascend_install.md isolation."""
+
+    def test_layer1_installs_yq(self):
+        content = _read("dockerfiles/1-ubuntu.dockerfile")
+        self.assertRegex(content, r"(?m)^\s+yq\s+\\$", "Layer 1 must install yq via apt")
+
+    def test_layer9_copies_scoped_ascend_install_md_and_links_yq(self):
+        content = _read("dockerfiles/9-ascend-release.dockerfile")
+        self.assertIn(
+            "COPY cache/ascend_install/${DEVICE}/${TARGETARCH}/ascend_install.md /opt/ascend_install.md",
+            content,
+        )
+        self.assertIn("/usr/local/bin/yq", content)
+
+    def test_dockerignore_allows_scoped_ascend_install_dir(self):
+        content = _read(".dockerignore")
+        self.assertIn("!cache/ascend_install/", content)
+        self.assertIn("!cache/ascend_install/**", content)
+
+    def test_write_ascend_install_md_isolates_device_and_arch(self):
+        from pathlib import Path
+        import tempfile
+        from build_system.core.context import BuildContext
+        from build_system.execution.runner import write_ascend_install_md, _extract_plan_arches
+
+        self.assertEqual(
+            _extract_plan_arches(["docker", "buildx", "build", "--platform", "linux/amd64,linux/arm64"]),
+            ["amd64", "arm64"],
+        )
+        self.assertEqual(
+            _extract_plan_arches(["docker", "buildx", "build", "--platform=linux/arm64"]),
+            ["arm64"],
+        )
+
+        from unittest.mock import PropertyMock, patch
+
+        ctx = BuildContext(project_root=PROJECT_ROOT, strict_config=True)
+        with tempfile.TemporaryDirectory() as td:
+            with patch.object(BuildContext, "tmp_dir", new_callable=PropertyMock, return_value=td):
+                write_ascend_install_md(ctx, device="a2", arch="amd64")
+                write_ascend_install_md(ctx, device="a2", arch="arm64")
+                write_ascend_install_md(ctx, device="a5", arch="arm64")
+
+            a2_amd64 = Path(td, "ascend_install", "a2", "amd64", "ascend_install.md").read_text(encoding="utf-8")
+            a2_arm64 = Path(td, "ascend_install", "a2", "arm64", "ascend_install.md").read_text(encoding="utf-8")
+            a5_arm64 = Path(td, "ascend_install", "a5", "arm64", "ascend_install.md").read_text(encoding="utf-8")
+
+            self.assertIn("| 设备 | a2 (Ascend A2 / 910B) |", a2_amd64)
+            self.assertIn("| CPU 架构 | x86_64 |", a2_amd64)
+            self.assertIn("| 容器架构 | amd64 |", a2_amd64)
+
+            self.assertIn("| 设备 | a2 (Ascend A2 / 910B) |", a2_arm64)
+            self.assertIn("| CPU 架构 | aarch64 |", a2_arm64)
+            self.assertIn("| 容器架构 | arm64 |", a2_arm64)
+
+            self.assertIn("| 设备 | a5 (Ascend A5 / 950) |", a5_arm64)
+            self.assertIn("| 芯片 | Ascend950 |", a5_arm64)
+            self.assertIn("| CPU 架构 | aarch64 |", a5_arm64)
+            self.assertIn("| 容器架构 | arm64 |", a5_arm64)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

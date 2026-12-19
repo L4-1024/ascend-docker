@@ -77,6 +77,7 @@ RUN stdbuf -oL -eL bash -c 'apt-get update && DEBIAN_FRONTEND=noninteractive apt
         unzip \
         rsync \
         jq \
+        yq \
         pciutils \
         net-tools \
         inetutils-ping \

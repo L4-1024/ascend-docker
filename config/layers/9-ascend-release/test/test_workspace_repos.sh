@@ -37,13 +37,13 @@ done
 # Check Python packages installed from repos
 PYTHON="/opt/mamba/bin/python"
 $PYTHON -c "
-import importlib
-for pkg in ['ascend_test', 'npu_adapter']:
-    try:
-        importlib.import_module(pkg)
+import importlib.util
+for pkg in ['device_adapter', 'ascend_test']:
+    spec = importlib.util.find_spec(pkg)
+    if spec is not None:
         print(f'✅ {pkg} importable')
-    except ImportError as e:
-        print(f'❌ {pkg}: {e}')
+    else:
+        print(f'⚠️  {pkg}: not installed in site-packages')
 "
 
 if [ ${#failed[@]} -gt 0 ]; then

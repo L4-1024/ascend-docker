@@ -24,6 +24,9 @@ test -n "${sglang_wheel}"
 
 uv pip install "${sglang_wheel}[all_npu]" --exclude "${exclude_file}"
 
+# sglang[all_npu] 会将 openai 降级至 2.6.1，导致 vllm_omni 导入 NamespaceTool 失败；恢复 Layer 6 锁定的 openai==2.29.0
+uv pip install --no-deps --force-reinstall "openai==2.29.0"
+
 # --- SGLang Omni (纯 Python 包，--no-deps 避免引入 CUDA 13 依赖与版本覆盖) ---
 sglang_omni_wheel=$(find "${STAGE_DIR}" -maxdepth 1 -name 'sglang_omni-*.whl' | head -n 1 || true)
 if [ -n "${sglang_omni_wheel}" ]; then
