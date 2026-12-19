@@ -38,14 +38,6 @@
     },
     "build_script": "7-ascend-infer-engines/build/sglang.sh"
   },
-  "vllm_ascend": {
-    "cache_reuse": "device_bound",
-    "repo": {
-      "url": "https://gitcode.com/gh_mirrors/vl/vllm-ascend.git",
-      "ref": "{version}"
-    },
-    "build_script": "7-ascend-infer-engines/build/vllm_ascend.sh"
-  },
   "memfabric_zbal": {
     "cache_reuse": "arch_bound",
     "repo": {

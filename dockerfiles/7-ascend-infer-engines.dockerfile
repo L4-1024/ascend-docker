@@ -16,19 +16,20 @@ RUN mkdir -p $thirdparty_dir
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
 # 快照当前 /opt/mamba，用于后续提取增量
-RUN cp -a /opt/mamba /opt/mamba-snapshot
+RUN cp -al /opt/mamba /opt/mamba-snapshot
 
 # Refresh NPU requirements from current build context.
 
-# --- 从 staging 拷贝所有脚本和软件包 ---
-COPY stage/${BUILD_VERSION}/7-ascend-infer-engines/${TARGETARCH}/ /tmp/stage/
-RUN \
+# --- 通过 BuildKit bind mount 读取 staging + uv 缓存（含设备无关的 workspace 仓库安装） ---
+RUN --mount=type=bind,source=stage/${BUILD_VERSION}/7-ascend-infer-engines/${TARGETARCH},target=/tmp/stage,ro \
+    --mount=type=cache,id=uv-${TARGETARCH},target=/root/.cache/uv \
     /tmp/stage/install/01-mindspeed-training.sh && \
     /tmp/stage/install/02-npu-toolkit-base-deps.sh && \
     /tmp/stage/install/03-mooncake-transfer-engine.sh && \
     /tmp/stage/install/04-memfabric-vllm-ascend.sh && \
     /tmp/stage/install/05-sglang-kernel-extension.sh && \
-    /tmp/stage/install/06-mindiesd-profiler-pipcheck.sh
+    /tmp/stage/install/06-mindiesd-profiler-pipcheck.sh && \
+    /tmp/stage/install/07-workspace-repos.sh
 
 # 提取增量文件（相比 base image 的 /opt/mamba）
 RUN rsync -a --compare-dest=/opt/mamba-snapshot/ /opt/mamba/ /opt/mamba-delta/ && \
@@ -45,6 +46,8 @@ ARG DEST_IMAGE=place_holder \
 
 # 复制更新后的 mamba base 环境
 COPY --from=installer /opt/mamba-delta /opt/mamba
+COPY --from=installer /workspace/ascend-sact /workspace/ascend-sact
+COPY --from=installer /workspace/thirdparty /workspace/thirdparty
 
 # Mooncake native libraries
 COPY --from=installer /usr/local/lib/libmooncake* /usr/local/lib/
@@ -70,7 +73,6 @@ RUN set -eux; \
     link_site_package sglang "${WORKSPACE}/sglang"; \
     link_site_package deep_ep "${WORKSPACE}/sgl-kernel-npu/deep_ep"; \
     link_site_package sgl_kernel_npu "${WORKSPACE}/sgl-kernel-npu/sgl_kernel_npu"; \
-    link_site_package vllm_ascend "${WORKSPACE}/vllm-ascend"; \
     link_site_package mooncake "${WORKSPACE}/mooncake";
 
 COPY config/layers/7-ascend-infer-engines/test/ /opt/smoke-tests/7-ascend-infer-engines/

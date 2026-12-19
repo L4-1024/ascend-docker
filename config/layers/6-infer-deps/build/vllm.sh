@@ -34,6 +34,21 @@ PATCHEOF
 # Use pip wheel instead of python -m build to avoid strict dependency validation.
 # Disable torch device backend auto-loading to avoid torch_npu import errors
 # during build (the NPU driver is not available in the build container).
+# Skip optional Rust extensions when VLLM_TARGET_DEVICE=empty so the wheel stays pure-Python (py3-none-any)
+if [ -f tools/build_rust.py ]; then
+python3 << 'RUSTPATCH'
+from pathlib import Path
+p = Path("tools/build_rust.py")
+txt = p.read_text()
+txt = txt.replace(
+    "def rust_extensions(*, optional: bool = False) -> list[RustExtension]:",
+    "def rust_extensions(*, optional: bool = False) -> list[RustExtension]:\n    return []\n",
+)
+p.write_text(txt)
+print("Disabled optional rust_extensions in tools/build_rust.py")
+RUSTPATCH
+fi
+
 MAX_JOBS=32 VLLM_TARGET_DEVICE="empty" TORCH_DEVICE_BACKEND_AUTOLOAD=0 python -m pip wheel --no-deps --no-build-isolation --wheel-dir "${OUT_DIR}" .
 
 # VLLM_TARGET_DEVICE=empty produces a pure-python wheel (no C/rust extensions:

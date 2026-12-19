@@ -280,8 +280,10 @@ def _build_source_wheel_artifact_single(name, cpu_arch, device):
         if arg_value:
             build_args.extend(["--build-arg", f"{arg_name}={arg_value}"])
 
-    # Prepare host context (copy dependency wheels to .source-context)
-    _source_artifact_host_context_dir([name], cpu_arch, device)
+    # Prepare host context (copy dependency wheels to isolated per-job .source-context subdir)
+    ctx_dir = _source_artifact_host_context_dir([name], cpu_arch, device)
+    rel_ctx_dir = os.path.relpath(ctx_dir, PROJECT_ROOT)
+    build_args.extend(["--build-arg", f"SOURCE_CONTEXT_DIR={rel_ctx_dir}"])
 
     dockerfile = os.path.join(PROJECT_ROOT, "config", "forge", "build.dockerfile")
     container_arch = cpu_to_container_arch(cpu_arch)
@@ -343,13 +345,34 @@ def _build_source_wheel_artifacts(artifact_names, cpu_arch, device="a2"):
 
 
 def _run_source_prepare_batch(index, source_steps, cpu_archs, device="a2"):
-    """Run source-artifact prepare steps across architectures."""
-    for cpu_arch in cpu_archs:
-        _logger.info(
-            "prepare source steps %s, index=%s, arch=%s, device=%s",
-            ",".join(source_steps), index, cpu_arch, device,
-        )
-        build_source_wheel_artifacts(source_steps, cpu_arch, device)
+    """Run source-artifact prepare steps in parallel across architectures (amd64 + arm64 nodes)."""
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+    if len(cpu_archs) <= 1:
+        for cpu_arch in cpu_archs:
+            _logger.info(
+                "prepare source steps %s, index=%s, arch=%s, device=%s",
+                ",".join(source_steps), index, cpu_arch, device,
+            )
+            build_source_wheel_artifacts(source_steps, cpu_arch, device)
+        return
+    errors = []
+    with ThreadPoolExecutor(max_workers=len(cpu_archs)) as executor:
+        futures = {}
+        for cpu_arch in cpu_archs:
+            _logger.info(
+                "prepare source steps (parallel) %s, index=%s, arch=%s, device=%s",
+                ",".join(source_steps), index, cpu_arch, device,
+            )
+            futures[executor.submit(build_source_wheel_artifacts, source_steps, cpu_arch, device)] = cpu_arch
+        for fut in as_completed(futures):
+            arch_done = futures[fut]
+            try:
+                fut.result()
+            except Exception as exc:
+                _logger.error("source prepare failed for arch=%s: %s", arch_done, exc)
+                errors.append(f"{arch_done}: {exc}")
+    if errors:
+        raise RuntimeError("跨架构源码构建批次失败: " + "; ".join(errors))
 
 
 def _run_prepare_step(step, cpu_arch, device="a2"):
@@ -496,7 +519,8 @@ def _source_artifact_host_context_dir(artifact_names, cpu_arch, device="a2"):
     from build_system.artifacts.paths import cpu_to_container_arch, artifact_cache_dir
     from build_system.artifacts.metadata import SOFTWARE_PATH
     container_arch = cpu_to_container_arch(cpu_arch)
-    context_root = os.path.join(SOFTWARE_PATH, ".source-context")
+    tag_suffix = "-".join(artifact_names) if len(artifact_names) == 1 else "batch"
+    context_root = os.path.join(SOFTWARE_PATH, ".source-context", f"{container_arch}-{device}-{tag_suffix}")
     shutil.rmtree(context_root, ignore_errors=True)
     os.makedirs(context_root, exist_ok=True)
 

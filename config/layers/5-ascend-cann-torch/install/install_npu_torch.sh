@@ -21,7 +21,7 @@ for pattern in torch-*.whl torchvision-*.whl torchaudio-*.whl; do
 done
 
 if [ ${#cpu_torch_wheels[@]} -gt 0 ]; then
-    uv pip install "${cpu_torch_wheels[@]}" --no-cache-dir
+    uv pip install "${cpu_torch_wheels[@]}"
 fi
 
 # 收集 NPU 扩展 wheel 文件
@@ -35,9 +35,6 @@ for pattern in torch_npu-*.whl; do
 done
 
 if [ ${#npu_wheels[@]} -gt 0 ]; then
-    uv pip install "${npu_wheels[@]}" --no-cache-dir
+    uv pip install "${npu_wheels[@]}"
 fi
-
-uv cache clean
-
 echo "=== Layer 5: CPU PyTorch + NPU extensions installation complete ==="

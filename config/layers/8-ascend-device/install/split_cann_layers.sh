@@ -64,6 +64,6 @@ move_contents "${cann_root}/tools" "${split_root}/tools"
 find "${split_root}" -type d -empty -exec touch "{}/.ascend-docker-empty" \;
 
 # 清理 stage 目录
-rm -rf "${STAGE_DIR:-/tmp/stage}"
+# stage 目录为 BuildKit 只读 bind mount，无需清理
 
 echo "=== Layer 9: CANN layer split complete ==="

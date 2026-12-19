@@ -22,12 +22,12 @@ set -u
 sglang_wheel=$(find "${STAGE_DIR}" -maxdepth 1 -name 'sglang-*.whl' | head -n 1)
 test -n "${sglang_wheel}"
 
-uv pip install "${sglang_wheel}[all_npu]" --exclude "${exclude_file}" --no-cache-dir
+uv pip install "${sglang_wheel}[all_npu]" --exclude "${exclude_file}"
 
 # --- SGLang Omni (纯 Python 包，--no-deps 避免引入 CUDA 13 依赖与版本覆盖) ---
 sglang_omni_wheel=$(find "${STAGE_DIR}" -maxdepth 1 -name 'sglang_omni-*.whl' | head -n 1 || true)
 if [ -n "${sglang_omni_wheel}" ]; then
-    uv pip install "${sglang_omni_wheel}" --no-deps --no-cache-dir
+    uv pip install "${sglang_omni_wheel}" --no-deps
 fi
 
 # --- sgl-kernel-npu + deep-ep ---
@@ -41,7 +41,7 @@ for pattern in deep_ep*.whl sgl_kernel_npu*.whl; do
 done
 
 if [ ${#sglang_kernel_wheels[@]} -gt 0 ]; then
-    uv pip install "${sglang_kernel_wheels[@]}" --exclude "${exclude_file}" --no-cache-dir
+    uv pip install "${sglang_kernel_wheels[@]}" --exclude "${exclude_file}"
 fi
 
 # 创建 deep_ep so 软链接

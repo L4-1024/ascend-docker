@@ -24,7 +24,6 @@ if [ -s "${latest_file}" ] && grep -Ev '^\s*(#|$)' "${latest_file}" >/dev/null; 
         uv pip install --python "/opt/mamba/bin/python" \
             -r "${patch_file}" \
             --exclude "${REQUIREMENTS_DIR}/npu-exclude.txt"
-        uv cache clean
     else
         echo "No latest patch requirements to install"
     fi

@@ -52,4 +52,5 @@ else:
     print('⚠️  NPU not available (no device or driver)')
 "
 
-echo "=== Layer 9: Device CANN ops OK ==="
+$PYTHON -c "import vllm_ascend; print('✅ vllm_ascend:', getattr(vllm_ascend, '__version__', 'installed'))"
+echo "=== Layer 8: Device CANN ops & vLLM-Ascend OK ==="

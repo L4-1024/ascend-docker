@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -euxo pipefail
+export MAX_JOBS=3
+export CMAKE_BUILD_PARALLEL_LEVEL=3
 
 set +u
 source /usr/local/Ascend/ascend-toolkit/set_env.sh
@@ -20,6 +22,32 @@ text = text.replace("-hno-unused-parameter", "-Wno-unused-parameter")
 text = text.replace("-lno-unused-function", "-Wno-unused-function")
 setup_py.write_text(text)
 PY
+
+
+python - <<'PY2'
+from pathlib import Path
+dma_cpp = Path("../csrc/adaptor/pytorch_npu/zbal_pytorch_c10_dma.cpp")
+if dma_cpp.exists():
+    text = dma_cpp.read_text()
+    old = (
+        "            auto active_pool = MemPoolContext::getActiveMemPool();\n"
+        "            if (active_pool && active_pool->allocator() && p.pool->owner_PrivatePool) {\n"
+        "                ptr = active_pool->allocator()->raw_alloc(size);\n"
+        "                p.err = ptr ? ACL_ERROR_NONE : zbal::Z_ERROR_ALLOC;\n"
+        "            } else {"
+    )
+    new = (
+        "            // PyTorch 2.13 removed c10_npu::MemPoolContext::getActiveMemPool()\n"
+        "            if (false) {\n"
+        "                p.err = zbal::Z_ERROR_ALLOC;\n"
+        "            } else {"
+    )
+    if old in text:
+        dma_cpp.write_text(text.replace(old, new, 1))
+        print("Patched zbal_pytorch_c10_dma.cpp for PyTorch 2.13")
+    else:
+        raise RuntimeError("MemPoolContext block not found in zbal_pytorch_c10_dma.cpp")
+PY2
 
 python setup.py bdist_wheel
 

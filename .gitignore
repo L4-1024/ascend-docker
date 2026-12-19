@@ -34,3 +34,6 @@ Thumbs.db
 
 nohup.out
 config/layers/9-ascend-release/test/.static_kernel_records.json
+
+# 忽略本地 Agent 运行态
+.omx/

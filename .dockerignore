@@ -39,4 +39,16 @@ Thumbs.db
 !cache/ascend_install.md
 !requirements/*.txt
 nohup.out
-
+# Stage 1 build-speed optimization: exclude large host caches and old stages
+cache/*
+!cache/ascend_install.md
+!cache/.source-context
+!cache/.source-context/**
+stage/v4.1/
+stage/v4.2/
+stage/v4.3/
+.omx/
+.trae/
+docs/
+assets/
+reports/

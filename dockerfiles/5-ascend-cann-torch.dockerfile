@@ -9,16 +9,17 @@ FROM ${BASE_IMAGE} AS installer
 ARG TARGETARCH BUILD_VERSION CANN_VERSION
 
 # 快照当前 /opt/mamba，用于后续提取增量
-RUN cp -a /opt/mamba /opt/mamba-snapshot
+RUN cp -al /opt/mamba /opt/mamba-snapshot
 
-# --- 从 staging 拷贝所有脚本和软件包（符号链接自动解析） ---
-COPY stage/${BUILD_VERSION}/5-ascend-cann-torch/${TARGETARCH}/ /tmp/stage/
-
-RUN export TARGETARCH=${TARGETARCH} && \
+# --- 通过 BuildKit bind mount 读取 staging（零冗余 COPY 层），并挂载 uv 缓存 ---
+RUN --mount=type=bind,source=stage/${BUILD_VERSION}/5-ascend-cann-torch/${TARGETARCH},target=/tmp/stage,ro \
+    export TARGETARCH=${TARGETARCH} && \
     export CANN_VERSION=${CANN_VERSION} && \
     /tmp/stage/install/install_cann.sh
 
-RUN export CANN_VERSION=${CANN_VERSION} && \
+RUN --mount=type=bind,source=stage/${BUILD_VERSION}/5-ascend-cann-torch/${TARGETARCH},target=/tmp/stage,ro \
+    --mount=type=cache,id=uv-${TARGETARCH},target=/root/.cache/uv \
+    export CANN_VERSION=${CANN_VERSION} && \
     /tmp/stage/install/install_npu_torch.sh
 
 # 提取增量文件（相比 base image 的 /opt/mamba）

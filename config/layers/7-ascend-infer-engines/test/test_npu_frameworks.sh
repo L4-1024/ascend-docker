@@ -31,7 +31,6 @@ packages = [
     'outlines_core',
     'mooncake',
     'memfabric_zbal',
-    'vllm_ascend',
     'arctic_inference',
     'quart',
     'sglang',

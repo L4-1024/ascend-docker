@@ -26,16 +26,13 @@ for pattern in mindspeed-*.whl mindspeed_mm-*.whl; do
 done
 
 if [ ${#mindspeed_wheels[@]} -gt 0 ]; then
-    uv pip install "${mindspeed_wheels[@]}" --no-deps --no-cache-dir
+    uv pip install "${mindspeed_wheels[@]}" --no-deps
 fi
 
 # MindSpeed-MM evaluate extra 依赖（用于评估功能）
 if [ -f "${REQUIREMENTS_DIR}/01-mindspeed-training.txt" ]; then
-    uv pip install -r "${REQUIREMENTS_DIR}/01-mindspeed-training.txt" --exclude "${REQUIREMENTS_DIR}/npu-exclude.txt" --no-cache-dir
+    uv pip install -r "${REQUIREMENTS_DIR}/01-mindspeed-training.txt" --exclude "${REQUIREMENTS_DIR}/npu-exclude.txt"
 fi
-
-uv cache clean
-
 # 清理已安装的 wheel
 for pattern in mindspeed-*.whl mindspeed_mm-*.whl; do
     find "${STAGE_DIR}" -maxdepth 1 -name "$pattern" -delete 2>/dev/null || true

@@ -51,7 +51,10 @@
             "index": 7,
             "tag": "${DOCKER_TAG:-}"
         },
-        "device_variant": true
+        "device_variant": true,
+        "arg": {
+            "PYTHON_VERSION": "${PYTHON_VERSION:-3.13}"
+        }
     },
     {
         "index": 9,

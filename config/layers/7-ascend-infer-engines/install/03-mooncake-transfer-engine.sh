@@ -20,7 +20,7 @@ for wheel in "${STAGE_DIR}"/mooncake_transfer_engine-*.whl; do
 done
 
 if [ ${#mooncake_wheels[@]} -gt 0 ]; then
-    uv pip install "${mooncake_wheels[@]}" --exclude "${exclude_file}" --no-cache-dir
+    uv pip install "${mooncake_wheels[@]}" --exclude "${exclude_file}"
 fi
 
 echo "=== Layer 7: Mooncake transfer engine installation complete ==="

@@ -1,28 +1,27 @@
 # Layer 9: Ascend-Release
-# 发布层：workspace 仓库安装（原层8合入）+ latest.txt 版本更新 + pip freeze + 最终镜像元数据
-# 使用 mamba base 环境
+# 薄发布层：latest.txt 补丁 + pip freeze + smoke 工具 + 最终镜像元数据
+# （设备无关的 workspace 仓库安装已前置至 Layer 7，三卡共享）
 # 参考 https://github.com/Ascend-SACT/ascend-docker
 
 ARG BASE_IMAGE=place_holder
 FROM ${BASE_IMAGE}
 
 ARG TARGETARCH
+ARG DEVICE=place_holder
 ARG BUILD_VERSION=place_holder
 ARG DEST_IMAGE=place_holder \
     AUTHOR=place_holder
 
 SHELL ["/bin/bash", "-c"]
 
-# --- 从 staging 拷贝安装脚本（workspace 安装 + latest 补丁） ---
-COPY stage/${BUILD_VERSION}/9-ascend-release/${TARGETARCH}/ /tmp/stage/
-# 先安装 workspace 仓库（克隆 + editable install），再应用 latest.txt 补丁 + 生成 pip freeze
-RUN /tmp/stage/install/install_workspace.sh && /tmp/stage/install/install.sh
+# 通过 BuildKit bind mount 读取 staging 并应用 latest.txt 补丁 + 生成 pip freeze
+RUN --mount=type=bind,source=stage/${BUILD_VERSION}/9-ascend-release/${DEVICE}/${TARGETARCH},target=/tmp/stage,ro \
+    --mount=type=cache,id=uv-${TARGETARCH},target=/root/.cache/uv \
+    /tmp/stage/install/install.sh
 
 # 安装 smoke test 工具
 COPY config/layers/common/test/ascend_container_smoke.py /opt/smoke-tests/ascend_container_smoke.py
 RUN ln -sf /opt/smoke-tests/ascend_container_smoke.py /usr/local/bin/smoke
-
-# 分层测试已由 ascend_container_smoke.py 统一入口处理
 
 # 镜像元信息
 RUN mkdir -p /etc/Ascend

@@ -23,36 +23,36 @@
 ### 拉取当前版本镜像
 
 ```bash
-tag=v4.2
+tag=v4.9.2
 
 # A2 设备镜像
 docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:${tag}
 
-# A3 设备镜像（v4.2 暂未发布，如需请联系）
+# A3 设备镜像（v4.9.2 暂未发布，如需请联系）
 # docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:${tag}
 
-# A5 设备镜像（v4.2 暂未发布，如需请联系）
+# A5 设备镜像（v4.9.2 暂未发布，如需请联系）
 # docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a5-ubuntu:${tag}
 ```
 
 **预期输出：**
 ```
-v4.2: Pulling from ascend-sact/ascend-a2-ubuntu
-Status: Image is up to date for swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.2
+v4.9.2: Pulling from ascend-sact/ascend-a2-ubuntu
+Status: Image is up to date for swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.9.2
 ```
 
 ### 指定版本
 
 ```bash
-# 当前版本 v4.2 仅覆盖 A2 设备
-docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.2
+# 当前版本 v4.9.2 仅覆盖 A2 设备
+docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.9.2
 
 # 如需 A3/A5 镜像，请查看历史版本或提交 Issue
 # 完整版本覆盖情况请查看 supported-image.md
 ```
 
 
-> 默认构建只发布版本标签，例如 `v4.2`；需要移动 `latest` 时显式执行 `./build.sh release`。完整版本列表请查看 [supported-image](supported-image.md)。
+> 默认构建只发布版本标签，例如 `v4.9.2`；需要移动 `latest` 时显式执行 `./build.sh release`。完整版本列表请查看 [supported-image](supported-image.md)。
 
 ## 项目简介
 
@@ -154,6 +154,8 @@ docker buildx inspect multi-arch-builder --bootstrap
 
 | 版本 | 日期 | 更新内容 |
 |------|------|----------|
+| v4.9.2 | 2026.12 | CANN 9.2.5，PyTorch 2.13.0，vLLM / vLLM-Omni v0.30.0，vLLM Ascend v0.30.0.post2，SGLang v1.0.0，SGLang-Omni 0.3.0，Triton-Ascend 3.6.0，Mooncake v0.3.14 |
+| v4.2 | 2026.07 | CANN 9.0.0，vLLM 0.22.1，vLLM Ascend v0.22.1rc1，SGLang 0.5.14，Mooncake v0.3.8.post1 |
 | v4.1 | 2026.06 | vLLM Ascend v0.20.2rc1，Mooncake v0.3.8.post1，vLLM-Omni v0.20.0，SGLang v0.5.13 |
 | v4.0 | 2026.05 | A2/A3/A5 分层构建，CANN 9.0.0，Python 3.13，PyTorch 2.11，vLLM 0.19，SGLang 0.5.11 |
 | v3.5 | 2026.04.05 | openclaw、vLLM 0.18、CANN 8.5.1 |

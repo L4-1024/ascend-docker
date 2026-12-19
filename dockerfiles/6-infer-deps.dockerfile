@@ -9,12 +9,12 @@ FROM ${BASE_IMAGE} AS installer
 ARG TARGETARCH BUILD_VERSION
 
 # 快照当前 /opt/mamba，用于后续提取增量
-RUN cp -a /opt/mamba /opt/mamba-snapshot
+RUN cp -al /opt/mamba /opt/mamba-snapshot
 
-# --- 从 staging 拷贝所有脚本和软件包 ---
-COPY stage/${BUILD_VERSION}/6-infer-deps/${TARGETARCH}/ /tmp/stage/
-
-RUN /tmp/stage/install/install_vllm.sh && \
+# --- 通过 BuildKit bind mount 读取 staging + uv 缓存 ---
+RUN --mount=type=bind,source=stage/${BUILD_VERSION}/6-infer-deps/${TARGETARCH},target=/tmp/stage,ro \
+    --mount=type=cache,id=uv-${TARGETARCH},target=/root/.cache/uv \
+    /tmp/stage/install/install_vllm.sh && \
     /tmp/stage/install/install_common_deps.sh && \
     /tmp/stage/install/install_alt_versions.sh
 

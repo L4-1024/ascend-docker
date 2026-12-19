@@ -36,7 +36,7 @@ numba==0.66.0
 # Primary NumPy runtime for the NPU base environment.
 numpy==2.4.6
 
-protobuf==5.29.6
+protobuf==7.36.2
 
 # PyTorch data loading and dataset pipeline utilities.
 torchdata==0.11.0

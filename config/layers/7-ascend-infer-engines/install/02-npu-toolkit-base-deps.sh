@@ -22,20 +22,14 @@ done
 
 if [ ${#toolkit_wheels[@]} -gt 0 ]; then
     uv pip install "${toolkit_wheels[@]}" \
-        --exclude "${REQUIREMENTS_DIR}/npu-exclude.txt" --no-cache-dir
+        --exclude "${REQUIREMENTS_DIR}/npu-exclude.txt"
 fi
-uv cache clean
-
 # --- 推理引擎基础依赖 ---
 uv pip install -r "${REQUIREMENTS_DIR}/02-npu-toolkit-base-deps.txt" \
     --exclude "${REQUIREMENTS_DIR}/npu-exclude.txt"
-uv cache clean
-
 # --- 显式安装 outlines-core（被 npu-exclude.txt 排除以防止 sdist Rust 编译） ---
 # 02-npu-toolkit-base-deps.txt 已 pin 版本，但 exclude 阻止了安装；显式补装 cp313 wheel。
-uv pip install outlines-core==0.2.14 --no-cache-dir
-uv cache clean
-
+uv pip install outlines-core==0.2.14
 # --- Mooncake native libraries ---
 mooncake_tarball=$(find "${STAGE_DIR}" -maxdepth 1 -name 'mooncake-native-*.tar.gz' | head -n 1)
 mooncake_native_installed=false

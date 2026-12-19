@@ -1,0 +1,10 @@
+{
+  "vllm_ascend": {
+    "cache_reuse": "device_bound",
+    "repo": {
+      "url": "https://gitcode.com/gh_mirrors/vl/vllm-ascend.git",
+      "ref": "{version}"
+    },
+    "build_script": "8-ascend-device/build/vllm_ascend.sh"
+  }
+}

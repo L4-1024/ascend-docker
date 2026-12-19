@@ -93,10 +93,15 @@ def stage_artifacts_for_build(
             str(layer["index"]): f"{layer['index']}-{layer.get('name', 'unknown')}"
             for layer in layers
         }
+        layer_by_idx = {str(layer["index"]): layer for layer in layers}
         for layer_idx in target_layers:
             layer_name = layer_name_map.get(str(layer_idx))
+            layer_obj = layer_by_idx.get(str(layer_idx), {})
             if layer_name:
-                layer_stage = os.path.join(stage_root, layer_name)
+                if layer_obj.get("device_variant", False):
+                    layer_stage = os.path.join(stage_root, layer_name, device)
+                else:
+                    layer_stage = os.path.join(stage_root, layer_name)
                 if os.path.exists(layer_stage):
                     logger.info("Cleaning layer stage: %s", layer_stage)
                     shutil.rmtree(layer_stage)
@@ -126,7 +131,10 @@ def stage_artifacts_for_build(
                         **metadata.get("source_wheel_artifacts", {})}
 
         for cpu_arch, container_arch in zip(cpu_archs, container_archs):
-            stage_dir = os.path.join(stage_root, layer_name, container_arch)
+            if layer.get("device_variant", False):
+                stage_dir = os.path.join(stage_root, layer_name, device, container_arch)
+            else:
+                stage_dir = os.path.join(stage_root, layer_name, container_arch)
             os.makedirs(stage_dir, exist_ok=True)
 
             # Stage install scripts

@@ -15,7 +15,7 @@ python -m pip install --no-cache-dir "setuptools>=77.0.3,<81.0.0" wheel "setupto
 # artifact version tag without the leading 'v'.
 export VERSION="${SOURCE_ARTIFACT_VERSION#v}"
 
-python setup.py bdist_wheel
+TORCH_DEVICE_BACKEND_AUTOLOAD=0 python setup.py bdist_wheel
 
 wheel_path="$(find dist -maxdepth 1 -name 'vllm_omni-*.whl' | head -n 1)"
 test -n "${wheel_path}"

@@ -29,9 +29,8 @@ if [ -f "${REQUIREMENTS_DIR}/alt-versions.txt" ]; then
         esac
         uv pip install "$requirement" \
             --target="/opt/pip/alt-versions/${package}-${version}" \
-            --no-cache-dir
+           
     done < "${REQUIREMENTS_DIR}/alt-versions.txt"
-    uv cache clean
 fi
 
 echo "=== Layer 6: Alternate versions installation complete ==="

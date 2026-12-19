@@ -3,6 +3,23 @@
 # build 脚本把 wheel 写到 ${OUT_DIR}（容器内 /out），由 dockerfile 的 scratch 输出层扁平导出到 host cache。
 set -euo pipefail
 
+# CANN 9.2.5 toolkit-only base image ships libhcomm.so without libhccl.so (provided later by L8 device ops);
+# create a build-time symlink so import torch_npu succeeds inside the forge container.
+if [ ! -e /usr/local/Ascend/ascend-toolkit/latest/lib64/libhccl.so ] && [ -e /usr/local/Ascend/ascend-toolkit/latest/lib64/libhcomm.so ]; then
+    ln -s libhcomm.so /usr/local/Ascend/ascend-toolkit/latest/lib64/libhccl.so
+fi
+
+# CANN 9.2.5 toolkit-only base image omits libopapi.so (provided at runtime by L8 device ops);
+# create an empty build-time stub so link steps referencing -lopapi succeed inside the forge container.
+for _cann_lib_dir in /usr/local/Ascend/ascend-toolkit/latest/lib64 /usr/local/Ascend/cann-${CANN_VERSION:-9.2.5}/lib64; do
+    for _stub in libopapi.so libopapi_math.so; do
+        if [ -d "$_cann_lib_dir" ] && [ ! -e "$_cann_lib_dir/$_stub" ]; then
+            gcc -shared -x c /dev/null -o "$_cann_lib_dir/$_stub" -Wl,-soname,"$_stub"
+        fi
+    done
+done
+
+
 # 源码 wheel 构建只需要代码，不需要 LFS 大文件（如模型权重）；跳过 LFS smudge 避免从 github
 # 拉取 LFS 对象时被限速卡死（audiotools 等仓库启用 LFS）。
 export GIT_LFS_SKIP_SMUDGE=1
@@ -40,6 +57,11 @@ clone_args=(git clone)
 [ -n "${SOURCE_REF:-}" ] && clone_args+=(-b "${SOURCE_REF}")
 clone_args+=("${SOURCE_REPO}" "${SOURCE_DIR}")
 "${clone_args[@]}"
+
+# --- 确保 build / wheel 可用（ascend-cann-torch base 层不含 pypa/build）---
+if ! python -c "import build, wheel" 2>/dev/null; then
+    uv pip install --python /opt/mamba/bin/python -i https://mirrors.huaweicloud.com/repository/pypi/simple build wheel
+fi
 
 # --- 跑构建脚本（继承上方 sourced 的 Ascend env；用 bash 调用以兼容未设 +x 的脚本）---
 exec bash /artifacts/"${SOURCE_ARTIFACT_SCRIPT}"

@@ -24,7 +24,7 @@ decord2==3.3.0
 pytorchvideo
 
 # Video scene boundary detection utility.
-scenedetect==0.6.7.1
+# scenedetect==0.6.7.1 installed with --no-deps in install_common_deps.sh (click upper bound vs huggingface-hub)
 
 # PyTorch audio feature extraction helpers.
 torchlibrosa

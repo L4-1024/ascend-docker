@@ -32,7 +32,7 @@ tqdm==4.68.4
 safetensors
 
 # Hugging Face Hub client for model/dataset download and upload.
-huggingface-hub==1.24.0
+huggingface-hub==1.33.0
 
 # Type-based CLI and config generation from Python type annotations (used by training scripts).
 tyro==1.0.15

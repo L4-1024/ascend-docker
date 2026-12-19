@@ -178,7 +178,7 @@ def docker_build_cache_disabled() -> bool:
 
 def registry_build_cache_enabled() -> bool:
     """Return whether registry-backed BuildKit cache metadata should be used."""
-    return os.environ.get("ENABLE_REGISTRY_BUILD_CACHE", "1") not in ("0", "false", "FALSE", "no", "NO")
+    return os.environ.get("ENABLE_REGISTRY_BUILD_CACHE", "0") not in ("0", "false", "FALSE", "no", "NO")
 
 
 def registry_cache_ref(context: BuildContext, target: Union[int, str], arch: Optional[str], device: str) -> str:
@@ -198,7 +198,7 @@ def build_cache_params(context: BuildContext, target: Union[int, str], arch: Opt
     cache_ref = registry_cache_ref(context, target, arch, device)
     return [
         "--cache-from", f"type=registry,ref={cache_ref}",
-        "--cache-to", f"type=registry,ref={cache_ref},mode=max",
+        "--cache-to", f"type=registry,ref={cache_ref},mode=min",
     ]
 
 

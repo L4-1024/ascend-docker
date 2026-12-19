@@ -13,5 +13,21 @@
     "output_files": [
       "{device_cann_ops_package}_{version}_linux-{cpu_arch}.run"
     ]
+  },
+  "vllm_ascend": {
+    "version": "${VLLM_ASCEND_VERSION:-v0.30.0.post2}",
+    "method": "build",
+    "cache_reuse": "device_bound",
+    "description": "vLLM Ascend 后端",
+    "homepage": "https://github.com/vllm-project/vllm-ascend",
+    "version_source": {
+      "type": "github_releases",
+      "repo": "vllm-project/vllm-ascend",
+      "strip_prefix": "v",
+      "include_prerelease": true
+    },
+    "output_files": [
+      "vllm_ascend-*.whl"
+    ]
   }
 }

@@ -38,19 +38,34 @@ fi
 # Set CMAKE_EXE_LINKER_FLAGS and CMAKE_SHARED_LINKER_FLAGS to ensure curl,
 # ssl, and crypto libraries are found by the linker.
 # Limit parallelism to avoid OOM kills in memory-constrained build containers.
+# Pre-fetch FetchContent dependencies from gitcode mirrors to avoid GitHub SSL resets
+mkdir -p /tmp/yalantinglibs
+git -C /tmp/yalantinglibs init -q
+git -C /tmp/yalantinglibs remote add origin https://gitcode.com/gh_mirrors/ya/yalantinglibs.git
+git -C /tmp/yalantinglibs fetch --depth 1 origin 45c6463c0afbcc46262e373effa30635be3846a0
+git -C /tmp/yalantinglibs checkout -q FETCH_HEAD
+
+git clone --depth 1 -b v1.17.0 https://gitcode.com/gh_mirrors/go/googletest.git /tmp/googletest
+
 mkdir -p build
 cd build
 # Disable Ascend transport to avoid llm_datadist dependency
 # (llm_datadist is part of torchair which requires building torch_npu from source)
 cmake .. \
+    -DFETCHCONTENT_SOURCE_DIR_YALANTINGLIBS=/tmp/yalantinglibs \
+    -DFETCHCONTENT_SOURCE_DIR_GOOGLETEST=/tmp/googletest \
     -DCMAKE_BUILD_TYPE=Release \
+    -DENABLE_DEBUG_SYMBOLS=OFF \
+    -DBUILD_UNIT_TESTS=OFF \
+    -DBUILD_EXAMPLES=OFF \
+    -DBUILD_BENCHMARK=OFF \
     -DUSE_ASCEND_DIRECT=OFF \
     -DUSE_ASCEND=OFF \
     -DCMAKE_INSTALL_PREFIX=/usr/local \
     -Dpybind11_DIR="$(python -c 'import pybind11; print(pybind11.get_cmake_dir())')" \
     -DCMAKE_EXE_LINKER_FLAGS="-lcurl -lssl -lcrypto -lhiredis" \
     -DCMAKE_SHARED_LINKER_FLAGS="-lcurl -lssl -lcrypto -lhiredis"
-make -j"$(nproc 2>/dev/null | awk '{print $1/2}')" || make -j4
+make -j3 || make -j1
 make install
 
 cd "${SOURCE_DIR}"
