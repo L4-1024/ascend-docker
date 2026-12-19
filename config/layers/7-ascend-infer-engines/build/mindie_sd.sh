@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -euxo pipefail
+export MAX_JOBS="${MAX_JOBS:-3}"
+export CMAKE_BUILD_PARALLEL_LEVEL="${CMAKE_BUILD_PARALLEL_LEVEL:-3}"
 
 # Source CANN environment explicitly for operator compilation
 source /usr/local/Ascend/ascend-toolkit/set_env.sh || true
