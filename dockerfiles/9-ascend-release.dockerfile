@@ -23,6 +23,21 @@ RUN --mount=type=bind,source=stage/${BUILD_VERSION}/9-ascend-release/${DEVICE}/$
 COPY config/layers/common/test/ascend_container_smoke.py /opt/smoke-tests/ascend_container_smoke.py
 RUN ln -sf /opt/smoke-tests/ascend_container_smoke.py /usr/local/bin/smoke
 
+# 增量兜底：确保登录/非登录 shell、SSH 及 ma-user 均默认解析到 /opt/mamba/bin/python，并修复 myenv.sh 中未展开的 TARGETARCH
+RUN printf 'export MAMBA_INSTALL_PATH=/opt/mamba\nexport PATH="/opt/mamba/bin:${PATH}"\n' > /etc/profile.d/mamba.sh && \
+    chmod 644 /etc/profile.d/mamba.sh && \
+    if [ -f /etc/environment ] && ! grep -q '/opt/mamba/bin' /etc/environment; then \
+      sed -i 's|^PATH="|PATH="/opt/mamba/bin:|' /etc/environment; \
+    fi && \
+    for bin in python python3 pip pip3 conda mamba; do \
+      if [ -x "/opt/mamba/bin/${bin}" ]; then \
+        ln -sf "/opt/mamba/bin/${bin}" "/usr/local/bin/${bin}"; \
+      fi; \
+    done && \
+    if [ -f /etc/profile.d/myenv.sh ] && grep -q '\${TARGETARCH}' /etc/profile.d/myenv.sh; then \
+      sed -i "s|\\\${TARGETARCH}|${TARGETARCH}|g" /etc/profile.d/myenv.sh; \
+    fi
+
 # 确保 yq 在系统默认 PATH (/usr/bin 或 /usr/local/bin) 中可用，避免增量构建或非 mamba shell 缺失 yq
 RUN if [ ! -x /usr/bin/yq ] && [ -x /opt/mamba/bin/yq ]; then \
       ln -sf /opt/mamba/bin/yq /usr/local/bin/yq; \

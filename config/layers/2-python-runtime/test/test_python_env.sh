@@ -29,4 +29,13 @@ else
     exit 1
 fi
 
+# verify default python/python3 resolve to mamba in login shell & system PATH
+LOGIN_PY=$(bash -lc 'command -v python' 2>/dev/null || true)
+if [ -n "$LOGIN_PY" ] && [ "$(readlink -f "$LOGIN_PY")" = "$(readlink -f "$PYTHON")" ]; then
+    echo "✅ login shell python: $LOGIN_PY -> $($LOGIN_PY --version)"
+else
+    echo "❌ login shell python ($LOGIN_PY) does not resolve to $PYTHON" >&2
+    exit 1
+fi
+
 echo "=== Layer 2: Python environment OK ==="

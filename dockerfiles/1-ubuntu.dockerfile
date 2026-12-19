@@ -139,7 +139,7 @@ RUN mkdir -p "${CARGO_HOME}" && \
       echo '[registries.mirror]'; \
       echo 'index = "sparse+https://mirrors.tuna.tsinghua.edu.cn/crates.io-index/"'; \
     } > "${CARGO_HOME}/config.toml" && \
-    echo "export PATH=\$PATH:/usr/share/node-linux-\${TARGETARCH}/bin:/usr/share/rust/bin" >> /etc/profile.d/myenv.sh && \
+    echo "export PATH=\$PATH:/usr/share/node-linux-${TARGETARCH}/bin:/usr/share/rust/bin" >> /etc/profile.d/myenv.sh && \
     echo "export CARGO_HOME=/usr/share/rust/cargo" >> /etc/profile.d/myenv.sh && \
     echo "export CARGO_REGISTRIES_CRATES_IO_PROTOCOL=sparse" >> /etc/profile.d/myenv.sh
 

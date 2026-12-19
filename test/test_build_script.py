@@ -320,6 +320,15 @@ class TestBuildHelpText(unittest.TestCase):
 class TestYqAndScopedInstallMd(unittest.TestCase):
     """Validate yq installation and per-device/per-arch ascend_install.md isolation."""
 
+    def test_default_python_path_in_system_profile_and_local_bin(self):
+        l1 = _read("dockerfiles/1-ubuntu.dockerfile")
+        self.assertNotIn("node-linux-\\${TARGETARCH}", l1, "Layer 1 myenv.sh must expand TARGETARCH at build time")
+        for df in ("dockerfiles/2-python-runtime.dockerfile", "dockerfiles/9-ascend-release.dockerfile"):
+            content = _read(df)
+            self.assertIn("/etc/profile.d/mamba.sh", content)
+            self.assertIn("/etc/environment", content)
+            self.assertIn("/usr/local/bin/${bin}", content)
+
     def test_layer1_installs_yq(self):
         content = _read("dockerfiles/1-ubuntu.dockerfile")
         self.assertRegex(content, r"(?m)^\s+yq\s+\\$", "Layer 1 must install yq via apt")

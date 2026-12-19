@@ -74,6 +74,18 @@ EOF
 RUN mamba install -n base python=${PYTHON_VERSION} -y && \
     mamba clean -a -y
 
+# 确保所有登录/非登录 shell、SSH、ma-user 与极简 PATH 均默认解析到 /opt/mamba/bin/python（不破坏 Ubuntu /usr/bin/python3）
+RUN printf 'export MAMBA_INSTALL_PATH=/opt/mamba\nexport PATH="/opt/mamba/bin:${PATH}"\n' > /etc/profile.d/mamba.sh && \
+    chmod 644 /etc/profile.d/mamba.sh && \
+    if [ -f /etc/environment ] && ! grep -q '/opt/mamba/bin' /etc/environment; then \
+      sed -i 's|^PATH="|PATH="/opt/mamba/bin:|' /etc/environment; \
+    fi && \
+    for bin in python python3 pip pip3 conda mamba; do \
+      if [ -x "/opt/mamba/bin/${bin}" ]; then \
+        ln -sf "/opt/mamba/bin/${bin}" "/usr/local/bin/${bin}"; \
+      fi; \
+    done
+
 # 拷贝本层 smoke test 脚本
 COPY config/layers/2-python-runtime/test/ /opt/smoke-tests/2-python-runtime/
 
