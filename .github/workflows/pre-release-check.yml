@@ -24,3 +24,5 @@ jobs:
           bash -n scripts/pre_release_check.sh
           bash -n scripts/sync_github_mirror.sh
           bash -n config/layers/9-ascend-release/install/install.sh
+          bash -n scripts/publish_multiarch_manifest.sh
+          bash -n benchmarks/run_smoke_bench.sh

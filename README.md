@@ -39,7 +39,7 @@ docker run --rm --net=host --ipc=host \
   verify-ascend-image --mode runtime-npu
 ```
 
-> 参与贡献、基于灵镜扩展自定义算子/业务镜像，或配置 GitCode/GitHub 双仓同步，请查看 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [examples/custom-layer-template](examples/custom-layer-template/README.md)。
+> 交互式选型请打开 [1 分钟镜像选型器](docs/selector/index.html)｜发版说明见 [v4.9.2 Release Notes](docs/releases/v4.9.2.md)｜实机基准见 [benchmarks](benchmarks/README.md)｜参与贡献与扩展见 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [自定义扩展模板](examples/custom-layer-template/README.md)。
 
 
 ### 拉取当前版本镜像
