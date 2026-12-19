@@ -5,6 +5,7 @@
 **让昇腾没有难跑的模型** — 开箱即用、一站式、可复现的昇腾容器镜像。
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
+[![Release](https://img.shields.io/badge/Release-v4.9.2-brightgreen.svg)](supported-image.md)
 [![Supported Devices](https://img.shields.io/badge/Devices-A2%20%7C%20A3%20%7C%20A5-orange)](https://www.hiascend.com/hardware/ai-server)
 [![Architecture](https://img.shields.io/badge/Architecture-amd64%20%7C%20arm64-green)](https://gitcode.com/Ascend-SACT/ascend-docker)
 [![Zread](https://img.shields.io/badge/Zread-Ask_AI-_.svg?style=flat&color=0052D9&labelColor=000000&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB3aWR0aD0iMTYiIGhlaWdodD0iMTYiIHZpZXdCb3g9IjAgMCAxNiAxNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTQuOTYxNTYgMS42MDAxSDIuMjQxNTZDMS44ODgxIDEuNjAwMSAxLjYwMTU2IDEuODg2NjQgMS42MDE1NiAyLjI0MDFWNC45NjAxQzEuNjAxNTYgNS4zMTM1NiAxLjg4ODEgNS42MDAxIDIuMjQxNTYgNS42MDAxSDQuOTYxNTZDNS4zMTUwMiA1LjYwMDEgNS42MDE1NiA1LjMxMzU2IDUuNjAxNTYgNC45NjAxVjIuMjQwMUM1LjYwMTU2IDEuODg2NjQgNS4zMTUwMiAxLjYwMDEgNC45NjE1NiAxLjYwMDFaIiBmaWxsPSIjZmZmIi8%2BCjxwYXRoIGQ9Ik00Ljk2MTU2IDEwLjM5OTlIMi4yNDE1NkMxLjg4ODEgMTAuMzk5OSAxLjYwMTU2IDEwLjY4NjQgMS42MDE1NiAxMS4wMzk5VjEzLjc1OTlDMS42MDE1NiAxNC4xMTM0IDEuODg4MSAxNC4zOTk5IDIuMjQxNTYgMTQuMzk5OUg0Ljk2MTU2QzUuMzE1MDIgMTQuMzk5OSA1LjYwMTU2IDE0LjExMzQgNS42MDE1NiAxMy43NTk5VjExLjAzOTlDNS42MDE1NiAxMC42ODY0IDUuMzE1MDIgMTAuMzk5OSA0Ljk2MTU2IDEwLjM5OTlaIiBmaWxsPSIjZmZmIi8%2BCjxwYXRoIGQ9Ik0xMy43NTg0IDEuNjAwMUgxMS4wMzg0QzEwLjY4NSAxLjYwMDEgMTAuMzk4NCAxLjg4NjY0IDEwLjM5ODQgMi4yNDAxVjQuOTYwMUMxMC4zOTg0IDUuMzEzNTYgMTAuNjg1IDUuNjAwMSAxMS4wMzg0IDUuNjAwMUgxMy43NTg0QzE0LjExMTkgNS42MDAxIDE0LjM5ODQgNS4zMTM1NiAxNC4zOTg0IDQuOTYwMVYyLjI0MDFDMTQuMzk4NCAxLjg4NjY0IDE0LjExMTkgMS42MDAxIDEzLjc1ODQgMS42MDAxWiIgZmlsbD0iI2ZmZiIvPgo8cGF0aCBkPSJNNCAxMkwxMiA0TDQgMTJaIiBmaWxsPSIjZmZmIi8%2BCjxwYXRoIGQ9Ik00IDEyTDEyIDQiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIxLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgo8L3N2Zz4K&logoColor=ffffff)](https://zread.ai/L4-1024/ascend-docker)
@@ -19,6 +20,27 @@
 </div>
 
 ## 快速开始
+
+### 1 分钟选型与实机自检
+
+| 设备 / 场景 | 架构 | 推荐版本 | 拉取地址 | 核心栈 |
+| :--- | :--- | :--- | :--- | :--- |
+| **Ascend 910B (A2)** 训推一体 | `amd64` | `v4.9.2`（最新） | `swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.9.2` | CANN 9.2.5 / PyTorch 2.13.0 / vLLM v0.30.0 / SGLang v1.0.0 |
+| **Ascend 910C (A3)** / **950 (A5)** | `amd64` / `arm64` | 见 [版本矩阵](supported-image.md) | `swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-<device>-ubuntu:<tag>` | 按设备分层构建，详见 [supported-image.md](supported-image.md) |
+
+启动容器并运行内置的 **30 秒 NPU 实机自检门禁**（验证 CANN、`torch_npu` 矩阵算力、核心依赖与自定义算子）：
+
+```bash
+docker run --rm --net=host --ipc=host \
+  --device=/dev/davinci0 --device=/dev/davinci_manager \
+  --device=/dev/devmm_svm --device=/dev/hisi_hdc \
+  -v /usr/local/Ascend/driver:/usr/local/Ascend/driver:ro \
+  swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.9.2 \
+  verify-ascend-image --mode runtime-npu
+```
+
+> 参与贡献、基于灵镜扩展自定义算子/业务镜像，或配置 GitCode/GitHub 双仓同步，请查看 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [examples/custom-layer-template](examples/custom-layer-template/README.md)。
+
 
 ### 拉取当前版本镜像
 

@@ -1,0 +1,12 @@
+ARG BASE_IMAGE=swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.9.2
+FROM ${BASE_IMAGE}
+
+SHELL ["/bin/bash", "-c"]
+
+# 示例：仅叠加轻量化依赖，避免破坏基座已锁定的 torch / torch-npu
+# COPY requirements-custom.txt /tmp/requirements-custom.txt
+# RUN uv pip install --python /opt/mamba/bin/python -r /tmp/requirements-custom.txt && \
+#     rm -f /tmp/requirements-custom.txt
+
+# 复用灵镜内置的 CPU-safe 构建期门禁，确保未破坏核心依赖栈
+RUN /opt/mamba/bin/python /opt/smoke-tests/verify_image.py --mode build-cpu

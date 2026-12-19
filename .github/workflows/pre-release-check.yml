@@ -1,0 +1,26 @@
+name: Pre-Release & Hygiene Gate
+
+on:
+  push:
+    branches: [main, "feat/**"]
+  pull_request:
+    branches: [main]
+
+jobs:
+  precheck:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Run pre_release_check.sh
+        run: bash scripts/pre_release_check.sh
+
+      - name: Check shell scripts syntax
+        run: |
+          bash -n scripts/prepare_layer9.sh
+          bash -n scripts/pre_release_check.sh
+          bash -n scripts/sync_github_mirror.sh
+          bash -n config/layers/9-ascend-release/install/install.sh
