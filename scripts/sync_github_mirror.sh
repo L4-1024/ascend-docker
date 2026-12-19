@@ -7,7 +7,7 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
 cd "${REPO_ROOT}"
 
-GITHUB_URL="${GITHUB_MIRROR_URL:-https://github.com/Ascend-SACT/ascend-docker.git}"
+GITHUB_URL="${GITHUB_MIRROR_URL:-https://github.com/L4-1024/ascend-docker.git}"
 DRY_RUN=0
 PUSH_ALL=0
 BRANCH="main"
@@ -16,7 +16,7 @@ usage() {
   cat << 'USAGE'
 Usage: scripts/sync_github_mirror.sh [options]
 Options:
-  --github-url <url>   Target GitHub repository URL (default: env GITHUB_MIRROR_URL or https://github.com/Ascend-SACT/ascend-docker.git)
+  --github-url <url>   Target GitHub repository URL (default: env GITHUB_MIRROR_URL or https://github.com/L4-1024/ascend-docker.git)
   --branch <name>      Branch to sync when not using --all (default: main)
   --all                Sync all local/origin branches (refs/heads/*) and all tags (refs/tags/*)
   --dry-run            Run precheck and show what would be pushed without pushing
