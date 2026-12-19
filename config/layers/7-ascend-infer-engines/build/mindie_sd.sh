@@ -38,6 +38,11 @@ if [ -f "build/build_ops.sh" ]; then
     sed -i '/build_tik_ops\.sh/s/^/# SKIPPED: /' build/build_ops.sh || true
 fi
 
+# Patch build_plugin.sh: upstream uses unbounded `cmake --build plugin_build -j`, which OOMs 14GiB hosts
+if [ -f "build/build_plugin.sh" ]; then
+    sed -i "s|cmake --build plugin_build -j\$|cmake --build plugin_build -j${MAX_JOBS}|" build/build_plugin.sh
+fi
+
 pip install build wheel
 python -m build --wheel --no-isolation
 
