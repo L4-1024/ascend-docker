@@ -18,7 +18,7 @@ python -m pip install --no-cache-dir "setuptools-scm>=8.0" "cmake>=3.26" ninja p
 sed -i 's/torch==[0-9][0-9.]*/torch>=2.13.0/g' requirements.txt 2>/dev/null || true
 
 # 构建 wheel
-TORCH_DEVICE_BACKEND_AUTOLOAD=0 python setup.py bdist_wheel
+TORCH_DEVICE_BACKEND_AUTOLOAD=0 python setup.py build bdist_wheel
 
 # 输出 wheel 到缓存目录
 cp dist/torch_npu-*.whl "${OUT_DIR}/"
