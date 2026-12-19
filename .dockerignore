@@ -44,6 +44,16 @@ cache/*
 !cache/ascend_install.md
 !cache/ascend_install/
 !cache/ascend_install/**
+!cache/rustup/
+!cache/rustup/**
+!cache/uv/
+!cache/uv/**
+!cache/nodejs/
+!cache/nodejs/**
+!cache/rtunnel/
+!cache/rtunnel/**
+!cache/miniforge/
+!cache/miniforge/**
 !cache/.source-context
 !cache/.source-context/**
 stage/v4.1/
