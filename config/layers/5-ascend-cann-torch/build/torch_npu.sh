@@ -2,8 +2,8 @@
 # 源码构建 torch_npu wheel（基于 Ascend/pytorch 仓库分支 v2.13.0-26.3.0）。
 set -euxo pipefail
 
-export MAX_JOBS="${MAX_JOBS:-8}"
-export CMAKE_BUILD_PARALLEL_LEVEL="${CMAKE_BUILD_PARALLEL_LEVEL:-8}"
+export MAX_JOBS="${MAX_JOBS:-3}"
+export CMAKE_BUILD_PARALLEL_LEVEL="${CMAKE_BUILD_PARALLEL_LEVEL:-3}"
 
 set +u
 source /usr/local/Ascend/ascend-toolkit/set_env.sh
