@@ -1,5 +1,8 @@
 ## 约定
 
+> **在线交互式选型**：按芯片（A2/A3/A5）、架构（`amd64`/`arm64`）与模式一键生成拉取及 30 秒实机自检命令 → [灵镜 1 分钟镜像选型器](https://l4-1024.github.io/ascend-docker/selector/)
+
+
 1. 当前工程发布的最终镜像坐标为 `swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-{device}-ubuntu:{tag}`，其中 `device` 支持 `a2`、`a3`、`a5`。
 2. 当前配置的默认发布标签是 `v4.9.2`，来源于 `config/global-config.json` 的 `GLOBAL_TAG`。`config/layers/layers-npu.json` 当前只配置发布版本标签；`latest` 需要通过 `./build.sh release` 显式发布。
 3. 软件构建详细信息参考镜像内文件 `/opt/ascend_install.md`。

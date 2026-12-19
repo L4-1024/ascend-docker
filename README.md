@@ -16,6 +16,9 @@
 <br/>
 
 **获取镜像版本** → [supported-image](supported-image.md)
+<br/>
+
+**在线交互式选型器（1 分钟生成拉取与自检命令）** → [打开灵镜选型器](https://l4-1024.github.io/ascend-docker/selector/)
 
 </div>
 
