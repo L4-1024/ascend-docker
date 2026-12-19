@@ -18,7 +18,7 @@
 **获取镜像版本** → [supported-image](supported-image.md)
 <br/>
 
-**在线交互式选型器（1 分钟生成拉取与自检命令）** → [打开灵镜选型器](https://l4-1024.github.io/ascend-docker/selector/)
+<strong>在线交互式 1 分钟镜像选型器</strong>：<a href="https://l4-1024.github.io/ascend-docker/selector/">https://l4-1024.github.io/ascend-docker/selector/</a>
 
 </div>
 
@@ -42,7 +42,7 @@ docker run --rm --net=host --ipc=host \
   verify-ascend-image --mode runtime-npu
 ```
 
-> 交互式选型请打开 [1 分钟镜像选型器](https://l4-1024.github.io/ascend-docker/selector/)｜发版说明见 [v4.9.2 Release Notes](docs/releases/v4.9.2.md)｜实机基准见 [benchmarks](benchmarks/README.md)｜参与贡献与扩展见 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [自定义扩展模板](examples/custom-layer-template/README.md)。
+> 1 分钟镜像选型器：https://l4-1024.github.io/ascend-docker/selector/｜发版说明见 [v4.9.2 Release Notes](docs/releases/v4.9.2.md)｜实机基准见 [benchmarks](benchmarks/README.md)｜参与贡献与扩展见 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [自定义扩展模板](examples/custom-layer-template/README.md)。
 
 
 ### 拉取当前版本镜像

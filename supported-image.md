@@ -1,6 +1,6 @@
 ## 约定
 
-> **在线交互式选型**：按芯片（A2/A3/A5）、架构（`amd64`/`arm64`）与模式一键生成拉取及 30 秒实机自检命令 → [灵镜 1 分钟镜像选型器](https://l4-1024.github.io/ascend-docker/selector/)
+> **在线交互式选型**：按芯片（A2/A3/A5）、架构（`amd64`/`arm64`）与模式一键生成拉取及 30 秒实机自检命令 → 1 分钟镜像选型器：https://l4-1024.github.io/ascend-docker/selector/
 
 
 1. 当前工程发布的最终镜像坐标为 `swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-{device}-ubuntu:{tag}`，其中 `device` 支持 `a2`、`a3`、`a5`。
