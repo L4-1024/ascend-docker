@@ -47,12 +47,5 @@
         "${NPU_CORE_PIP_EXTRA_INDEX_URL:-https://pypi.tuna.tsinghua.edu.cn/simple}"
       ]
     }
-  },
-  "torch_npu": {
-    "download_script": "5-ascend-cann-torch/download/torch_npu.sh",
-    "source": {
-      "base_url": "https://gitcode.com/Ascend/pytorch/releases/download/v26.3.0-pytorch2.13.0",
-      "url_template": "{download_base_url}/torch_npu-{version}-cp313-cp313-manylinux_2_28_{cpu_arch}.whl"
-    }
   }
 }

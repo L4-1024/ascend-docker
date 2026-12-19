@@ -26,6 +26,11 @@ if [ ! -e "${cann_lib_dir}/libopapi.so" ] && [ -e "${cann_lib_dir}/libopapi_oam.
     ln -s libopapi_oam.so "${cann_lib_dir}/libopapi.so"
 fi
 
+# Exclude ops requiring internal aclnn_kernels/* headers absent in CANN 9.2.5 toolkit-only base
+if [ ! -d "${ASCEND_CANN_PACKAGE_PATH}/include/aclnn_kernels" ]; then
+    export ASCEND_OP_NAME="laser_attention;la_preprocess;ada_block_sparse_attention;sparse_block_estimate;norm_rope_concat;quant_flash_attn;fused_infer_attention_score;mul_add;quant_four_over_six_a5"
+fi
+
 # Patch build_ops.sh to skip TIK ops (msopgen templates not available in build env)
 if [ -f "build/build_ops.sh" ]; then
     sed -i '/build_tik_ops\.sh/s/^/# SKIPPED: /' build/build_ops.sh || true
