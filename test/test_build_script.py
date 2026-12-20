@@ -388,5 +388,64 @@ class TestYqAndScopedInstallMd(unittest.TestCase):
             self.assertIn("| 容器架构 | arm64 |", a5_arm64)
 
 
+
+
+import json as _json
+from pathlib import Path as _Path
+
+class TestSmokeRegressionGuards(unittest.TestCase):
+    def test_layer5_cpu_torch_meta_forbids_pypi_extra_index(self):
+        meta = _json.loads(
+            _Path("config/layers/5-ascend-cann-torch/download/meta.json").read_text(encoding="utf-8")
+        )
+        for pkg in ("torch", "torchvision", "torchaudio"):
+            build_cfg = meta[pkg]["build"]
+            self.assertIn("/whl/cpu", build_cfg["index_url"])
+            self.assertFalse(
+                build_cfg.get("extra_index_urls"),
+                f"{pkg} must not set extra_index_urls to avoid CUDA wheel pollution from PyPI",
+            )
+
+    def test_verify_cpu_torch_wheel_rejects_cuda_and_non_cpu_tag(self):
+        import tempfile
+        from build_system.artifacts.prepare import _verify_cpu_torch_wheel
+
+        with tempfile.TemporaryDirectory() as td:
+            tmp_dir = _Path(td) / "unpacked"
+            cache_dir = _Path(td) / "cache"
+            tmp_dir.mkdir()
+            cache_dir.mkdir()
+
+            # Non-+cpu wheel filename must be rejected
+            (cache_dir / "torchvision-0.28.0-cp313-cp313-manylinux_2_28_x86_64.whl").write_bytes(b"")
+            with self.assertRaises(RuntimeError):
+                _verify_cpu_torch_wheel(
+                    "torchvision",
+                    "https://download.pytorch.org/whl/cpu/",
+                    str(tmp_dir),
+                    str(cache_dir),
+                )
+
+            # +cpu wheel without CUDA binaries passes
+            for f in cache_dir.glob("*.whl"):
+                f.unlink()
+            (cache_dir / "torchvision-0.28.0+cpu-cp313-cp313-manylinux_2_28_x86_64.whl").write_bytes(b"")
+            _verify_cpu_torch_wheel(
+                "torchvision",
+                "https://download.pytorch.org/whl/cpu/",
+                str(tmp_dir),
+                str(cache_dir),
+            )
+
+    def test_layer5_install_and_layer7_zbal_guards_present(self):
+        inst = _Path("config/layers/5-ascend-cann-torch/install/install_npu_torch.sh").read_text(encoding="utf-8")
+        self.assertIn("+cpu-", inst)
+        self.assertIn("torchvision.ops", inst)
+
+        zbal = _Path("config/layers/7-ascend-infer-engines/build/memfabric_zbal.sh").read_text(encoding="utf-8")
+        self.assertIn('"zbal_core", "zbal_kernel", "opapi", "nnopbase"', zbal)
+        self.assertIn("readelf", zbal)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

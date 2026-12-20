@@ -15,6 +15,11 @@ cpu_torch_wheels=()
 for pattern in torch-*.whl torchvision-*.whl torchaudio-*.whl; do
     for wheel in "${STAGE_DIR}"/${pattern}; do
         if [ -f "$wheel" ]; then
+            base="$(basename "$wheel")"
+            if [[ "$base" != *"+cpu-"* ]]; then
+                echo "ERROR: Refusing to install non-CPU PyTorch wheel in NPU Layer 5: $base" >&2
+                exit 1
+            fi
             cpu_torch_wheels+=("$wheel")
         fi
     done
@@ -37,4 +42,14 @@ done
 if [ ${#npu_wheels[@]} -gt 0 ]; then
     uv pip install "${npu_wheels[@]}"
 fi
+
+# 构建期立即校验 torch / torchvision 为 CPU 构建且 ops.nms 可用，避免 CUDA wheel 污染流入下游层
+/opt/mamba/bin/python - <<'INNER_PY'
+import torch, torchvision
+assert "+cpu" in torch.__version__, f"Expected CPU torch, got {torch.__version__}"
+assert "+cpu" in torchvision.__version__, f"Expected CPU torchvision, got {torchvision.__version__}"
+assert hasattr(torchvision.ops, "nms"), "torchvision.ops.nms missing"
+print(f"Verified CPU PyTorch stack: torch={torch.__version__}, torchvision={torchvision.__version__}")
+INNER_PY
+
 echo "=== Layer 5: CPU PyTorch + NPU extensions installation complete ==="

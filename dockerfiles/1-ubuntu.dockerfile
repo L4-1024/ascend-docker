@@ -141,7 +141,9 @@ RUN mkdir -p "${CARGO_HOME}" && \
     } > "${CARGO_HOME}/config.toml" && \
     echo "export PATH=\$PATH:/usr/share/node-linux-${TARGETARCH}/bin:/usr/share/rust/bin" >> /etc/profile.d/myenv.sh && \
     echo "export CARGO_HOME=/usr/share/rust/cargo" >> /etc/profile.d/myenv.sh && \
-    echo "export CARGO_REGISTRIES_CRATES_IO_PROTOCOL=sparse" >> /etc/profile.d/myenv.sh
+    echo "export CARGO_REGISTRIES_CRATES_IO_PROTOCOL=sparse" >> /etc/profile.d/myenv.sh && \
+    ln -sf /usr/share/rust/bin/rustc /usr/local/bin/rustc && \
+    ln -sf /usr/share/rust/bin/cargo /usr/local/bin/cargo
 
 RUN echo '[storage]' > /etc/containers/storage.conf && \
     echo 'driver = "vfs"' >> /etc/containers/storage.conf && \

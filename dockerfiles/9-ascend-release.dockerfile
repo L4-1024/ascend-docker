@@ -41,7 +41,12 @@ RUN printf 'export MAMBA_INSTALL_PATH=/opt/mamba\nexport PATH="/opt/mamba/bin:${
 # 确保 yq 在系统默认 PATH (/usr/bin 或 /usr/local/bin) 中可用，避免增量构建或非 mamba shell 缺失 yq
 RUN if [ ! -x /usr/bin/yq ] && [ -x /opt/mamba/bin/yq ]; then \
       ln -sf /opt/mamba/bin/yq /usr/local/bin/yq; \
-    fi
+    fi && \
+    for bin in rustc cargo; do \
+      if [ -x "/usr/share/rust/bin/${bin}" ]; then \
+        ln -sf "/usr/share/rust/bin/${bin}" "/usr/local/bin/${bin}"; \
+      fi; \
+    done
 
 # 镜像元信息
 RUN mkdir -p /etc/Ascend

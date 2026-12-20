@@ -23,7 +23,7 @@ test -n "${torch_npu_wheel}"
 
 # Find torchvision wheel from host cache (CPU version)
 torchvision_wheel=
-for candidate in /host_cache/torchvision/${TORCHVISION_VERSION}/${TARGETARCH}/torchvision-*${torch_npu_suffix}.whl; do
+for candidate in /host_cache/torchvision/${TORCHVISION_VERSION}/${TARGETARCH}/torchvision-*+cpu-*${torch_npu_suffix}.whl; do
     if [ -f "${candidate}" ]; then
         torchvision_wheel="${candidate}"
         break
@@ -38,7 +38,7 @@ if [ -n "${torchvision_wheel}" ]; then
     python -m pip install --no-cache-dir --force-reinstall torch==2.13.0+cpu "${torchvision_wheel}" PyYAML "${torch_npu_wheel}" --index-url https://download.pytorch.org/whl/cpu/ --extra-index-url https://pypi.org/simple
 else
     echo "Installing from network..."
-    python -m pip install --no-cache-dir --force-reinstall torch==2.13.0+cpu torchvision==${SOURCE_ARTIFACT_VERSION} PyYAML "${torch_npu_wheel}" --index-url https://download.pytorch.org/whl/cpu/ --extra-index-url https://pypi.org/simple
+    python -m pip install --no-cache-dir --force-reinstall torch==2.13.0+cpu "torchvision==${TORCHVISION_VERSION}+cpu" --index-url https://download.pytorch.org/whl/cpu/ && python -m pip install --no-cache-dir PyYAML "${torch_npu_wheel}"
 fi
 
 cd "${SOURCE_DIR}"

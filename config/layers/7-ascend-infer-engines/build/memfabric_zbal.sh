@@ -20,6 +20,15 @@ setup_py = Path("setup.py")
 text = setup_py.read_text()
 text = text.replace("-hno-unused-parameter", "-Wno-unused-parameter")
 text = text.replace("-lno-unused-function", "-Wno-unused-function")
+# Ubuntu 24.04 ld defaults to --as-needed; opapi/nnopbase must follow static archives
+# zbal_core/zbal_kernel so op::PlatformInfo::GetSocVersion is resolved at runtime.
+old_libs = 'libraries = ["torch", "torch_npu", "c10", "torch_python", "opapi", "zbal_core", "zbal_kernel"]'
+new_libs = 'libraries = ["torch", "torch_npu", "c10", "torch_python", "zbal_core", "zbal_kernel", "opapi", "nnopbase"]'
+if old_libs in text:
+    text = text.replace(old_libs, new_libs, 1)
+    print("Patched zbal setup.py library link order (+nnopbase after static libs)")
+else:
+    raise RuntimeError("Expected libraries line not found in zbal setup.py")
 setup_py.write_text(text)
 PY
 
@@ -65,5 +74,23 @@ case "$(basename "${wheel_path}")" in
         exit 1
         ;;
 esac
+
+
+python - "${wheel_path}" <<'PY3'
+import subprocess, sys, tempfile, zipfile
+from pathlib import Path
+
+whl = sys.argv[1]
+with tempfile.TemporaryDirectory() as td:
+    with zipfile.ZipFile(whl) as zf:
+        so_members = [m for m in zf.namelist() if m.endswith(".so") and "zbal_" in m]
+        assert so_members, f"No zbal_*.so found in {whl}"
+        for m in so_members:
+            extracted = Path(zf.extract(m, td))
+            out = subprocess.check_output(["readelf", "-d", str(extracted)], text=True)
+            if "libnnopbase.so" not in out and "libopapi.so" not in out:
+                raise RuntimeError(f"{m} missing CANN opapi/nnopbase DT_NEEDED:\n{out}")
+            print(f"Verified DT_NEEDED for {m}: CANN opapi/nnopbase linked")
+PY3
 
 cp -v "${wheel_path}" "${OUT_DIR}/"

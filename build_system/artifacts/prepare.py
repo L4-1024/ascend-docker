@@ -72,6 +72,47 @@ def _find_uv_binary():
     return "uv"
 
 
+def _verify_cpu_torch_wheel(name, index_url, tmp_dir, cache_dir):
+    """Guard against accidental CUDA wheel pollution for CPU PyTorch artifacts."""
+    if "/whl/cpu" not in (index_url or ""):
+        return
+    if name not in {"torch", "torchvision", "torchaudio"}:
+        return
+
+    # 1. Check unpacked .so files do not link CUDA runtime libraries
+    for root, _, files in os.walk(tmp_dir):
+        for fname in files:
+            if not fname.endswith(".so") and ".so." not in fname:
+                continue
+            fpath = os.path.join(root, fname)
+            try:
+                proc = subprocess.run(
+                    ["readelf", "-d", fpath],
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+                needed = proc.stdout if proc.returncode == 0 else ""
+            except FileNotFoundError:
+                with open(fpath, "rb") as fh:
+                    blob = fh.read()
+                needed = "libcudart.so" if b"libcudart.so" in blob else (
+                    "libc10_cuda.so" if b"libc10_cuda.so" in blob else ""
+                )
+            if "libcudart.so" in needed or "libc10_cuda.so" in needed:
+                raise RuntimeError(
+                    f"CPU artifact {name} downloaded a CUDA-linked binary ({fname}); "
+                    f"refusing to pack into {cache_dir}"
+                )
+
+    # 2. Verify packed wheel filename carries +cpu local version tag
+    packed = glob.glob(os.path.join(cache_dir, f"{name}-*.whl"))
+    if not packed or not any("+cpu-" in os.path.basename(w) for w in packed):
+        raise RuntimeError(
+            f"CPU artifact {name} did not produce a +cpu wheel in {cache_dir}: {packed}"
+        )
+
+
 def _run_pip_wheel_download(name, artifact, cpu_arch, device, cache_dir):
     """Download a pip wheel artifact using uv + wheel pack.
 
@@ -102,8 +143,9 @@ def _run_pip_wheel_download(name, artifact, cpu_arch, device, cache_dir):
             "--no-deps",
             "--python-platform", platform,
             "--python-version", python_version,
-            "--index-strategy", "unsafe-best-match",
         ]
+        if extra_index_urls:
+            install_cmd.extend(["--index-strategy", "unsafe-best-match"])
         if index_url:
             install_cmd.extend(["--index-url", index_url])
         for url in extra_index_urls:
@@ -124,6 +166,7 @@ def _run_pip_wheel_download(name, artifact, cpu_arch, device, cache_dir):
         result = subprocess.run(pack_cmd, cwd=PROJECT_ROOT)
         if result.returncode != 0:
             raise RuntimeError(f"wheel pack failed for {name}: exit {result.returncode}")
+        _verify_cpu_torch_wheel(name, index_url, tmp_dir, cache_dir)
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
 

@@ -14,10 +14,7 @@
       "implementation": "CPython",
       "abi": "cp313",
       "platform_template": "manylinux_2_28_{cpu_arch}",
-      "index_url": "${NPU_CORE_PIP_INDEX_URL:-https://download.pytorch.org/whl/cpu/}",
-      "extra_index_urls": [
-        "${NPU_CORE_PIP_EXTRA_INDEX_URL:-https://pypi.tuna.tsinghua.edu.cn/simple}"
-      ]
+      "index_url": "${NPU_CORE_PIP_INDEX_URL:-https://download.pytorch.org/whl/cpu/}"
     }
   },
   "torchvision": {
@@ -28,10 +25,7 @@
       "implementation": "CPython",
       "abi": "cp313",
       "platform_template": "manylinux_2_28_{cpu_arch}",
-      "index_url": "${NPU_CORE_PIP_INDEX_URL:-https://download.pytorch.org/whl/cpu/}",
-      "extra_index_urls": [
-        "${NPU_CORE_PIP_EXTRA_INDEX_URL:-https://pypi.tuna.tsinghua.edu.cn/simple}"
-      ]
+      "index_url": "${NPU_CORE_PIP_INDEX_URL:-https://download.pytorch.org/whl/cpu/}"
     }
   },
   "torchaudio": {
@@ -42,10 +36,7 @@
       "implementation": "CPython",
       "abi": "cp313",
       "platform_template": "manylinux_2_28_{cpu_arch}",
-      "index_url": "${NPU_CORE_PIP_INDEX_URL:-https://download.pytorch.org/whl/cpu/}",
-      "extra_index_urls": [
-        "${NPU_CORE_PIP_EXTRA_INDEX_URL:-https://pypi.tuna.tsinghua.edu.cn/simple}"
-      ]
+      "index_url": "${NPU_CORE_PIP_INDEX_URL:-https://download.pytorch.org/whl/cpu/}"
     }
   }
 }
