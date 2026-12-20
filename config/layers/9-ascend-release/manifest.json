@@ -15,7 +15,17 @@
       ]
     }
   ],
-  "reinstall_clean": [],
+  "reinstall_clean": [
+    {
+      "name": "numpy",
+      "version": "2.4.6",
+      "purge_globs": [
+        "numpy",
+        "numpy-*.dist-info",
+        "numpy.libs"
+      ]
+    }
+  ],
   "local_wheels_nodeps": [
     {
       "package": "device-adapter",
@@ -157,7 +167,8 @@
           "a2"
         ],
         "arches": [
-          "amd64"
+          "amd64",
+          "arm64"
         ]
       },
       {
