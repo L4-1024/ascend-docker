@@ -19,8 +19,7 @@ uv pip install "${vllm_ascend_wheel}" --no-deps
 site_packages="$(/opt/mamba/bin/python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')"
 pow_files="$(grep -RIl 'triton\.language\.extra\.ascend\.libdevice\.pow' "${site_packages}/vllm_ascend" || true)"
 if [ -n "${pow_files}" ]; then
-    printf "%s
-" "${pow_files}" | xargs sed -i 's/triton\.language\.extra\.ascend\.libdevice\.pow/triton.language.extra.libdevice.pow/g'
+    printf "%s\n" "${pow_files}" | xargs sed -i 's/triton\.language\.extra\.ascend\.libdevice\.pow/triton.language.extra.libdevice.pow/g'
 fi
 
 # 兜底修补：防止 vllm_ascend 中顶层无条件 `from fla_npu ... import ...` 在未安装 fla_npu 时导致 DiffusionWorker 启动崩溃
@@ -42,7 +41,7 @@ for pyfile in root.rglob("*.py"):
     while i < len(lines):
         line = lines[i]
         # Only wrap unindented (top-level) `from fla_npu... import ...`
-        if re.match(r"^from\s+fla_npu", line):
+        if re.match(r"^from\s+fla_npu\b", line):
             block = [line]
             if "(" in line and ")" not in line:
                 i += 1
@@ -51,13 +50,10 @@ for pyfile in root.rglob("*.py"):
                     if ")" in lines[i]:
                         break
                     i += 1
-            new_lines.append("try:
-")
+            new_lines.append("try:\n")
             for bl in block:
                 new_lines.append("    " + bl)
-            new_lines.append("except ImportError:
-    pass
-")
+            new_lines.append("except ImportError:\n    pass\n")
             changed = True
         else:
             new_lines.append(line)
