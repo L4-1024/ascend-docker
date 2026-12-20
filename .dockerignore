@@ -1,4 +1,5 @@
-scripts/
+scripts/*
+!scripts/verify_image.py
 .git
 .gitignore
 .gitattributes
