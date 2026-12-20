@@ -44,7 +44,7 @@ if [ ${#npu_wheels[@]} -gt 0 ]; then
 fi
 
 # 构建期立即校验 torch / torchvision 为 CPU 构建且 ops.nms 可用，避免 CUDA wheel 污染流入下游层
-/opt/mamba/bin/python - <<'INNER_PY'
+TORCH_DEVICE_BACKEND_AUTOLOAD=0 /opt/mamba/bin/python - <<'INNER_PY'
 import torch, torchvision
 assert "+cpu" in torch.__version__, f"Expected CPU torch, got {torch.__version__}"
 assert "+cpu" in torchvision.__version__, f"Expected CPU torchvision, got {torchvision.__version__}"
