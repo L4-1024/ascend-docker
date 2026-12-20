@@ -100,6 +100,8 @@ PY
             pushd "${build_dir}/${subdir}" >/dev/null
             sed -i "s|/usr/local/Ascend/ascend-toolkit/latest|${CANN_ROOT}|g" CMakePresets.json
             sed -i "s|\"value\": \"python3\"|\"value\": \"${PY}\"|g" CMakePresets.json
+            export PATH="/opt/mamba/bin:${PATH}"
+            chmod +x build.sh cmake/util/*.sh scripts/*.sh cmake/util/makeself/makeself.sh 2>/dev/null || true
             bash build.sh
             OP_RUN=$(ls build_out/custom_opp_*.run | head -n 1)
             chmod +x "${OP_RUN}"

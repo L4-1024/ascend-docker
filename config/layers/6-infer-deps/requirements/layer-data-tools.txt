@@ -3,9 +3,6 @@
 # Lightweight web UI framework used by validation and demo tools.
 streamlit==1.57.0
 
-# Lance columnar dataset format support.
-lance==1.2.1
-
 # Lance/PyArrow integration package for dataset access.
 pylance==4.0.0
 

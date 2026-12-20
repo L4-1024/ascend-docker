@@ -74,6 +74,9 @@ def run_build_cpu_checks(manifest: dict[str, Any], device: str = "", arch: str =
             if "version" in spec and ver != spec["version"]:
                 _record(results, f"meta:{dist}", False, f"expected {spec['version']}, got {ver}")
                 continue
+            if "version_contains" in spec and spec["version_contains"] not in str(ver):
+                _record(results, f"meta:{dist}", False, f"expected substring {spec['version_contains']!r} in {ver!r}")
+                continue
             mod_spec = spec.get("module_spec")
             if mod_spec and importlib.util.find_spec(mod_spec) is None:
                 _record(results, f"meta:{dist}", False, f"module spec {mod_spec!r} not found")

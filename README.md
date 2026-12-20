@@ -5,7 +5,7 @@
 **让昇腾没有难跑的模型** — 开箱即用、一站式、可复现的昇腾容器镜像。
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
-[![Release](https://img.shields.io/badge/Release-v4.9.3-brightgreen.svg)](supported-image.md)
+[![Release](https://img.shields.io/badge/Release-v4.9.4-brightgreen.svg)](supported-image.md)
 [![Supported Devices](https://img.shields.io/badge/Devices-A2%20%7C%20A3%20%7C%20A5-orange)](https://www.hiascend.com/hardware/ai-server)
 [![Architecture](https://img.shields.io/badge/Architecture-amd64%20%7C%20arm64-green)](https://gitcode.com/Ascend-SACT/ascend-docker)
 [![Zread](https://img.shields.io/badge/Zread-Ask_AI-_.svg?style=flat&color=0052D9&labelColor=000000&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB3aWR0aD0iMTYiIGhlaWdodD0iMTYiIHZpZXdCb3g9IjAgMCAxNiAxNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTQuOTYxNTYgMS42MDAxSDIuMjQxNTZDMS44ODgxIDEuNjAwMSAxLjYwMTU2IDEuODg2NjQgMS42MDE1NiAyLjI0MDFWNC45NjAxQzEuNjAxNTYgNS4zMTM1NiAxLjg4ODEgNS42MDAxIDIuMjQxNTYgNS42MDAxSDQuOTYxNTZDNS4zMTUwMiA1LjYwMDEgNS42MDE1NiA1LjMxMzU2IDUuNjAxNTYgNC45NjAxVjIuMjQwMUM1LjYwMTU2IDEuODg2NjQgNS4zMTUwMiAxLjYwMDEgNC45NjE1NiAxLjYwMDFaIiBmaWxsPSIjZmZmIi8%2BCjxwYXRoIGQ9Ik00Ljk2MTU2IDEwLjM5OTlIMi4yNDE1NkMxLjg4ODEgMTAuMzk5OSAxLjYwMTU2IDEwLjY4NjQgMS42MDE1NiAxMS4wMzk5VjEzLjc1OTlDMS42MDE1NiAxNC4xMTM0IDEuODg4MSAxNC4zOTk5IDIuMjQxNTYgMTQuMzk5OUg0Ljk2MTU2QzUuMzE1MDIgMTQuMzk5OSA1LjYwMTU2IDE0LjExMzQgNS42MDE1NiAxMy43NTk5VjExLjAzOTlDNS42MDE1NiAxMC42ODY0IDUuMzE1MDIgMTAuMzk5OSA0Ljk2MTU2IDEwLjM5OTlaIiBmaWxsPSIjZmZmIi8%2BCjxwYXRoIGQ9Ik0xMy43NTg0IDEuNjAwMUgxMS4wMzg0QzEwLjY4NSAxLjYwMDEgMTAuMzk4NCAxLjg4NjY0IDEwLjM5ODQgMi4yNDAxVjQuOTYwMUMxMC4zOTg0IDUuMzEzNTYgMTAuNjg1IDUuNjAwMSAxMS4wMzg0IDUuNjAwMUgxMy43NTg0QzE0LjExMTkgNS42MDAxIDE0LjM5ODQgNS4zMTM1NiAxNC4zOTg0IDQuOTYwMVYyLjI0MDFDMTQuMzk4NCAxLjg4NjY0IDE0LjExMTkgMS42MDAxIDEzLjc1ODQgMS42MDAxWiIgZmlsbD0iI2ZmZiIvPgo8cGF0aCBkPSJNNCAxMkwxMiA0TDQgMTJaIiBmaWxsPSIjZmZmIi8%2BCjxwYXRoIGQ9Ik00IDEyTDEyIDQiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIxLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgo8L3N2Zz4K&logoColor=ffffff)](https://zread.ai/L4-1024/ascend-docker)
@@ -28,7 +28,7 @@
 
 | 设备 / 场景 | 架构 | 推荐版本 | 拉取地址 | 核心栈 |
 | :--- | :--- | :--- | :--- | :--- |
-| **Ascend 910B (A2)** 训推一体 | `amd64` | `v4.9.3`（最新） | `swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.9.3` | CANN 9.2.5 / PyTorch 2.13.0 / vLLM v0.30.0 / SGLang v1.0.0 |
+| **Ascend 910B (A2)** 训推一体 | `amd64` | `v4.9.4`（最新） | `swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.9.4` | CANN 9.2.5 / PyTorch 2.13.0 / vLLM v0.30.0 / SGLang v1.0.0 |
 | **Ascend 910C (A3)** / **950 (A5)** | `amd64` / `arm64` | 见 [版本矩阵](supported-image.md) | `swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-<device>-ubuntu:<tag>` | 按设备分层构建，详见 [supported-image.md](supported-image.md) |
 
 启动容器并运行内置的 **30 秒 NPU 实机自检门禁**（验证 CANN、`torch_npu` 矩阵算力、核心依赖与自定义算子）：
@@ -38,46 +38,46 @@ docker run --rm --net=host --ipc=host \
   --device=/dev/davinci0 --device=/dev/davinci_manager \
   --device=/dev/devmm_svm --device=/dev/hisi_hdc \
   -v /usr/local/Ascend/driver:/usr/local/Ascend/driver:ro \
-  swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.9.3 \
+  swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.9.4 \
   verify-ascend-image --mode runtime-npu
 ```
 
-> 1 分钟镜像选型器：https://l4-1024.github.io/ascend-docker/selector/｜发版说明见 [v4.9.3 Release Notes](docs/releases/v4.9.3.md)｜实机基准见 [benchmarks](benchmarks/README.md)｜参与贡献与扩展见 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [自定义扩展模板](examples/custom-layer-template/README.md)。
+> 1 分钟镜像选型器：https://l4-1024.github.io/ascend-docker/selector/｜发版说明见 [v4.9.4 Release Notes](docs/releases/v4.9.4.md)｜实机基准见 [benchmarks](benchmarks/README.md)｜参与贡献与扩展见 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [自定义扩展模板](examples/custom-layer-template/README.md)。
 
 
 ### 拉取当前版本镜像
 
 ```bash
-tag=v4.9.3
+tag=v4.9.4
 
 # A2 设备镜像
 docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:${tag}
 
-# A3 设备镜像（v4.9.3 暂未发布，如需请联系）
+# A3 设备镜像（v4.9.4 暂未发布，如需请联系）
 # docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:${tag}
 
-# A5 设备镜像（v4.9.3 暂未发布，如需请联系）
+# A5 设备镜像（v4.9.4 暂未发布，如需请联系）
 # docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a5-ubuntu:${tag}
 ```
 
 **预期输出：**
 ```
-v4.9.3: Pulling from ascend-sact/ascend-a2-ubuntu
-Status: Image is up to date for swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.9.3
+v4.9.4: Pulling from ascend-sact/ascend-a2-ubuntu
+Status: Image is up to date for swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.9.4
 ```
 
 ### 指定版本
 
 ```bash
-# 当前版本 v4.9.3 仅覆盖 A2 设备
-docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.9.3
+# 当前版本 v4.9.4 仅覆盖 A2 设备
+docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.9.4
 
 # 如需 A3/A5 镜像，请查看历史版本或提交 Issue
 # 完整版本覆盖情况请查看 supported-image.md
 ```
 
 
-> 默认构建只发布版本标签，例如 `v4.9.3`；需要移动 `latest` 时显式执行 `./build.sh release`。完整版本列表请查看 [supported-image](supported-image.md)。
+> 默认构建只发布版本标签，例如 `v4.9.4`；需要移动 `latest` 时显式执行 `./build.sh release`。完整版本列表请查看 [supported-image](supported-image.md)。
 
 ## 项目简介
 
@@ -179,7 +179,7 @@ docker buildx inspect multi-arch-builder --bootstrap
 
 | 版本 | 日期 | 更新内容 |
 |------|------|----------|
-| v4.9.3 | 2026.12 | CANN 9.2.5，PyTorch 2.13.0，vLLM / vLLM-Omni v0.30.0，vLLM Ascend v0.30.0.post2，SGLang v1.0.0，SGLang-Omni 0.3.0，Triton-Ascend 3.6.0，Mooncake v0.3.14 |
+| v4.9.4 | 2026.12 | CANN 9.2.5，PyTorch 2.13.0，vLLM / vLLM-Omni v0.30.0，vLLM Ascend v0.30.0.post2，SGLang v1.0.0，SGLang-Omni 0.3.0，Triton-Ascend 3.6.0，Mooncake v0.3.14 |
 | v4.2 | 2026.07 | CANN 9.0.0，vLLM 0.22.1，vLLM Ascend v0.22.1rc1，SGLang 0.5.14，Mooncake v0.3.8.post1 |
 | v4.1 | 2026.06 | vLLM Ascend v0.20.2rc1，Mooncake v0.3.8.post1，vLLM-Omni v0.20.0，SGLang v0.5.13 |
 | v4.0 | 2026.05 | A2/A3/A5 分层构建，CANN 9.0.0，Python 3.13，PyTorch 2.11，vLLM 0.19，SGLang 0.5.11 |

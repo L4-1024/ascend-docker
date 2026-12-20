@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0",
-  "version": "v4.9.3",
+  "version": "v4.9.4",
   "device": "a2",
   "arch": "amd64",
   "python": "/opt/mamba/bin/python",
@@ -35,15 +35,17 @@
   "custom_ops": [
     {
       "vendor": "na3d_varlen_npu",
-      "type": "run",
-      "file": "ops/na3d_varlen_npu_custom_opp_stable.run",
-      "sha256": "32909c0920a744d8c269db8b6176c9c8ba8f0ad482549b29441b97bbfc162ec9",
+      "type": "source_tar_gz",
+      "file": "ops/na3d_varlen_npu_src.tar.gz",
+      "sha256": "c86e6c5a10c9cd4b07ddf1316840a9f0f61918bc236b9aefc1e49e9e71342ca9",
       "devices": [
         "a2"
       ],
       "arches": [
-        "amd64"
-      ]
+        "amd64",
+        "arm64"
+      ],
+      "subdir": "."
     },
     {
       "vendor": "ear_vae_fused_npu",
@@ -91,6 +93,14 @@
       {
         "module": "transformers",
         "version": "5.27.1"
+      },
+      {
+        "module": "lance",
+        "has_attr": "dataset"
+      },
+      {
+        "module": "numpy",
+        "version": "2.4.6"
       }
     ],
     "metadata_only": [
@@ -101,6 +111,10 @@
         "required_files": [
           "/opt/mamba/lib/python3.13/site-packages/device_adapter/ascend_vdec/policy.py"
         ]
+      },
+      {
+        "dist": "vllm",
+        "version_contains": "0.35.0"
       }
     ],
     "forbidden_modules": [

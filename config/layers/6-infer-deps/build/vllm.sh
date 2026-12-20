@@ -2,6 +2,14 @@
 set -euxo pipefail
 
 cd "${SOURCE_DIR}"
+# Preserve exact release tag version before patching pyproject.toml/tools/build_rust.py
+# so setuptools-scm does not bump 0.35.0 to 0.35.1.dev0+dirty (which breaks vllm_ascend.utils.vllm_version_is).
+VLLM_TAG_VER="$(git describe --tags --exact-match 2>/dev/null || git describe --tags --abbrev=0 2>/dev/null || true)"
+VLLM_TAG_VER="${VLLM_TAG_VER#v}"
+if [ -n "${VLLM_TAG_VER}" ]; then
+    export SETUPTOOLS_SCM_PRETEND_VERSION="${VLLM_TAG_VER}"
+    export SETUPTOOLS_SCM_PRETEND_VERSION_FOR_VLLM="${VLLM_TAG_VER}"
+fi
 python -m pip install --no-cache-dir "setuptools-scm>=8.0" "cmake>=3.26.1" ninja "setuptools-rust>=1.9.0" wheel
 # Downgrade setuptools to satisfy vllm's build-system.requires (<81.0.0)
 python -m pip install --no-cache-dir 'setuptools<81.0.0,>=77.0.3'
