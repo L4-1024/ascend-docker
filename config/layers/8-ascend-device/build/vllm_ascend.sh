@@ -50,7 +50,7 @@ python "${SCRIPT_DIR}/patch_requirements.py" requirements.txt \
 
 # Skip A5 gmm_swiglu_oai_mx_quant when CANN toolkit lacks private blaze/gemm headers
 if [ "${DEVICE}" = "a5" ] && [ -f csrc/build_aclnn.sh ]; then
-    sed -i -E "/^[[:space:]]*"gmm_swiglu_oai_mx_quant"[[:space:]]*$/d" csrc/build_aclnn.sh
+    sed -i -E '/^[[:space:]]*"gmm_swiglu_oai_mx_quant"[[:space:]]*$/d' csrc/build_aclnn.sh
 fi
 
 # Allow custom ops .run installer to skip runtime shared-library validation (libopapi_math.so comes from L8 device ops)
