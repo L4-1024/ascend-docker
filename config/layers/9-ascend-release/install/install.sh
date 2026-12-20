@@ -48,9 +48,14 @@ PY
     )
 
     # 3. Install verified local wheels (no-deps)
-    mapfile -t NODEPS_WHLS < <(python3 - "${MANIFEST_FILE}" "${ASSETS_DIR}" << 'PY'
+    mapfile -t NODEPS_WHLS < <(python3 - "${MANIFEST_FILE}" "${ASSETS_DIR}" "${DEVICE:-}" "${TARGETARCH:-}" << 'PY'
 import json, os, sys
+dev, arch = sys.argv[3], sys.argv[4]
 for item in json.load(open(sys.argv[1])).get("local_wheels_nodeps", []):
+    if dev and item.get("devices") and dev not in item["devices"]:
+        continue
+    if arch and item.get("arches") and arch not in item["arches"]:
+        continue
     print(os.path.join(sys.argv[2], item["file"]))
 PY
     )
@@ -59,9 +64,14 @@ PY
     fi
 
     # 4. Install verified local wheels with lightweight deps (respecting npu-exclude.txt)
-    mapfile -t DEPS_WHLS < <(python3 - "${MANIFEST_FILE}" "${ASSETS_DIR}" << 'PY'
+    mapfile -t DEPS_WHLS < <(python3 - "${MANIFEST_FILE}" "${ASSETS_DIR}" "${DEVICE:-}" "${TARGETARCH:-}" << 'PY'
 import json, os, sys
+dev, arch = sys.argv[3], sys.argv[4]
 for item in json.load(open(sys.argv[1])).get("local_wheels_with_deps", []):
+    if dev and item.get("devices") and dev not in item["devices"]:
+        continue
+    if arch and item.get("arches") and arch not in item["arches"]:
+        continue
     print(os.path.join(sys.argv[2], item["file"]))
 PY
     )
@@ -97,9 +107,14 @@ PY
             popd >/dev/null
             rm -rf "${build_dir}"
         fi
-    done < <(python3 - "${MANIFEST_FILE}" << 'PY'
+    done < <(python3 - "${MANIFEST_FILE}" "${DEVICE:-}" "${TARGETARCH:-}" << 'PY'
 import json, sys
+dev, arch = sys.argv[2], sys.argv[3]
 for op in json.load(open(sys.argv[1])).get("custom_ops", []):
+    if dev and op.get("devices") and dev not in op["devices"]:
+        continue
+    if arch and op.get("arches") and arch not in op["arches"]:
+        continue
     print(f"{op['vendor']}|{op['type']}|{op['file']}|{op.get('subdir', '')}")
 PY
     )
@@ -107,7 +122,7 @@ PY
     # 6. Build-time CPU-safe verification gate
     VERIFY_SCRIPT="${STAGE_DIR}/scripts/verify_image.py"
     if [[ -f "${VERIFY_SCRIPT}" ]]; then
-        "${PY}" "${VERIFY_SCRIPT}" --mode build-cpu --manifest "${MANIFEST_FILE}"
+        "${PY}" "${VERIFY_SCRIPT}" --mode build-cpu --manifest "${MANIFEST_FILE}" --device "${DEVICE:-}" --arch "${TARGETARCH:-}"
     fi
 
     mkdir -p /opt/pip /opt/smoke-tests /usr/local/bin

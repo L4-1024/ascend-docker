@@ -15,9 +15,10 @@ ARG DEST_IMAGE=place_holder \
 SHELL ["/bin/bash", "-c"]
 
 # 通过 BuildKit bind mount 读取 staging 并应用 latest.txt 补丁 + 生成 pip freeze
+ENV ASCEND_IMAGE_DEVICE="${DEVICE}"
 RUN --mount=type=bind,source=stage/${BUILD_VERSION}/9-ascend-release/${DEVICE}/${TARGETARCH},target=/tmp/stage,ro \
     --mount=type=cache,id=uv-${TARGETARCH},target=/root/.cache/uv \
-    /tmp/stage/install/install.sh
+    DEVICE="${DEVICE}" TARGETARCH="${TARGETARCH}" /tmp/stage/install/install.sh
 
 # 安装 smoke test 工具
 COPY config/layers/common/test/ascend_container_smoke.py /opt/smoke-tests/ascend_container_smoke.py

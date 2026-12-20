@@ -12,6 +12,8 @@ directories).
 
 Dockerfiles use a single COPY to get everything.
 """
+import hashlib
+import json
 import os
 import shutil
 import glob
@@ -140,6 +142,8 @@ def stage_artifacts_for_build(
             # Stage install scripts
             _stage_install_scripts(layer_name, stage_dir, project_root)
             _stage_requirements(layer_name, stage_dir, project_root)
+            if layer_name == "9-ascend-release":
+                _stage_layer9_manifest_assets(device, container_arch, stage_dir, project_root)
 
             # Stage package files
             if all_artifacts:
@@ -301,3 +305,54 @@ def _stage_requirements(
     
     if files_copied == 0:
         logger.debug("  No requirements files for layer %s", layer_name)
+
+
+def _stage_layer9_manifest_assets(
+    device: str,
+    container_arch: str,
+    stage_dir: str,
+    project_root: str,
+):
+    """Stage declarative manifest.json, verify_image.py, and SHA-256 verified Layer 9 assets."""
+    manifest_path = os.path.join(project_root, "config", "layers", "9-ascend-release", "manifest.json")
+    assets_dir = os.environ.get(
+        "LAYER9_ASSETS_DIR",
+        os.path.join(project_root, "cache", "layer9_assets"),
+    )
+    if not os.path.isfile(manifest_path) or not os.path.isdir(assets_dir):
+        return
+
+    with open(manifest_path, "r", encoding="utf-8") as fh:
+        manifest = json.load(fh)
+
+    shutil.copy2(manifest_path, os.path.join(stage_dir, "manifest.json"))
+    verify_src = os.path.join(project_root, "scripts", "verify_image.py")
+    if os.path.isfile(verify_src):
+        scripts_dst = os.path.join(stage_dir, "scripts")
+        os.makedirs(scripts_dst, exist_ok=True)
+        shutil.copy2(verify_src, os.path.join(scripts_dst, "verify_image.py"))
+
+    assets_dst = os.path.join(stage_dir, "assets")
+    os.makedirs(assets_dst, exist_ok=True)
+
+    for grp in ("local_wheels_nodeps", "local_wheels_with_deps", "custom_ops"):
+        for item in manifest.get(grp, []):
+            if device and item.get("devices") and device not in item["devices"]:
+                continue
+            if container_arch and item.get("arches") and container_arch not in item["arches"]:
+                continue
+            rel = item["file"]
+            src_fp = os.path.join(assets_dir, rel)
+            if not os.path.isfile(src_fp):
+                raise FileNotFoundError(f"Layer 9 asset missing for {device}/{container_arch}: {src_fp}")
+            expected_sha = item.get("sha256")
+            if expected_sha:
+                actual_sha = hashlib.sha256(open(src_fp, "rb").read()).hexdigest()
+                if actual_sha != expected_sha:
+                    raise ValueError(
+                        f"Layer 9 asset SHA-256 mismatch for {rel}: expected {expected_sha}, got {actual_sha}"
+                    )
+            dst_fp = os.path.join(assets_dst, rel)
+            os.makedirs(os.path.dirname(dst_fp), exist_ok=True)
+            shutil.copy2(src_fp, dst_fp)
+            logger.info("  Staged Layer 9 manifest asset (%s/%s): %s", device, container_arch, rel)

@@ -14,6 +14,7 @@ import importlib.metadata
 import importlib.util
 import json
 import os
+import platform
 import subprocess
 import sys
 from pathlib import Path
@@ -35,7 +36,7 @@ def _resolve_attr(obj: Any, attr_path: str) -> bool:
     return True
 
 
-def run_build_cpu_checks(manifest: dict[str, Any]) -> list[dict[str, Any]]:
+def run_build_cpu_checks(manifest: dict[str, Any], device: str = "", arch: str = "") -> list[dict[str, Any]]:
     results: list[dict[str, Any]] = []
     verify = manifest.get("verify", {})
 
@@ -114,7 +115,15 @@ def run_build_cpu_checks(manifest: dict[str, Any]) -> list[dict[str, Any]]:
         candidate = Path(cann_root) / "opp"
         if candidate.is_dir():
             opp_path = str(candidate)
-    for vendor in verify.get("custom_op_vendors", []):
+    for entry in verify.get("custom_op_vendors", []):
+        if isinstance(entry, dict):
+            vendor = entry["vendor"]
+            if device and entry.get("devices") and device not in entry["devices"]:
+                continue
+            if arch and entry.get("arches") and arch not in entry["arches"]:
+                continue
+        else:
+            vendor = entry
         if not opp_path:
             _record(results, f"op:{vendor}", False, "ASCEND_OPP_PATH not set and default opp dir missing")
             continue
@@ -174,6 +183,16 @@ def main() -> int:
         help="Path to Layer 9 manifest.json.",
     )
     parser.add_argument("--json", action="store_true", dest="as_json", help="Emit JSON summary.")
+    parser.add_argument(
+        "--device",
+        default=os.environ.get("ASCEND_IMAGE_DEVICE", ""),
+        help="Target device variant (e.g. a2, a3, a5) for scoped checks.",
+    )
+    parser.add_argument(
+        "--arch",
+        default="",
+        help="Target arch (amd64/arm64) for scoped checks.",
+    )
     args = parser.parse_args()
 
     manifest_path = Path(args.manifest)
@@ -182,7 +201,9 @@ def main() -> int:
         return 2
 
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    results = run_build_cpu_checks(manifest)
+    arch = args.arch or ("arm64" if platform.machine() in ("aarch64", "arm64") else "amd64")
+    device = args.device or manifest.get("device", "")
+    results = run_build_cpu_checks(manifest, device=device, arch=arch)
     if args.mode == "runtime-npu":
         results.extend(run_runtime_npu_checks())
 

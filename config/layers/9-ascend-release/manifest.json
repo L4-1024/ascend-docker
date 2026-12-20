@@ -16,9 +16,50 @@
     }
   ],
   "reinstall_clean": [],
-  "local_wheels_nodeps": [],
-  "local_wheels_with_deps": [],
-  "custom_ops": [],
+  "local_wheels_nodeps": [
+    {
+      "package": "device-adapter",
+      "version": "0.2.1",
+      "file": "wheels/device_adapter-0.2.1-py3-none-any.whl",
+      "sha256": "847bf4148263c90de012314dde4514efba871931a8c14bf3800090a03134741e"
+    }
+  ],
+  "local_wheels_with_deps": [
+    {
+      "package": "qzcli",
+      "version": "0.6.1",
+      "file": "wheels/qzcli-0.6.1-py3-none-any.whl",
+      "sha256": "5fc1cf40d1e378550e94e66d950a8c5bf82ce3621fa2dc524bb21dc6148413d7"
+    }
+  ],
+  "custom_ops": [
+    {
+      "vendor": "na3d_varlen_npu",
+      "type": "run",
+      "file": "ops/na3d_varlen_npu_custom_opp_stable.run",
+      "sha256": "32909c0920a744d8c269db8b6176c9c8ba8f0ad482549b29441b97bbfc162ec9",
+      "devices": [
+        "a2"
+      ],
+      "arches": [
+        "amd64"
+      ]
+    },
+    {
+      "vendor": "ear_vae_fused_npu",
+      "type": "source_tar_gz",
+      "subdir": "ascendc_op",
+      "file": "ops/ear_vae_fused_npu_src.tar.gz",
+      "sha256": "d0057abab2e3d46d4cdf6e01290d3911d3b0b4e9ff6ac0f7dce57426eab36ce7",
+      "devices": [
+        "a2"
+      ],
+      "arches": [
+        "amd64",
+        "arm64"
+      ]
+    }
+  ],
   "verify": {
     "imports": [
       {
@@ -55,13 +96,24 @@
     "metadata_only": [
       {
         "dist": "device-adapter",
-        "module_spec": "device_adapter"
+        "version": "0.2.1",
+        "module_spec": "device_adapter",
+        "required_files": [
+          "/opt/mamba/lib/python3.13/site-packages/device_adapter/ascend_vdec/policy.py"
+        ]
       }
     ],
     "forbidden_modules": [
       "bitsandbytes"
     ],
     "cli_checks": [
+      {
+        "cmd": [
+          "/opt/mamba/bin/qzcli",
+          "--version"
+        ],
+        "contains": "0.6.1"
+      },
       {
         "cmd": [
           "yq",
@@ -84,6 +136,26 @@
         "contains": "cargo"
       }
     ],
-    "custom_op_vendors": []
+    "custom_op_vendors": [
+      {
+        "vendor": "na3d_varlen_npu",
+        "devices": [
+          "a2"
+        ],
+        "arches": [
+          "amd64"
+        ]
+      },
+      {
+        "vendor": "ear_vae_fused_npu",
+        "devices": [
+          "a2"
+        ],
+        "arches": [
+          "amd64",
+          "arm64"
+        ]
+      }
+    ]
   }
 }
