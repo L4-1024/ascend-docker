@@ -53,7 +53,7 @@ def generate_markdown(repo_root: Path, version: str, prev_tag: str | None) -> st
     lines: list[str] = [
         f"# 灵镜 (`ascend-docker`) {version} Release Notes",
         "",
-        f"> **推荐拉取地址（Ascend 910B / A2 / `linux/amd64` + `linux/arm64` 双架构统一 Index）**：`swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:{version}`",
+        f"> **推荐拉取地址（Ascend A2 / A3 / A5，`linux/amd64` + `linux/arm64` 双架构统一 Index）**：`swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-{{a2,a3,a5}}-ubuntu:{version}`",
         "",
         "## 1. 核心软件栈矩阵（SSOT）",
         "",

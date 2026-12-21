@@ -55,7 +55,7 @@
         <div>
           <label for="version">镜像版本</label>
           <select id="version">
-            <option value="v4.9.4" selected>v4.9.4（最新 A2 双架构验证基线）</option>
+            <option value="v4.9.4" selected>v4.9.4（最新 A2/A3/A5 双架构全量基线）</option>
             <option value="v4.9.2">v4.9.2（A2 历史基线）</option>
             <option value="v4.0">v4.0（A2/A3 历史双架构）</option>
           </select>
@@ -95,7 +95,7 @@
 
   <script>
     const STACKS = {
-      "v4.9.4": { cann: "CANN 9.2.5", torch: "PyTorch 2.13.0", engines: "vLLM v0.35.0 / SGLang v1.0.1", devices: ["a2"], archs: ["amd64", "arm64"] },
+      "v4.9.4": { cann: "CANN 9.2.5", torch: "PyTorch 2.13.0", engines: "vLLM v0.35.0 / SGLang v1.0.1", devices: ["a2", "a3", "a5"], archs: ["amd64", "arm64"] },
       "v4.9.2": { cann: "CANN 9.2.5", torch: "PyTorch 2.13.0", engines: "vLLM v0.30.0 / SGLang v1.0.0", devices: ["a2"], archs: ["amd64"] },
       "v4.0": { cann: "CANN 8.5+", torch: "PyTorch 2.8+", engines: "vLLM / SGLang / MindSpeed", devices: ["a2", "a3"], archs: ["amd64", "arm64"] }
     };
