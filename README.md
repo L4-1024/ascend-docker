@@ -29,7 +29,8 @@
 | 设备 / 场景 | 架构 | 推荐版本 | 拉取地址 | 核心栈 |
 | :--- | :--- | :--- | :--- | :--- |
 | **Ascend 910B (A2)** 训推一体 | `amd64` / `arm64` | `v4.9.4`（最新） | `swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.9.4` | CANN 9.2.5 / PyTorch 2.13.0 / vLLM v0.35.0 / SGLang v1.0.1 |
-| **Ascend 910C (A3)** / **950 (A5)** | `amd64` / `arm64` | 见 [版本矩阵](supported-image.md) | `swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-<device>-ubuntu:<tag>` | 按设备分层构建，详见 [supported-image.md](supported-image.md) |
+| **Ascend 910C (A3)** 训推一体 | `amd64` / `arm64` | `v4.9.4`（最新） | `swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:v4.9.4` | CANN 9.2.5 / PyTorch 2.13.0 / vLLM v0.35.0 / SGLang v1.0.1 |
+| **Ascend 950 (A5)** 训推一体 | `amd64` / `arm64` | `v4.9.4`（最新） | `swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a5-ubuntu:v4.9.4` | CANN 9.2.5 / PyTorch 2.13.0 / vLLM v0.35.0 / SGLang v1.0.1 |
 
 启动容器并运行内置的 **30 秒 NPU 实机自检门禁**（验证 CANN、`torch_npu` 矩阵算力、核心依赖与自定义算子）：
 
@@ -53,11 +54,11 @@ tag=v4.9.4
 # A2 设备镜像
 docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:${tag}
 
-# A3 设备镜像（v4.9.4 暂未发布，如需请联系）
-# docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:${tag}
+# A3 设备镜像
+docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:${tag}
 
-# A5 设备镜像（v4.9.4 暂未发布，如需请联系）
-# docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a5-ubuntu:${tag}
+# A5 设备镜像
+docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a5-ubuntu:${tag}
 ```
 
 **预期输出：**
@@ -69,10 +70,11 @@ Status: Image is up to date for swr.cn-north-4.myhuaweicloud.com/ascend-sact/asc
 ### 指定版本
 
 ```bash
-# 当前版本 v4.9.4 仅覆盖 A2 设备
+# 当前版本 v4.9.4 已全量覆盖 A2 / A3 / A5 设备（双架构统一 Index：amd64 + arm64）
 docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.9.4
+docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:v4.9.4
+docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a5-ubuntu:v4.9.4
 
-# 如需 A3/A5 镜像，请查看历史版本或提交 Issue
 # 完整版本覆盖情况请查看 supported-image.md
 ```
 
