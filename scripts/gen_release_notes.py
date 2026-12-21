@@ -37,28 +37,34 @@ def _git_commits(repo_root: Path, prev_tag: str | None) -> list[str]:
 def generate_markdown(repo_root: Path, version: str, prev_tag: str | None) -> str:
     manifest = _read_json(repo_root / "config/layers/9-ascend-release/manifest.json")
     cann_cfg = _read_json(repo_root / "config/layers/5-ascend-cann-torch/software.json")
+    deps_cfg = _read_json(repo_root / "config/layers/6-infer-deps/software.json")
     infer_cfg = _read_json(repo_root / "config/layers/7-ascend-infer-engines/software.json")
+    dev_cfg = _read_json(repo_root / "config/layers/8-ascend-device/software.json")
 
     def _ver(cfg: dict, key: str) -> str:
         val = cfg.get(key)
         if isinstance(val, dict):
-            return str(val.get("version") or val.get("tag") or val.get("branch") or "—")
-        return str(val) if val else "—"
+            raw = str(val.get("version") or val.get("tag") or val.get("branch") or "—")
+        else:
+            raw = str(val) if val else "—"
+        m = re.search(r":-([^}]+)\}", raw)
+        return m.group(1) if m else raw
 
     lines: list[str] = [
         f"# 灵镜 (`ascend-docker`) {version} Release Notes",
         "",
-        f"> **推荐拉取地址（Ascend 910B / A2 / `linux/amd64`）**：`swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:{version}`",
+        f"> **推荐拉取地址（Ascend 910B / A2 / `linux/amd64` + `linux/arm64` 双架构统一 Index）**：`swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:{version}`",
         "",
         "## 1. 核心软件栈矩阵（SSOT）",
         "",
         "| 类别 | 组件 | 版本 / 标识 |",
         "| :--- | :--- | :--- |",
         f"| 基础系统 | Ubuntu / Python | `24.04` / `3.13` (`/opt/mamba`) |",
-        f"| 昇腾底层 | CANN | `{_ver(cann_cfg, 'cann')}` |",
-        f"| 深度学习框架 | PyTorch / torch-npu | `{_ver(cann_cfg, 'torch')}` / `{_ver(cann_cfg, 'torch_npu')}` |",
-        f"| 推理引擎 | vLLM / vLLM-Ascend | `{_ver(infer_cfg, 'vllm')}` / `{_ver(infer_cfg, 'vllm_ascend')}` |",
-        f"| 推理引擎 | SGLang / SGLang-Omni | `{_ver(infer_cfg, 'sglang')}` / `{_ver(infer_cfg, 'sglang_omni')}` |",
+        f"| 昇腾底层 | CANN | `{_ver(cann_cfg, 'cann_common')}` |",
+        f"| 深度学习框架 | PyTorch / torch-npu / torchvision | `{_ver(cann_cfg, 'torch')}+cpu` / `{_ver(cann_cfg, 'torch_npu')}` / `{_ver(cann_cfg, 'torchvision')}+cpu` |",
+        f"| 推理引擎 | vLLM / vLLM-Omni / vLLM-Ascend | `{_ver(deps_cfg, 'vllm')}` / `{_ver(deps_cfg, 'vllm_omni')}` / `{_ver(dev_cfg, 'vllm_ascend')}` |",
+        f"| 推理引擎 | SGLang / SGLang-Omni / Triton-Ascend | `{_ver(infer_cfg, 'sglang')}` / `{_ver(infer_cfg, 'sglang_omni')}` / `{_ver(infer_cfg, 'triton_ascend')}` |",
+        f"| 通信与扩展 | Mooncake / memfabric_zbal / Diffusers | `{_ver(infer_cfg, 'mooncake')}` / `{_ver(infer_cfg, 'memfabric_zbal')}` / `{_ver(deps_cfg, 'diffusers')}` |",
         "",
         "## 2. Layer 9 声明式增强与修复（`manifest.json`）",
         "",

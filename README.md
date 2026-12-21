@@ -28,7 +28,7 @@
 
 | 设备 / 场景 | 架构 | 推荐版本 | 拉取地址 | 核心栈 |
 | :--- | :--- | :--- | :--- | :--- |
-| **Ascend 910B (A2)** 训推一体 | `amd64` | `v4.9.4`（最新） | `swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.9.4` | CANN 9.2.5 / PyTorch 2.13.0 / vLLM v0.30.0 / SGLang v1.0.0 |
+| **Ascend 910B (A2)** 训推一体 | `amd64` / `arm64` | `v4.9.4`（最新） | `swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.9.4` | CANN 9.2.5 / PyTorch 2.13.0 / vLLM v0.35.0 / SGLang v1.0.1 |
 | **Ascend 910C (A3)** / **950 (A5)** | `amd64` / `arm64` | 见 [版本矩阵](supported-image.md) | `swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-<device>-ubuntu:<tag>` | 按设备分层构建，详见 [supported-image.md](supported-image.md) |
 
 启动容器并运行内置的 **30 秒 NPU 实机自检门禁**（验证 CANN、`torch_npu` 矩阵算力、核心依赖与自定义算子）：
@@ -179,7 +179,7 @@ docker buildx inspect multi-arch-builder --bootstrap
 
 | 版本 | 日期 | 更新内容 |
 |------|------|----------|
-| v4.9.4 | 2026.12 | CANN 9.2.5，PyTorch 2.13.0，vLLM / vLLM-Omni v0.30.0，vLLM Ascend v0.30.0.post2，SGLang v1.0.0，SGLang-Omni 0.3.0，Triton-Ascend 3.6.0，Mooncake v0.3.14 |
+| v4.9.4 | 2026.12 | CANN 9.2.5，PyTorch 2.13.0+cpu，torchvision 0.28.0+cpu，vLLM v0.35.0 / vLLM-Omni v0.35.0rc1，vLLM Ascend v0.35.0rc，SGLang v1.0.1，SGLang-Omni 0.3.0，Triton-Ascend 3.6.0.post3，Mooncake v0.3.14，na3d_varlen_npu + ear_vae_fused_npu |
 | v4.2 | 2026.07 | CANN 9.0.0，vLLM 0.22.1，vLLM Ascend v0.22.1rc1，SGLang 0.5.14，Mooncake v0.3.8.post1 |
 | v4.1 | 2026.06 | vLLM Ascend v0.20.2rc1，Mooncake v0.3.8.post1，vLLM-Omni v0.20.0，SGLang v0.5.13 |
 | v4.0 | 2026.05 | A2/A3/A5 分层构建，CANN 9.0.0，Python 3.13，PyTorch 2.11，vLLM 0.19，SGLang 0.5.11 |
