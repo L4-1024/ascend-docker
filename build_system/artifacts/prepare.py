@@ -332,9 +332,10 @@ def _build_source_wheel_artifact_single(name, cpu_arch, device):
     container_arch = cpu_to_container_arch(cpu_arch)
     # 走双节点 builder：amd64 本机原生、arm64 远程 ssh:// 节点原生（不再 QEMU）。
     builder = os.environ.get("BUILDX_BUILDER", "multi-arch-builder")
+    builder_args = ["--builder", builder] if builder and builder != "default" else []
     cmd = [
         "docker", "buildx", "build",
-        "--builder", builder,
+        *builder_args,
         "--progress=plain",
         "--platform", f"linux/{container_arch}",
         "-f", dockerfile,

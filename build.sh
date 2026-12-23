@@ -38,33 +38,61 @@ print_help() {
     echo "  --force                      即使目标镜像已存在也强制重新构建"
     echo "  --skip-cache                 跳过缓存准备（假设缓存已就绪）"
     echo "  --skip-stage                 跳过 staging（假设 stage 已就绪）"
+    echo "  --push                       单架构构建时推送到镜像仓库（等价 SINGLE_ARCH_PUSH=1）"
+    echo "  --arch-tag-suffix            单架构构建时为 tag 追加 -<arch> 后缀（等价 ARCH_TAG_SUFFIX=1）"
     echo "  -h, --help                   显示帮助信息并退出"
     echo ""
 }
 
+if [ "$#" -eq 0 ] || [[ "$1" == "-h" ]] || [[ "$1" == "--help" ]]; then
+    print_help
+    exit 0
+fi
+
+# ── Parse shared options ──────────────────────────────────────────
+arch=""
+device="all"
+skip_cache=0
+skip_stage=0
+dry_run=0
+list_images=0
+
+for arg in "$@"; do
+    case "$arg" in
+        --dry-run) dry_run=1 ;;
+        --list-images|--list) list_images=1 ;;
+        --skip-cache) skip_cache=1 ;;
+        --skip-stage) skip_stage=1 ;;
+        --push) export SINGLE_ARCH_PUSH=1 ;;
+        --arch-tag-suffix) export ARCH_TAG_SUFFIX=1 ;;
+    esac
+done
+
 check_dependencies() {
     if ! command -v python3 &> /dev/null; then
-        echo "错误: python3 命令未安装"
+        echo "错误: python3 命令未安装" >&2
         exit 1
     fi
     
     if ! python3 -c "import importlib; importlib.import_module('$PYTHON_MODULE')" &> /dev/null; then
-        echo "错误: Python构建模块不可导入: $PYTHON_MODULE"
+        echo "错误: Python构建模块不可导入: $PYTHON_MODULE" >&2
         exit 1
     fi
     
-    if ! command -v docker &> /dev/null; then
-        echo "错误: docker 命令未安装"
-        exit 1
-    fi
-    
-    if ! docker buildx version &> /dev/null; then
-        echo "错误: docker buildx 未安装"
-        exit 1
+    if [ "$dry_run" -eq 0 ] && [ "$list_images" -eq 0 ]; then
+        if ! command -v docker &> /dev/null; then
+            echo "错误: docker 命令未安装" >&2
+            exit 1
+        fi
+        
+        if ! docker buildx version &> /dev/null; then
+            echo "错误: docker buildx 未安装" >&2
+            exit 1
+        fi
     fi
     
     if ! command -v jq &> /dev/null; then
-        echo "警告: jq 命令未安装，部分功能可能受限"
+        echo "警告: jq 命令未安装，部分功能可能受限" >&2
     fi
 }
 
@@ -89,30 +117,9 @@ prepare_docker_config() {
     echo "警告: Docker 配置目录不可写，已使用临时 DOCKER_CONFIG=$DOCKER_CONFIG" >&2
 }
 
-prepare_docker_config
-
-
-if [ "$#" -eq 0 ] || [[ "$1" == "-h" ]] || [[ "$1" == "--help" ]]; then
-    print_help
-    exit 0
+if [ "$dry_run" -eq 0 ] && [ "$list_images" -eq 0 ]; then
+    prepare_docker_config
 fi
-
-# ── Parse shared options ──────────────────────────────────────────
-arch=""
-device="all"
-skip_cache=0
-skip_stage=0
-dry_run=0
-list_images=0
-
-for arg in "$@"; do
-    case "$arg" in
-        --dry-run) dry_run=1 ;;
-        --list-images|--list) list_images=1 ;;
-        --skip-cache) skip_cache=1 ;;
-        --skip-stage) skip_stage=1 ;;
-    esac
-done
 
 # Extract --arch / -a value
 prev=""
@@ -259,9 +266,51 @@ EOF
     docker buildx use "$builder_name" >/dev/null 2>&1 || true
 }
 
-# list-images / dry-run 是纯查询与规划，不需要 buildx builder / ARM 节点
+host_container_arch() {
+    case "$(uname -m)" in
+        x86_64|amd64) printf '%s\n' amd64 ;;
+        aarch64|arm64) printf '%s\n' arm64 ;;
+        *) printf '%s\n' "" ;;
+    esac
+}
+
+ensure_native_single_arch_builder() {
+    local target_arch="$1"
+    if [ -n "${BUILDX_BUILDER:-}" ]; then
+        docker buildx use "${BUILDX_BUILDER}" >/dev/null 2>&1 || true
+        return 0
+    fi
+
+    local builder_name="native-single-arch-builder"
+    if docker buildx inspect "${builder_name}" >/dev/null 2>&1; then
+        docker buildx use "${builder_name}" >/dev/null 2>&1 || true
+        export BUILDX_BUILDER="${builder_name}"
+        return 0
+    fi
+
+    echo "单架构原生模式 (${target_arch}): 初始化本机 docker-container builder ${builder_name} (无需 ARM64_NODE_SSH)..."
+    if docker buildx create \
+        --name "${builder_name}" \
+        --driver docker-container \
+        --driver-opt env.BUILDKIT_PROGRESS=plain \
+        --platform "linux/${target_arch}" \
+        --use >/dev/null 2>&1; then
+        export BUILDX_BUILDER="${builder_name}"
+    else
+        echo "警告: 无法创建 docker-container builder，回退到默认 Docker builder" >&2
+        export BUILDX_BUILDER="default"
+    fi
+}
+
+# list-images / dry-run 是纯查询与规划，不需要 buildx builder / ARM 节点；
+# 单架构原生 CI（--arch 与当前宿主机架构一致，或 NATIVE_SINGLE_ARCH=1）直接使用本机 builder，无需双节点组网。
 if [ "$list_images" -eq 0 ] && [ "$dry_run" -eq 0 ]; then
-    ensure_multi_node_builder
+    native_arch="$(host_container_arch)"
+    if [ -n "$arch" ] && { [ "$arch" = "$native_arch" ] || [ "${NATIVE_SINGLE_ARCH:-0}" = "1" ]; }; then
+        ensure_native_single_arch_builder "$arch"
+    else
+        ensure_multi_node_builder
+    fi
 fi
 
 # ── Prepare cache directory ───────────────────────────────────────
@@ -304,7 +353,7 @@ print(' '.join(result))
 build_args=()
 for arg in "$@"; do
     case "$arg" in
-        --skip-cache|--skip-stage) ;;
+        --skip-cache|--skip-stage|--push|--arch-tag-suffix) ;;
         *) build_args+=("$arg") ;;
     esac
 done

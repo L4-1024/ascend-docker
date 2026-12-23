@@ -534,5 +534,59 @@ class TestAuditRegressionGuards(unittest.TestCase):
                     _stage_layer9_manifest_assets("a2", "amd64", stage_dir, str(PROJECT_ROOT))
 
 
+class TestSingleArchNativeCiAndCnb(unittest.TestCase):
+    """Verify single-arch native CI planning (push, tag suffix, dynamic builder) and CNB config."""
+
+    def test_single_arch_push_and_tag_suffix_chain(self):
+        import unittest.mock as mock
+        from build_system.core.context import BuildContext
+        from build_system.planning.image import create_image_build_plan
+
+        ctx = BuildContext(str(PROJECT_ROOT))
+        env = {
+            "SINGLE_ARCH_PUSH": "1",
+            "ARCH_TAG_SUFFIX": "1",
+            "BUILDX_BUILDER": "native-single-arch-builder",
+            "BUILDX_MEMORY": "none",
+        }
+        with mock.patch.dict(os.environ, env):
+            plan1 = create_image_build_plan(ctx, "1", arch="arm64", device="a2")
+            plan2 = create_image_build_plan(ctx, "2", arch="arm64", device="a2")
+            plan9 = create_image_build_plan(ctx, "9", arch="arm64", device="a2")
+
+        self.assertIn("--push", plan1.docker_cmd)
+        self.assertNotIn("--load", plan1.docker_cmd)
+        self.assertIn("native-single-arch-builder", plan1.docker_cmd)
+        self.assertFalse(any(tok.startswith("--memory=") for tok in plan1.docker_cmd))
+        self.assertTrue(plan1.dest_image.endswith("-arm64"))
+        # Layer 1 upstream base stays unsuffixed; Layer 2 base chains from Layer 1 -arm64
+        self.assertIn("BASE_IMAGE=swr.cn-south-1.myhuaweicloud.com/ascendhub/ubuntu:24.04-base", plan1.docker_cmd)
+        self.assertIn(f"BASE_IMAGE={plan1.dest_image}", plan2.docker_cmd)
+        # Layer 9 release image carries -arm64 suffix matching publish_multiarch_manifest.sh
+        self.assertIn(f"ascend-a2-ubuntu:{ctx.global_tag}-arm64", plan9.dest_image)
+
+    def test_default_builder_omits_builder_flag(self):
+        import unittest.mock as mock
+        from build_system.core.context import BuildContext
+        from build_system.planning.image import create_image_build_plan
+
+        ctx = BuildContext(str(PROJECT_ROOT))
+        with mock.patch.dict(os.environ, {"BUILDX_BUILDER": "default"}):
+            plan = create_image_build_plan(ctx, "1", arch="amd64", device="a2")
+        self.assertNotIn("--builder", plan.docker_cmd)
+
+    def test_build_sh_has_native_single_arch_bypass_and_cnb_yml_exists(self):
+        build_sh = _read("build.sh")
+        self.assertIn("ensure_native_single_arch_builder", build_sh)
+        self.assertIn("host_container_arch", build_sh)
+        self.assertIn("SINGLE_ARCH_PUSH=1", build_sh)
+        self.assertIn("ARCH_TAG_SUFFIX=1", build_sh)
+
+        cnb_yml = _read(".cnb.yml")
+        self.assertIn("cnb:arch:amd64", cnb_yml)
+        self.assertIn("cnb:arch:arm64:v8", cnb_yml)
+        self.assertIn("publish_multiarch_manifest.sh", cnb_yml)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

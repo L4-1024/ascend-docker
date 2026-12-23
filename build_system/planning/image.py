@@ -20,8 +20,6 @@ COMMON_SYSTEM_PARAM = [
     "--provenance=false",
     "--progress=plain",
     "--network=host",
-    "--memory=64g",
-    "--memory-swap=-1",
     "--build-arg", "BUILDKIT_KEEP_DIRS=1",
 ]
 
@@ -38,9 +36,41 @@ SYSTEM_PARAM_WITH_ARCH = [
 AUTHOR = "'Liao lile'"
 MULTI_ARCH_PLATFORMS = ["linux/amd64", "linux/arm64"]
 
-# 双节点原生 builder 名(build.sh 的 ensure_multi_node_builder 创建)。
-# 显式传 --builder, 避免并行构建下依赖全局 `buildx use` 的竞态。
+# 默认双节点原生 builder 名；支持通过 BUILDX_BUILDER 环境变量动态切换（如单架构原生 CI）。
 BUILDER_NAME = os.environ.get("BUILDX_BUILDER", "multi-arch-builder")
+
+
+def get_builder_name() -> str:
+    """Return active buildx builder name dynamically from environment."""
+    return os.environ.get("BUILDX_BUILDER", BUILDER_NAME)
+
+
+def single_arch_push_enabled() -> bool:
+    """Return whether single-arch builds should push to registry instead of --load."""
+    return os.environ.get("SINGLE_ARCH_PUSH", "0") in ("1", "true", "TRUE", "yes", "YES")
+
+
+def arch_tag_suffix_enabled() -> bool:
+    """Return whether single-arch builds should append -<arch> suffix to image tags."""
+    return os.environ.get("ARCH_TAG_SUFFIX", "0") in ("1", "true", "TRUE", "yes", "YES")
+
+
+def buildx_memory_params() -> List[str]:
+    """Return optional memory limit flags for docker buildx (set BUILDX_MEMORY=none on CI)."""
+    mem = os.environ.get("BUILDX_MEMORY", "64g").strip()
+    if not mem or mem.lower() in ("none", "0", "off", "false"):
+        return []
+    return [f"--memory={mem}", "--memory-swap=-1"]
+
+
+def _apply_arch_tag_suffix(image_ref: str, arch: Optional[str]) -> str:
+    """Append -<arch> to an image tag when ARCH_TAG_SUFFIX=1 and arch is set."""
+    if not arch or not arch_tag_suffix_enabled():
+        return image_ref
+    suffix = f"-{arch}"
+    if image_ref.endswith(suffix):
+        return image_ref
+    return f"{image_ref}{suffix}" 
 
 
 @dataclass(frozen=True)
@@ -60,6 +90,7 @@ def get_dest_image(
     context: BuildContext,
     build_params: Dict[str, Any],
     tag: Optional[str],
+    arch: Optional[str] = None,
 ) -> str:
     """获取目标镜像名称。"""
     resolved_tag = resolve_env_var(tag) if tag is not None else ""
@@ -72,7 +103,7 @@ def get_dest_image(
         device_bound = build_params.get("device_bound")
         if device_bound:
             image_name = f"{image_name}-{device_bound}"
-        return f"{context.registry}/{image_name}:{resolved_tag}"
+        return _apply_arch_tag_suffix(f"{context.registry}/{image_name}:{resolved_tag}", arch)
 
     image_name = build_params["name"]
     device_bound = build_params.get("device_bound")
@@ -82,13 +113,14 @@ def get_dest_image(
         is_device_variant = False
     if device_bound and is_device_variant:
         image_name = f"{image_name}-{device_bound}"
-    return f"{context.registry}/{image_name}:{resolved_tag}"
+    return _apply_arch_tag_suffix(f"{context.registry}/{image_name}:{resolved_tag}", arch)
 
 
 def get_base_image(
     context: BuildContext,
     index: Union[int, str],
     device: str,
+    arch: Optional[str] = None,
 ) -> str:
     """获取基础镜像。"""
     normalized_index = int(index)
@@ -111,6 +143,7 @@ def get_base_image(
         context,
         context.get_device_build_params(base_image_index, device),
         tag,
+        arch=arch,
     )
 
 
@@ -206,10 +239,12 @@ def system_params_for_arch(arch: Optional[str]) -> List[str]:
     """获取 buildx 系统参数。"""
     if arch is None:
         system_params = SYSTEM_PARAM_WITH_DOUBLE_ARCH.copy()
+    elif single_arch_push_enabled():
+        system_params = ["--platform", f"linux/{arch}", "--push"]
     else:
         system_params = [param.replace("DEST_ARCH", arch) for param in SYSTEM_PARAM_WITH_ARCH]
 
-    params = system_params + COMMON_SYSTEM_PARAM
+    params = system_params + COMMON_SYSTEM_PARAM + buildx_memory_params()
     if docker_build_cache_disabled():
         params.append("--no-cache")
     return params
@@ -220,6 +255,7 @@ def image_tags(
     initial_dest_image: str,
     build_params: Dict[str, Any],
     device: str,
+    arch: Optional[str] = None,
 ) -> tuple:
     """生成 docker -t 参数和最终发布镜像名。"""
     image_build_params = ["-t", initial_dest_image]
@@ -244,12 +280,17 @@ def image_tags(
             resolved_tag = context.global_tag
         resolved_tags.append(resolved_tag)
 
-    release_image = f"{context.registry}/{release_name}:{resolved_tags[0]}"
+    release_image = _apply_arch_tag_suffix(
+        f"{context.registry}/{release_name}:{resolved_tags[0]}", arch
+    )
     dest_image = release_image
     image_build_params.extend(["-t", release_image])
 
     for tag in resolved_tags[1:]:
-        image_build_params.extend(["-t", f"{context.registry}/{release_name}:{tag}"])
+        image_build_params.extend([
+            "-t",
+            _apply_arch_tag_suffix(f"{context.registry}/{release_name}:{tag}", arch),
+        ])
 
     return image_build_params, dest_image
 
@@ -278,16 +319,20 @@ def create_image_build_plan(
 
     index = int(target_str)
     build_params = context.get_device_build_params(index, device)
-    initial_dest_image = get_dest_image(context, build_params, build_params.get("tag"))
+    initial_dest_image = get_dest_image(context, build_params, build_params.get("tag"), arch=arch)
     build_args = get_build_args(context, build_params.get("arg", {}))
 
     dockerfile = prepare_dockerfile(context, target_str, build_params, device)
-    image_build_params, dest_image = image_tags(context, initial_dest_image, build_params, device)
-    base_image = get_base_image(context, target_str, device)
+    image_build_params, dest_image = image_tags(context, initial_dest_image, build_params, device, arch=arch)
+    base_image = get_base_image(context, target_str, device, arch=arch)
+
+    builder_name = get_builder_name()
+    builder_args = ["--builder", builder_name] if builder_name and builder_name != "default" else []
 
     # Build base docker command
     docker_cmd = (
-        ["docker", "buildx", "build", "--builder", BUILDER_NAME]
+        ["docker", "buildx", "build"]
+        + builder_args
         + system_params_for_arch(arch)
         + build_cache_params(context, target_str, arch, device)
         + image_build_params

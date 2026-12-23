@@ -1,0 +1,98 @@
+# Tencent Cloud CNB (cnb.cool) Cloud Native Build configuration for ascend-docker
+# Architecture: Split-Build (amd64 & arm64/v8 independent native runners, zero cross-node SSH/networking)
+#               + Manifest Merge (docker buildx imagetools create via publish_multiarch_manifest.sh)
+# Docs: docs/CNB_CI_GUIDE.md
+
+.swr_login: &swr_login
+  name: Login to SWR registry
+  script: |
+    set -euo pipefail
+    : "${SWR_REGISTRY:=swr.cn-north-4.myhuaweicloud.com}"
+    : "${SWR_USERNAME:?Set SWR_USERNAME in CNB secret repo}"
+    : "${SWR_PASSWORD:?Set SWR_PASSWORD in CNB secret repo}"
+    echo "${SWR_PASSWORD}" | docker login "${SWR_REGISTRY}" -u "${SWR_USERNAME}" --password-stdin
+
+.build_single_arch_steps: &build_single_arch_steps
+  - *swr_login
+  - name: Run agent static & unit checks
+    script: ./scripts/agent_check.sh
+  - name: Build & push single-arch native image chain
+    script: |
+      set -euo pipefail
+      DEVICE="${TARGET_DEVICE:-a2}"
+      LAYERS="${TARGET_LAYERS:-npu}"
+      FORCE_FLAG=""
+      if [ "${FORCE_REBUILD:-0}" = "1" ]; then
+        FORCE_FLAG="--force"
+      fi
+      SINGLE_ARCH_PUSH=1       ARCH_TAG_SUFFIX=1       ENABLE_REGISTRY_BUILD_CACHE=1       BUILDX_MEMORY=none       ./build.sh --arch "${TARGET_ARCH}" --device "${DEVICE}" ${FORCE_FLAG} ${LAYERS}
+
+# 1. Manual Web Trigger only (auto push/PR CI disabled to save CNB core-hours)
+main:
+  # 2. Manual Web Trigger: Parallel native amd64 + arm64/v8 build (no SSH / no cross-node networking)
+  # Configure secrets in a private CNB secret repo and reference it via `imports:` below.
+  web_trigger_build_npu:
+    amd64:
+      runner:
+        tags: cnb:arch:amd64
+        cpus: 8
+      services:
+        - docker
+      imports:
+        - https://cnb.cool/ascend-sact/ci-secrets/-/blob/main/swr-secrets.yml
+      env:
+        TARGET_ARCH: amd64
+        TARGET_DEVICE: a2
+        TARGET_LAYERS: npu
+      stages: *build_single_arch_steps
+
+    "arm64:v8":
+      runner:
+        tags: cnb:arch:arm64:v8
+        cpus: 8
+      services:
+        - docker
+      imports:
+        - https://cnb.cool/ascend-sact/ci-secrets/-/blob/main/swr-secrets.yml
+      env:
+        TARGET_ARCH: arm64
+        TARGET_DEVICE: a2
+        TARGET_LAYERS: npu
+      stages: *build_single_arch_steps
+
+  # 3. Manual Web Trigger: Merge -amd64 and -arm64 tags into unified multi-arch manifest on SWR
+  web_trigger_merge_manifest:
+    - runner:
+        tags: cnb:arch:amd64
+        cpus: 2
+      services:
+        - docker
+      imports:
+        - https://cnb.cool/ascend-sact/ci-secrets/-/blob/main/swr-secrets.yml
+      env:
+        TARGET_DEVICE: a2
+      stages:
+        - *swr_login
+        - name: Publish unified multi-arch manifest
+          script: |
+            set -euo pipefail
+            TAG="${GLOBAL_TAG:-$(python3 -c 'import json,re; v=json.load(open("config/global-config.json"))["image_coordinates"]["global_tag"]["version"]; m=re.search(r":-([^}]+)\}", v); print(m.group(1) if m else v)')}"
+            REGISTRY="${REGISTRY_PREFIX:-swr.cn-north-4.myhuaweicloud.com/ascend-sact}"
+            DEVICE="${TARGET_DEVICE:-a2}"
+            ./scripts/publish_multiarch_manifest.sh               --image "${REGISTRY}/ascend-${DEVICE}-ubuntu"               --tag "${TAG}"
+
+# 4. Cloud Native Development workspace (uses CNB's separate 1600 core-hours/month dev quota)
+$:
+  vscode:
+    - runner:
+        tags: cnb:arch:amd64
+        cpus: 16
+      services:
+        - vscode
+        - docker
+      stages:
+        - name: Show workspace info
+          script: |
+            uname -a
+            docker version
+            ./scripts/agent_check.sh
