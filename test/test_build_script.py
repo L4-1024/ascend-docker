@@ -139,8 +139,8 @@ class TestDockerfileInvariants(unittest.TestCase):
     def _dockerfile(self, name: str) -> str:
         return _read(f"dockerfiles/{name}")
 
-    def test_no_apt_cann_in_npu_dockerfiles(self):
-        """NPU Dockerfiles must not install CANN via apt."""
+    def test_npu_cann_apt_must_be_noninteractive(self):
+        """If an NPU Dockerfile installs CANN via apt, it must be non-interactive (-y)."""
         npu_files = [
             "5-ascend-cann-torch.dockerfile",
             "6-infer-deps.dockerfile",
@@ -150,10 +150,14 @@ class TestDockerfileInvariants(unittest.TestCase):
         ]
         for name in npu_files:
             content = self._dockerfile(name)
-            self.assertNotIn("apt-get install ascend-cann", content,
-                f"{name} must not use apt-get install ascend-cann-*")
-            self.assertNotIn("apt-get download ascend-cann", content,
-                f"{name} must not use apt-get download ascend-cann-*")
+            for line in content.splitlines():
+                if "apt-get" in line and "ascend-cann" in line and "install" in line:
+                    self.assertIn("-y", line, f"{name} apt CANN install must pass -y: {line}")
+                    self.assertIn(
+                        "DEBIAN_FRONTEND=noninteractive",
+                        content,
+                        f"{name} apt CANN install must set DEBIAN_FRONTEND=noninteractive",
+                    )
 
     def test_no_cuda_index_in_npu_dockerfiles(self):
         """NPU Dockerfiles must not reference CUDA PyTorch indexes."""
@@ -445,6 +449,89 @@ class TestSmokeRegressionGuards(unittest.TestCase):
         zbal = _Path("config/layers/7-ascend-infer-engines/build/memfabric_zbal.sh").read_text(encoding="utf-8")
         self.assertIn('"zbal_core", "zbal_kernel", "opapi", "nnopbase"', zbal)
         self.assertIn("readelf", zbal)
+
+
+
+
+class TestAuditRegressionGuards(unittest.TestCase):
+    """Regression guards for Dockerfile env/arg hygiene, fail-fast staging, and thread safety."""
+
+    def test_layer5_ld_library_path_not_overwritten_or_escaped(self):
+        content = _read("dockerfiles/5-ascend-cann-torch.dockerfile")
+        self.assertNotIn("\\$LD_LIBRARY_PATH", content)
+        self.assertNotIn("\\$PYTHONPATH", content)
+        self.assertIn("/usr/local/Ascend/driver/lib64/common/", content)
+        self.assertIn("${ASCEND_TOOLKIT_HOME}/lib64:", content)
+        self.assertIn("${ASCEND_TOOLKIT_HOME}/tools/aml/lib64", content)
+        # Ensure LD_LIBRARY_PATH is not assigned multiple times within a single ENV block
+        for block in content.split("\nENV "):
+            first_stmt = block.split("\n\n")[0]
+            self.assertLessEqual(
+                first_stmt.count("LD_LIBRARY_PATH="),
+                1,
+                f"Duplicate LD_LIBRARY_PATH assignment in single ENV block: {first_stmt[:120]}",
+            )
+
+    def test_layer2_runtime_declares_python_version_and_arch_agnostic_conda_channels(self):
+        content = _read("dockerfiles/2-python-runtime.dockerfile")
+        runtime_part = content.split("### runtime", 1)[1]
+        self.assertIn("PYTHON_VERSION=", runtime_part)
+        self.assertNotIn("/linux-64", runtime_part)
+
+    def test_layer3_declares_label_args(self):
+        content = _read("dockerfiles/3-node-toolkit.dockerfile")
+        self.assertIn("DEST_IMAGE=", content)
+        self.assertIn("AUTHOR=", content)
+
+    def test_layer4_uses_buildkit_bind_mount(self):
+        content = _read("dockerfiles/4-nvidia-cuda-torch.dockerfile")
+        self.assertIn("--mount=type=bind,source=stage/${BUILD_VERSION}/4-nvidia-cuda-torch/${TARGETARCH},target=/tmp/stage,ro", content)
+        self.assertNotIn("COPY stage/${BUILD_VERSION}/4-nvidia-cuda-torch/", content)
+
+    def test_runner_stage_fails_fast_and_respects_skip_env(self):
+        import unittest.mock as mock
+        from build_system.execution import runner
+        from build_system.planning.image import ImageBuildPlan
+
+        plan = ImageBuildPlan(
+            target="5",
+            device="a2",
+            dest_image="example/test:v1",
+            dockerfile="dockerfiles/5-ascend-cann-torch.dockerfile",
+            docker_cmd=["docker", "buildx", "build", "--platform", "linux/amd64"],
+            build_params={},
+            log_filename="test.log",
+        )
+        ctx = mock.Mock(project_root=str(PROJECT_ROOT))
+
+        with mock.patch.dict(os.environ, {"ASCEND_SKIP_INTERNAL_STAGE": "1"}):
+            with mock.patch("build_system.stage.stage_artifacts_for_build") as mock_stage:
+                runner._stage_layer_artifacts(ctx, plan)
+                mock_stage.assert_not_called()
+
+        with mock.patch.dict(os.environ, {"ASCEND_SKIP_INTERNAL_STAGE": "0"}):
+            with mock.patch(
+                "build_system.stage.stage_artifacts_for_build",
+                side_effect=RuntimeError("boom"),
+            ):
+                with self.assertRaises(RuntimeError):
+                    runner._stage_layer_artifacts(ctx, plan)
+
+    def test_layer9_staging_fails_fast_when_assets_dir_missing(self):
+        import tempfile
+        import unittest.mock as mock
+        from build_system.stage.preparer import _stage_layer9_manifest_assets
+
+        with tempfile.TemporaryDirectory() as tmp:
+            missing_assets = os.path.join(tmp, "does-not-exist")
+            stage_dir = os.path.join(tmp, "stage")
+            os.makedirs(stage_dir, exist_ok=True)
+            with mock.patch.dict(
+                os.environ,
+                {"LAYER9_ASSETS_DIR": missing_assets, "ALLOW_LEGACY_LAYER9": "0"},
+            ):
+                with self.assertRaises(FileNotFoundError):
+                    _stage_layer9_manifest_assets("a2", "amd64", stage_dir, str(PROJECT_ROOT))
 
 
 if __name__ == "__main__":

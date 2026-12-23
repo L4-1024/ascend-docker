@@ -144,9 +144,13 @@ class BuildReportCollector:
         return self.report
     
     def save(self, logs_dir: str) -> str:
-        """Save report to logs directory and return path."""
+        """Save report to logs directory and atomically refresh build-report-latest.json."""
         self.finalize()
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         report_path = os.path.join(logs_dir, f"build-report-{timestamp}.json")
         self.report.save(report_path)
+        latest_path = os.path.join(logs_dir, "build-report-latest.json")
+        tmp_latest = f"{latest_path}.{os.getpid()}.tmp"
+        self.report.save(tmp_latest)
+        os.replace(tmp_latest, latest_path)
         return report_path

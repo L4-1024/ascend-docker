@@ -11,6 +11,8 @@ import logging
 import os
 import subprocess
 import sys
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import contextmanager
 
@@ -19,6 +21,7 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(SCRIPT_DIR))
 
 from build_system.core.context import BuildContext
 from build_system.execution.runner import build_single_image as run_single_image
+from build_system.execution.runner import generate_build_report
 from build_system.execution.release import dry_run_release_plan
 from build_system.execution.release import publish_release_tags
 from build_system.planning.dependencies import topological_sort_with_levels
@@ -42,6 +45,8 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(
 logger = logging.getLogger(__name__)
 
 BUILD_CONTEXT = BuildContext(PROJECT_ROOT)
+_LAYER_DURATIONS: dict = {}
+_LAYER_DURATIONS_LOCK = threading.Lock()
 
 
 def source_artifact_arch_workers(arch_count):
@@ -50,8 +55,14 @@ def source_artifact_arch_workers(arch_count):
 
 
 def build_single_image(arg, arch=None, device="a2", force=False, prepare=True):
-    """构建单个镜像。"""
-    return run_single_image(BUILD_CONTEXT, str(arg), arch, device, force, prepare)
+    """构建单个镜像并记录耗时供结构化报告使用。"""
+    started = time.time()
+    ok = run_single_image(BUILD_CONTEXT, str(arg), arch, device, force, prepare)
+    elapsed = time.time() - started
+    with _LAYER_DURATIONS_LOCK:
+        _LAYER_DURATIONS[f"{arg}-{device}"] = elapsed
+        _LAYER_DURATIONS[str(arg)] = elapsed
+    return ok
 
 
 def prepare_build_targets(args):
@@ -506,13 +517,17 @@ def make_source_artifact_preparer(context):
 def run_serial_build(targets, arch, devices, force=False):
     """Run serial builds while preparing source artifacts after their base layers are ready."""
     before_level = make_source_artifact_preparer(BUILD_CONTEXT)
+    results = {}
     for device in devices:
         logger.info("开始构建 %s 设备类型的镜像", device)
         for level_targets in topological_sort_with_levels(targets, BUILD_CONTEXT):
             before_level(level_targets, arch, [device])
             for target in level_targets:
-                if not build_single_image(target, arch, device, force, prepare=False):
-                    sys.exit(1)
+                ok = build_single_image(target, arch, device, force, prepare=False)
+                results[f"{target}-{device}"] = ok
+                if not ok:
+                    return results
+    return results
 
 
 def main():
@@ -540,6 +555,7 @@ def main():
         return
 
     if args.dry_run:
+        logging.getLogger("build_system").setLevel(logging.WARNING)
         print(json.dumps(dry_run_plan(build_targets, args.arch, devices), ensure_ascii=False, indent=2))
         return
 
@@ -548,6 +564,9 @@ def main():
     logger.info("Building Docker images")
     logger.info("=" * 60)
     source_artifact_preparer = make_source_artifact_preparer(BUILD_CONTEXT)
+
+    with _LAYER_DURATIONS_LOCK:
+        _LAYER_DURATIONS.clear()
 
     if args.device == "all" and args.parallel:
         logger.info("使用多设备并发构建模式，设备类型: %s，最大工作线程数: %s", devices, args.workers)
@@ -561,10 +580,16 @@ def main():
             args.force,
             source_artifact_preparer,
         )
+        report_path = generate_build_report(
+            BUILD_CONTEXT, results, build_targets, devices, args.arch or "", dict(_LAYER_DURATIONS)
+        )
+        logger.info("结构化构建报告已写入: %s (最新: logs/build-report-latest.json)", report_path)
         if not results or not all(results.values()):
             sys.exit(1)
         return
 
+    all_results = {}
+    failed = False
     for device in devices:
         logger.info("开始构建 %s 设备类型的镜像", device)
         if args.parallel:
@@ -579,10 +604,24 @@ def main():
                 args.force,
                 source_artifact_preparer,
             )
+            all_results.update({f"{k}-{device}": v for k, v in results.items()})
             if not results or not all(results.values()):
-                sys.exit(1)
+                failed = True
+                break
         else:
-            run_serial_build(build_targets, args.arch, [device], args.force)
+            results = run_serial_build(build_targets, args.arch, [device], args.force)
+            all_results.update(results)
+            if not results or not all(results.values()):
+                failed = True
+                break
+
+    if all_results:
+        report_path = generate_build_report(
+            BUILD_CONTEXT, all_results, build_targets, devices, args.arch or "", dict(_LAYER_DURATIONS)
+        )
+        logger.info("结构化构建报告已写入: %s (最新: logs/build-report-latest.json)", report_path)
+    if failed:
+        sys.exit(1)
 
 
 if __name__ == "__main__":
