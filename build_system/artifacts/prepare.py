@@ -344,9 +344,13 @@ def _build_source_wheel_artifact_single(name, cpu_arch, device):
     ]
 
     _logger.info("docker buildx build for source artifact %s (arch=%s)", name, container_arch)
-    result = subprocess.run(cmd, cwd=PROJECT_ROOT)
-    if result.returncode != 0:
-        raise RuntimeError(f"source artifact build failed for {name}: exit {result.returncode}")
+    docker_env = _source_artifact_docker_env()
+    try:
+        result = subprocess.run(cmd, cwd=PROJECT_ROOT, env=docker_env)
+        if result.returncode != 0:
+            raise RuntimeError(f"source artifact build failed for {name}: exit {result.returncode}")
+    finally:
+        shutil.rmtree(ctx_dir, ignore_errors=True)
 
 
 def _build_source_wheel_artifacts(artifact_names, cpu_arch, device="a2"):
@@ -588,8 +592,16 @@ def _source_artifact_host_context_dir(artifact_names, cpu_arch, device="a2"):
         if os.path.isdir(dep_cache):
             dst = os.path.join(context_root, dep_name, dep_version, container_arch)
             os.makedirs(os.path.dirname(dst), exist_ok=True)
-            shutil.copytree(dep_cache, dst, dirs_exist_ok=True)
-            _logger.info("host-context: copied %s -> %s", dep_cache, dst)
+            def _hardlink_or_copy(src_file, dst_file):
+                try:
+                    if os.path.exists(dst_file):
+                        os.unlink(dst_file)
+                    os.link(src_file, dst_file)
+                except OSError:
+                    shutil.copy2(src_file, dst_file)
+
+            shutil.copytree(dep_cache, dst, copy_function=_hardlink_or_copy, dirs_exist_ok=True)
+            _logger.info("host-context: hardlinked %s -> %s", dep_cache, dst)
 
     return context_root
 

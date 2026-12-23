@@ -319,11 +319,29 @@ def _stage_layer9_manifest_assets(
         "LAYER9_ASSETS_DIR",
         os.path.join(project_root, "cache", "layer9_assets"),
     )
-    if not os.path.isfile(manifest_path) or not os.path.isdir(assets_dir):
+    if not os.path.isfile(manifest_path):
         return
 
     with open(manifest_path, "r", encoding="utf-8") as fh:
         manifest = json.load(fh)
+
+    required_items = []
+    for grp in ("local_wheels_nodeps", "local_wheels_with_deps", "custom_ops"):
+        for item in manifest.get(grp, []):
+            if device and item.get("devices") and device not in item["devices"]:
+                continue
+            if container_arch and item.get("arches") and container_arch not in item["arches"]:
+                continue
+            required_items.append(item)
+
+    if not os.path.isdir(assets_dir):
+        if required_items and os.environ.get("ALLOW_LEGACY_LAYER9", "0") != "1":
+            raise FileNotFoundError(
+                f"Layer 9 assets directory missing for {device}/{container_arch}: {assets_dir} "
+                f"({len(required_items)} manifest assets required; run scripts/prepare_layer9.sh "
+                f"or set ALLOW_LEGACY_LAYER9=1 to opt into legacy latest.txt fallback)"
+            )
+        return
 
     shutil.copy2(manifest_path, os.path.join(stage_dir, "manifest.json"))
     verify_src = os.path.join(project_root, "scripts", "verify_image.py")

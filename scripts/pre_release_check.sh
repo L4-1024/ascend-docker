@@ -100,11 +100,15 @@ json_files = sorted(pathlib.Path("config").rglob("*.json"))
 for jf in json_files:
     json.loads(jf.read_text(encoding="utf-8"))
 
-py_files = sorted(pathlib.Path("scripts").glob("*.py"))
+py_files = sorted(
+    list(pathlib.Path("build_system").rglob("*.py"))
+    + list(pathlib.Path("scripts").glob("*.py"))
+    + list(pathlib.Path("test").glob("*.py"))
+)
 for pf in py_files:
     py_compile.compile(str(pf), doraise=True)
 
-print(f"[PASS] Validated {len(json_files)} JSON configs and {len(py_files)} Python scripts.")
+print(f"[PASS] Validated {len(json_files)} JSON configs and {len(py_files)} Python files (build_system/scripts/test).")
 PY
 
 echo "=== 4. Checking GLOBAL_TAG consistency across config & docs ==="

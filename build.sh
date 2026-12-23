@@ -86,7 +86,7 @@ prepare_docker_config() {
     fi
     mkdir -p "$fallback_config/buildx/activity"
     export DOCKER_CONFIG="$fallback_config"
-    echo "警告: Docker 配置目录不可写，已使用临时 DOCKER_CONFIG=$DOCKER_CONFIG"
+    echo "警告: Docker 配置目录不可写，已使用临时 DOCKER_CONFIG=$DOCKER_CONFIG" >&2
 }
 
 prepare_docker_config
@@ -259,8 +259,8 @@ EOF
     docker buildx use "$builder_name" >/dev/null 2>&1 || true
 }
 
-# list-images 是纯查询，不需要 buildx builder / ARM 节点
-if [ "$list_images" -eq 0 ]; then
+# list-images / dry-run 是纯查询与规划，不需要 buildx builder / ARM 节点
+if [ "$list_images" -eq 0 ] && [ "$dry_run" -eq 0 ]; then
     ensure_multi_node_builder
 fi
 
@@ -388,6 +388,13 @@ for layer in "${ordered_layers[@]}"; do
 
     # ── Step 3: Docker build (构建这一层的镜像) ──────────────────
     if [ "$dry_run" -eq 0 ] && [ "$list_images" -eq 0 ]; then
+        # 单设备模式或显式 --skip-stage 时，避免 runner.py 重复清理并再次 staging；
+        # --device all 时由 runner.py 按各设备独立 staging，避免仅 stage a2。
+        if [ "$skip_stage" -eq 1 ] || [ "$device" != "all" ]; then
+            export ASCEND_SKIP_INTERNAL_STAGE=1
+        else
+            unset ASCEND_SKIP_INTERNAL_STAGE || true
+        fi
         echo "────────────────────────────────────────────────────────────"
         echo "  [3/3] build  — layer ${layer}"
         echo "────────────────────────────────────────────────────────────"

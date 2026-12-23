@@ -8,6 +8,7 @@
 import logging
 import os
 import subprocess
+import threading
 from typing import List
 import time
 from contextlib import contextmanager
@@ -24,6 +25,7 @@ from build_system.artifacts.manager import prepare_build_dependencies
 from build_system.artifacts.manager import resolve_env_var
 
 logger = logging.getLogger(__name__)
+_PREPARE_ENV_LOCK = threading.RLock()
 
 
 def expected_platforms(arch: str = None):
@@ -56,31 +58,38 @@ def should_skip_existing_image(plan: ImageBuildPlan, arch: str = None, force: bo
     return False
 
 
-@contextmanager
-def prepare_environment(context: BuildContext, target: str, device: str):
-    """Expose build-layer context to prepare steps that need Docker artifact builds."""
+def build_layer_env_overrides(context: BuildContext, target: str, device: str) -> Dict[str, str]:
+    """Compute per-layer environment overrides without mutating process-wide os.environ."""
     build_params = context.get_device_build_params(target, device)
     layer_args = build_params.get("arg", {})
-    keys = ["SOURCE_ARTIFACT_BASE_IMAGE", "DEVICE", *layer_args.keys()]
-    previous = {key: os.environ.get(key) for key in keys}
-    values = {
+    values: Dict[str, str] = {
         "SOURCE_ARTIFACT_BASE_IMAGE": get_base_image(context, target, device),
         "DEVICE": device,
     }
     for key, value in layer_args.items():
         resolved_value = resolve_env_var(value)
-        values[key] = resolved_value or extract_default_version(context.software_data, key)
-    for key, value in values.items():
-        if value:
+        resolved = resolved_value or extract_default_version(context.software_data, key)
+        if resolved:
+            values[key] = resolved
+    return {k: v for k, v in values.items() if v}
+
+
+@contextmanager
+def prepare_environment(context: BuildContext, target: str, device: str):
+    """Expose build-layer context to prepare steps safely under a re-entrant lock."""
+    values = build_layer_env_overrides(context, target, device)
+    with _PREPARE_ENV_LOCK:
+        previous = {key: os.environ.get(key) for key in values}
+        for key, value in values.items():
             os.environ[key] = value
-    try:
-        yield
-    finally:
-        for key, value in previous.items():
-            if value is None:
-                os.environ.pop(key, None)
-            else:
-                os.environ[key] = value
+        try:
+            yield
+        finally:
+            for key, value in previous.items():
+                if value is None:
+                    os.environ.pop(key, None)
+                else:
+                    os.environ[key] = value
 
 
 def _extract_plan_arches(docker_cmd: Iterable[str]) -> List[str]:
@@ -280,13 +289,19 @@ def _write_single_ascend_install_md(
 
 
 
-def execute_build_plan(context: BuildContext, plan: ImageBuildPlan, max_retries: int = 0) -> bool:
+def execute_build_plan(
+    context: BuildContext,
+    plan: ImageBuildPlan,
+    max_retries: int = 0,
+    extra_env: Optional[Dict[str, str]] = None,
+) -> bool:
     """执行单镜像构建计划，支持自动重试。
-    
+
     Args:
         context: 构建上下文
         plan: 镜像构建计划
-        max_retries: 最大重试次数（默认 2，即最多尝试 3 次）
+        max_retries: 最大重试次数（默认 0，即不自动重试）
+        extra_env: 仅作用于本次子进程的附加环境变量（避免并发污染全局 os.environ）
     """
     logger.info("开始构建镜像: %s，设备类型: %s", plan.dest_image, plan.device)
     for target_arch in _extract_plan_arches(plan.docker_cmd):
@@ -314,6 +329,8 @@ def execute_build_plan(context: BuildContext, plan: ImageBuildPlan, max_retries:
             with open(log_path, "a", encoding="utf-8") as log_file:
                 # Set DOCKER_BUILDKIT=1 to ensure BuildKit features work
                 build_env = os.environ.copy()
+                if extra_env:
+                    build_env.update(extra_env)
                 build_env["DOCKER_BUILDKIT"] = "1"
                 
                 result = subprocess.run(
@@ -372,77 +389,81 @@ def build_single_image(
     if should_skip_existing_image(plan, arch, force):
         return True
 
-    with prepare_environment(context, target, device):
-        if prepare:
+    extra_env = build_layer_env_overrides(context, target, device)
+    if prepare:
+        with prepare_environment(context, target, device):
             prepare_build_dependencies(
                 int(target),
                 arch,
                 device,
             )
-        return execute_build_plan(context, plan)
+    return execute_build_plan(context, plan, extra_env=extra_env)
 
 
-def generate_build_report(context: BuildContext, results: Dict[str, bool], 
-                         targets: List[str], devices: List[str], 
-                         arch: str = "") -> str:
-    """Generate a structured JSON build report.
-    
-    Args:
-        context: Build context
-        results: Dict mapping "layer-device" to success status
-        targets: List of target layer indices
-        devices: List of devices
-        arch: Architecture (empty for multi-arch)
-    
-    Returns:
-        Path to the generated report file
-    """
+def generate_build_report(
+    context: BuildContext,
+    results: Dict[str, bool],
+    targets: List[str],
+    devices: List[str],
+    arch: str = "",
+    durations: Optional[Dict[str, float]] = None,
+) -> str:
+    """Generate a structured JSON build report and refresh logs/build-report-latest.json."""
     from build_system.execution.report import BuildReportCollector
-    
-    collector = BuildReportCollector(targets, devices, arch)
-    
+
+    collector = BuildReportCollector(targets, devices, arch or "multi")
+    durations = durations or {}
+
     for key, success in results.items():
         parts = key.split("-", 1)
         if len(parts) == 2:
             layer, device = parts
         else:
             layer = parts[0]
-            device = "common"
-        
+            device = devices[0] if len(devices) == 1 else "common"
+
+        plan_device = device if device != "common" else (devices[0] if devices else "a2")
+        plan = create_image_build_plan(context, layer, arch or None, plan_device)
         collector.add_layer_result(
             layer=layer,
             device=device,
             arch=arch or "multi",
             success=success,
-            duration=0.0,  # TODO: track actual duration
+            duration=round(durations.get(key, durations.get(layer, 0.0)), 2),
+            image_name=plan.dest_image,
+            log_file=os.path.join(context.logs_dir, plan.log_filename),
             error_message="" if success else "Build failed",
         )
-    
+
     return collector.save(context.logs_dir)
 
 
 def _stage_layer_artifacts(context: BuildContext, plan: ImageBuildPlan) -> None:
     """Stage artifacts for one layer into stage/{version}/{layer}/{arch}/."""
-    try:
-        from build_system.stage import stage_artifacts_for_build
-        
-        target_layers = [plan.target]
-        device = plan.device
-        arch = None
+    if os.environ.get("ASCEND_SKIP_INTERNAL_STAGE", "0") in ("1", "true", "TRUE", "yes", "YES"):
+        logger.info("Skipping internal staging for layer %s (ASCEND_SKIP_INTERNAL_STAGE=1)", plan.target)
+        return
 
-        # Extract arch from docker_cmd if present. Multi-arch builds use a
-        # compound platform like "linux/amd64,linux/arm64"; in that case pass
-        # arch=None so staging prepares every arch (amd64/ and arm64/), matching
-        # the dockerfile's per-${TARGETARCH} COPY.
-        for i, arg in enumerate(plan.docker_cmd):
-            if arg == "--platform" and i + 1 < len(plan.docker_cmd):
-                platform = plan.docker_cmd[i + 1]
-                if "," in platform:
-                    arch = None
-                elif "/" in platform:
-                    arch = platform.split("/")[1]
-                break
-        
+    from build_system.stage import stage_artifacts_for_build
+
+    target_layers = [plan.target]
+    device = plan.device
+    arch = None
+
+    # Extract arch from docker_cmd if present. Multi-arch builds use a
+    # compound platform like "linux/amd64,linux/arm64"; in that case pass
+    # arch=None so staging prepares every arch (amd64/ and arm64/), matching
+    # the dockerfile's per-${TARGETARCH} COPY/bind mount.
+    for i, arg in enumerate(plan.docker_cmd):
+        if arg == "--platform" and i + 1 < len(plan.docker_cmd):
+            platform = plan.docker_cmd[i + 1]
+            if "," in platform:
+                arch = None
+            elif "/" in platform:
+                arch = platform.split("/")[1]
+            break
+
+    try:
         stage_root = stage_artifacts_for_build(
             target_layers=target_layers,
             device=device,
@@ -452,4 +473,5 @@ def _stage_layer_artifacts(context: BuildContext, plan: ImageBuildPlan) -> None:
         )
         logger.info("Staged artifacts for layer %s: %s", plan.target, stage_root)
     except Exception as e:
-        logger.warning("Failed to stage artifacts for layer %s: %s", plan.target, e)
+        logger.error("Failed to stage artifacts for layer %s: %s", plan.target, e)
+        raise
