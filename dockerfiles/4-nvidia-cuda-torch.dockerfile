@@ -21,9 +21,10 @@ RUN if [ "${TARGETARCH}" = "amd64" ]; then CUDA_ARCH="x86_64"; else CUDA_ARCH="s
     rm -f cuda-keyring_1.1-1_all.deb && \
     apt-get clean && rm -rf /var/lib/apt/lists/* /var/tmp/* /tmp/*
 
-# --- 从 staging 拷贝所有脚本和软件包 ---
-COPY stage/${BUILD_VERSION}/4-nvidia-cuda-torch/${TARGETARCH}/ /tmp/stage/
-RUN /tmp/stage/install/install.sh
+# --- 通过 BuildKit bind mount 读取 staging（零冗余 COPY 层） ---
+RUN --mount=type=bind,source=stage/${BUILD_VERSION}/4-nvidia-cuda-torch/${TARGETARCH},target=/tmp/stage,ro \
+    --mount=type=cache,id=uv-${TARGETARCH},target=/root/.cache/uv \
+    /tmp/stage/install/install.sh
 
 COPY config/layers/4-nvidia-cuda-torch/test/ /opt/smoke-tests/4-nvidia-cuda-torch/
 

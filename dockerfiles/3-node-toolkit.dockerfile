@@ -1,9 +1,11 @@
 # 构建完成后可使用以下命令保存镜像，此处仅为示例说明，实际使用需在命令行执行
 ## 参考 https://github.com/docker/buildx/releases
 ARG BASE_IMAGE=place_holder
-FROM ${BASE_IMAGE} AS installer
+FROM ${BASE_IMAGE}
 
 ARG TARGETARCH
+ARG DEST_IMAGE=place_holder \
+    AUTHOR=place_holder
 
 ## http-proxy-agent最新版本8.0.0出现不兼容问题，指定版本7.0.2解决
 RUN echo "registry=https://registry.npmmirror.com" > ~/.npmrc && \

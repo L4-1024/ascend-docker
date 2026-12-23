@@ -27,7 +27,8 @@ FROM ${BASE_IMAGE}
 
 ARG TARGETARCH  # Docker Buildx自动注入的架构变量,值为amd64/arm64等
 
-ARG DEST_IMAGE=place_holder \
+ARG PYTHON_VERSION=3.13 \
+    DEST_IMAGE=place_holder \
     AUTHOR=place_holder
 
 SHELL ["/bin/bash", "-c"]
@@ -48,9 +49,9 @@ RUN echo 'always_copy: false' > ~/.condarc && \
     rm -f ${MAMBA_INSTALL_PATH}/.condarc && \
     echo 'export TERMINFO=/usr/share/terminfo' >> ~/.bashrc && \
     conda init bash && eval "$(mamba shell hook --shell bash)" && \
-    conda config --add channels https://mirrors.aliyun.com/anaconda/pkgs/main/linux-64 && \
-    conda config --add channels https://mirrors.aliyun.com/anaconda/pkgs/r/linux-64 && \
-    conda config --add channels https://mirrors.aliyun.com/anaconda/cloud/conda-forge/linux-64 && \
+    conda config --add channels https://mirrors.aliyun.com/anaconda/pkgs/main && \
+    conda config --add channels https://mirrors.aliyun.com/anaconda/pkgs/r && \
+    conda config --add channels https://mirrors.aliyun.com/anaconda/cloud/conda-forge && \
     pip3 config set global.index https://mirrors.huaweicloud.com/repository/pypi && \
     pip3 config set global.index-url https://mirrors.huaweicloud.com/repository/pypi/simple && \
     pip3 config set global.trusted-host mirrors.huaweicloud.com

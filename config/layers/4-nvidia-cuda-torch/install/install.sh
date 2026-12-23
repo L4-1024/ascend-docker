@@ -29,7 +29,9 @@ if [ ${#torch_wheels[@]} -gt 0 ]; then
 fi
 uv cache clean
 
-# 清理
-rm -rf "${STAGE_DIR}"
+# 清理（bind mount 只读挂载时跳过）
+if [ -w "${STAGE_DIR}" ] && ! mountpoint -q "${STAGE_DIR}" 2>/dev/null; then
+    rm -rf "${STAGE_DIR}"
+fi
 
 echo "=== Layer 4: CUDA PyTorch installation complete ==="
