@@ -323,6 +323,11 @@ def _build_source_wheel_artifact_single(name, cpu_arch, device):
         if arg_value:
             build_args.extend(["--build-arg", f"{arg_name}={arg_value}"])
 
+    for parallel_var in ("MAX_JOBS", "CMAKE_BUILD_PARALLEL_LEVEL"):
+        val = os.environ.get(parallel_var, "").strip()
+        if val:
+            build_args.extend(["--build-arg", f"{parallel_var}={val}"])
+
     # Prepare host context (copy dependency wheels to isolated per-job .source-context subdir)
     ctx_dir = _source_artifact_host_context_dir([name], cpu_arch, device)
     rel_ctx_dir = os.path.relpath(ctx_dir, PROJECT_ROOT)

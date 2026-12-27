@@ -25,6 +25,7 @@
   - name: Run agent static & unit checks
     script: ./scripts/agent_check.sh
   - name: Build & push single-arch native image chain
+    timeout: 6h
     script: |
       set -euo pipefail
       DEVICE="${TARGET_DEVICE:-a2}"
@@ -54,6 +55,8 @@
   name: ascend-docker-amd64-build
   docker:
     build: .cnb/runner.Dockerfile
+    volumes:
+      - /workspace/cache:copy-on-write
   runner:
     tags: cnb:arch:amd64
     cpus: 8
@@ -63,12 +66,16 @@
     - https://cnb.cool/ascend-sact/ci-secrets/-/blob/main/swr-secrets.yml
   env:
     TARGET_ARCH: amd64
+    MAX_JOBS: "5"
+    CMAKE_BUILD_PARALLEL_LEVEL: "5"
   stages: *build_single_arch_steps
 
 .pipeline_arm64: &pipeline_arm64
   name: ascend-docker-arm64-build
   docker:
     build: .cnb/runner.Dockerfile
+    volumes:
+      - /workspace/cache:copy-on-write
   runner:
     tags: cnb:arch:arm64:v8
     cpus: 8
@@ -78,6 +85,8 @@
     - https://cnb.cool/ascend-sact/ci-secrets/-/blob/main/swr-secrets.yml
   env:
     TARGET_ARCH: arm64
+    MAX_JOBS: "5"
+    CMAKE_BUILD_PARALLEL_LEVEL: "5"
   stages: *build_single_arch_steps
 
 .pipeline_merge_manifest: &pipeline_merge_manifest
@@ -102,6 +111,45 @@
         ./scripts/publish_multiarch_manifest.sh \
           --image "${REGISTRY}/ascend-${DEVICE}-ubuntu" \
           --tag "${TAG}"
+
+.pipeline_diag_arm64: &pipeline_diag_arm64
+  name: ascend-docker-arm64-diag
+  docker:
+    build: .cnb/runner.Dockerfile
+  runner:
+    tags: cnb:arch:arm64:v8
+    cpus: 2
+  services:
+    - docker
+  imports:
+    - https://cnb.cool/ascend-sact/ci-secrets/-/blob/main/swr-secrets.yml
+  stages:
+    - *swr_login
+    - name: Diagnose ARM64 torch_npu segfault with faulthandler
+      timeout: 10m
+      script: |
+        set -euo pipefail
+        echo "=== Host CPU ==="
+        uname -a
+        lscpu | head -n 25 || true
+        IMG="${DIAG_IMAGE:-swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-cann-torch:v4.9}"
+        echo "=== Inspecting ${IMG} ==="
+        docker run --rm --platform linux/arm64 "${IMG}" bash -lc '
+          set -x
+          uname -a
+          which python && python --version
+          python -m pip list | grep -iE "torch|numpy|wheel|setuptools|cmake" || true
+          echo "--- Test 1: import torch with faulthandler ---"
+          TORCH_DEVICE_BACKEND_AUTOLOAD=0 python -X faulthandler -c "import torch; print(torch.__version__, torch.__file__)" || echo "Test 1 rc=$?"
+          echo "--- Test 2: import torch with OPENBLAS_CORETYPE=ARMV8 ---"
+          OPENBLAS_CORETYPE=ARMV8 TORCH_DEVICE_BACKEND_AUTOLOAD=0 python -X faulthandler -c "import torch; print(torch.__version__)" || echo "Test 2 rc=$?"
+          echo "--- Test 3: import torch_npu with faulthandler ---"
+          source /usr/local/Ascend/ascend-toolkit/set_env.sh || true
+          TORCH_DEVICE_BACKEND_AUTOLOAD=0 python -X faulthandler -c "import torch, torch_npu; print(torch_npu.__version__)" || echo "Test 3 rc=$?"
+          echo "--- Test 4: clone torch_npu & run setup.py --version ---"
+          git clone --depth 1 -b v2.13.0-26.3.0 https://gitcode.com/Ascend/pytorch.git /tmp/t && cd /tmp/t
+          TORCH_DEVICE_BACKEND_AUTOLOAD=0 python -X faulthandler setup.py --version || echo "Test 4 rc=$?"
+        '
 
 # Manual Web Triggers & OpenAPI Triggers only (auto push/PR CI disabled to save CNB core-hours)
 main:
@@ -130,6 +178,10 @@ main:
     - *pipeline_merge_manifest
   api_trigger_merge_manifest:
     - *pipeline_merge_manifest
+
+  # 5. Lightweight ARM64 diagnostic (2C, <10m)
+  api_trigger_diag_arm64:
+    - *pipeline_diag_arm64
 
 # Cloud Native Development workspace (uses CNB separate 1600 core-hours/month dev quota)
 $:
