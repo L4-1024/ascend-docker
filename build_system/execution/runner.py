@@ -44,7 +44,15 @@ def image_has_platforms(image: str, platforms) -> bool:
     )
     if result.returncode != 0:
         return False
-    return all(platform in result.stdout for platform in platforms)
+    if all(platform in result.stdout for platform in platforms):
+        return True
+    # Single-arch OCI manifests (built with --provenance=false) omit the platform
+    # field from default imagetools text output; treat matching -<arch> tags as present.
+    if len(platforms) == 1 and platforms[0].startswith("linux/"):
+        target_arch = platforms[0].split("/", 1)[1]
+        if image.endswith(f"-{target_arch}"):
+            return True
+    return False
 
 
 def auto_merge_manifest_enabled() -> bool:

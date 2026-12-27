@@ -49,9 +49,9 @@ RUN echo 'always_copy: false' > ~/.condarc && \
     rm -f ${MAMBA_INSTALL_PATH}/.condarc && \
     echo 'export TERMINFO=/usr/share/terminfo' >> ~/.bashrc && \
     conda init bash && eval "$(mamba shell hook --shell bash)" && \
-    conda config --add channels https://mirrors.aliyun.com/anaconda/pkgs/main && \
-    conda config --add channels https://mirrors.aliyun.com/anaconda/pkgs/r && \
-    conda config --add channels https://mirrors.aliyun.com/anaconda/cloud/conda-forge && \
+    conda config --add channels https://mirrors.ustc.edu.cn/anaconda/pkgs/main && \
+    conda config --add channels https://mirrors.ustc.edu.cn/anaconda/pkgs/r && \
+    conda config --add channels https://mirrors.ustc.edu.cn/anaconda/cloud/conda-forge && \
     pip3 config set global.index https://mirrors.huaweicloud.com/repository/pypi && \
     pip3 config set global.index-url https://mirrors.huaweicloud.com/repository/pypi/simple && \
     pip3 config set global.trusted-host mirrors.huaweicloud.com
