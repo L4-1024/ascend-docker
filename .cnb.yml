@@ -2,6 +2,7 @@
 # Architecture: Split-Build (amd64 & arm64/v8 independent native runners, zero cross-node SSH/networking)
 #               + Manifest Merge (docker buildx imagetools create via publish_multiarch_manifest.sh)
 # Manual Trigger Buttons: configured in .cnb/web_trigger.yml (Code -> Branches -> main)
+# OpenAPI Triggers: api_trigger_build_{npu,amd64,arm64} & api_trigger_merge_manifest
 # Docs: docs/CNB_CI_GUIDE.md
 
 .swr_login: &swr_login
@@ -58,42 +59,54 @@
     TARGET_ARCH: arm64
   stages: *build_single_arch_steps
 
-# Manual Web Triggers only (auto push/PR CI disabled to save CNB core-hours)
+.pipeline_merge_manifest: &pipeline_merge_manifest
+  name: merge-manifest
+  runner:
+    tags: cnb:arch:amd64
+    cpus: 2
+  services:
+    - docker
+  imports:
+    - https://cnb.cool/ascend-sact/ci-secrets/-/blob/main/swr-secrets.yml
+  stages:
+    - *swr_login
+    - name: Publish unified multi-arch manifest
+      script: |
+        set -euo pipefail
+        TAG="${GLOBAL_TAG:-$(python3 -c 'import json,re; v=json.load(open("config/global-config.json"))["image_coordinates"]["global_tag"]["version"]; m=re.search(r":-([^}]+)\}", v); print(m.group(1) if m else v)')}"
+        REGISTRY="${REGISTRY_PREFIX:-swr.cn-north-4.myhuaweicloud.com/ascend-sact}"
+        DEVICE="${TARGET_DEVICE:-a2}"
+        ./scripts/publish_multiarch_manifest.sh \
+          --image "${REGISTRY}/ascend-${DEVICE}-ubuntu" \
+          --tag "${TAG}"
+
+# Manual Web Triggers & OpenAPI Triggers only (auto push/PR CI disabled to save CNB core-hours)
 main:
   # 1. Parallel native amd64 + arm64/v8 build
   web_trigger_build_npu:
+    - *pipeline_amd64
+    - *pipeline_arm64
+  api_trigger_build_npu:
     - *pipeline_amd64
     - *pipeline_arm64
 
   # 2. Single-arch native amd64 build
   web_trigger_build_amd64:
     - *pipeline_amd64
+  api_trigger_build_amd64:
+    - *pipeline_amd64
 
   # 3. Single-arch native arm64/v8 build
   web_trigger_build_arm64:
     - *pipeline_arm64
+  api_trigger_build_arm64:
+    - *pipeline_arm64
 
   # 4. Merge -amd64 and -arm64 tags into unified multi-arch manifest on SWR
   web_trigger_merge_manifest:
-    - name: merge-manifest
-      runner:
-        tags: cnb:arch:amd64
-        cpus: 2
-      services:
-        - docker
-      imports:
-        - https://cnb.cool/ascend-sact/ci-secrets/-/blob/main/swr-secrets.yml
-      stages:
-        - *swr_login
-        - name: Publish unified multi-arch manifest
-          script: |
-            set -euo pipefail
-            TAG="${GLOBAL_TAG:-$(python3 -c 'import json,re; v=json.load(open("config/global-config.json"))["image_coordinates"]["global_tag"]["version"]; m=re.search(r":-([^}]+)\}", v); print(m.group(1) if m else v)')}"
-            REGISTRY="${REGISTRY_PREFIX:-swr.cn-north-4.myhuaweicloud.com/ascend-sact}"
-            DEVICE="${TARGET_DEVICE:-a2}"
-            ./scripts/publish_multiarch_manifest.sh \
-              --image "${REGISTRY}/ascend-${DEVICE}-ubuntu" \
-              --tag "${TAG}"
+    - *pipeline_merge_manifest
+  api_trigger_merge_manifest:
+    - *pipeline_merge_manifest
 
 # Cloud Native Development workspace (uses CNB separate 1600 core-hours/month dev quota)
 $:
