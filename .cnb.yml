@@ -58,7 +58,16 @@
       ARCH_TAG_SUFFIX=1 \
       ENABLE_REGISTRY_BUILD_CACHE=1 \
       BUILDX_MEMORY=none \
-      ./build.sh --arch "${TARGET_ARCH}" --device "${DEVICE}" ${FORCE_FLAG} ${LAYERS}
+      ./build.sh --arch "${TARGET_ARCH}" --device "${DEVICE}" ${FORCE_FLAG} ${LAYERS} || {
+        rc=$?
+        echo "=== BUILD FAILED (rc=${rc}) — dumping recent logs ==="
+        for lf in logs/*.log logs/build/*.log logs/cache/*.log; do
+          [ -f "$lf" ] || continue
+          echo "--- $lf (tail -n 60) ---"
+          tail -n 60 "$lf" || true
+        done
+        exit "${rc}"
+      }
 
 .pipeline_amd64: &pipeline_amd64
   name: build-amd64
