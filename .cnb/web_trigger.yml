@@ -1,133 +1,148 @@
 branch:
-  - reg: ^main$
-    buttons:
-      - name: 构建双架构镜像 (amd64 + arm64)
-        description: 并行在原生 x86_64 与 ARM64 节点构建并推送单架构标签镜像到 SWR
-        event: web_trigger_build_npu
-        groupName: 镜像构建
-        isDefault: true
-        inputs:
-          TARGET_DEVICE:
-            name: 目标设备
-            description: 选择昇腾设备型号
-            type: select
-            default: "a2"
-            required: true
-            options:
-              - name: Ascend A2 (910B)
-                value: "a2"
-              - name: Ascend A3 (910C)
-                value: "a3"
-              - name: Ascend A5 (950)
-                value: "a5"
-          TARGET_LAYERS:
-            name: 构建层范围
-            description: 传入 build.sh 的目标层，例如 npu 或 9
-            type: input
-            default: "npu"
-            required: true
-          FORCE_REBUILD:
-            name: 强制重建
-            description: 是否追加 --force 忽略构建缓存
-            type: select
-            default: "0"
-            options:
-              - name: 否（复用缓存）
-                value: "0"
-              - name: 是（强制重建 --force）
-                value: "1"
-
-      - name: 仅构建 x86_64 (amd64)
-        description: 仅在原生 amd64 节点构建并推送 -amd64 镜像到 SWR
-        event: web_trigger_build_amd64
-        groupName: 镜像构建
-        inputs:
-          TARGET_DEVICE:
-            name: 目标设备
-            description: 选择昇腾设备型号
-            type: select
-            default: "a2"
-            required: true
-            options:
-              - name: Ascend A2 (910B)
-                value: "a2"
-              - name: Ascend A3 (910C)
-                value: "a3"
-              - name: Ascend A5 (950)
-                value: "a5"
-          TARGET_LAYERS:
-            name: 构建层范围
-            description: 传入 build.sh 的目标层，例如 npu 或 9
-            type: input
-            default: "npu"
-            required: true
-          FORCE_REBUILD:
-            name: 强制重建
-            description: 是否追加 --force 忽略构建缓存
-            type: select
-            default: "0"
-            options:
-              - name: 否（复用缓存）
-                value: "0"
-              - name: 是（强制重建 --force）
-                value: "1"
-
-      - name: 仅构建 ARM64 (arm64/v8)
-        description: 仅在原生 arm64/v8 节点构建并推送 -arm64 镜像到 SWR
-        event: web_trigger_build_arm64
-        groupName: 镜像构建
-        inputs:
-          TARGET_DEVICE:
-            name: 目标设备
-            description: 选择昇腾设备型号
-            type: select
-            default: "a2"
-            required: true
-            options:
-              - name: Ascend A2 (910B)
-                value: "a2"
-              - name: Ascend A3 (910C)
-                value: "a3"
-              - name: Ascend A5 (950)
-                value: "a5"
-          TARGET_LAYERS:
-            name: 构建层范围
-            description: 传入 build.sh 的目标层，例如 npu 或 9
-            type: input
-            default: "npu"
-            required: true
-          FORCE_REBUILD:
-            name: 强制重建
-            description: 是否追加 --force 忽略构建缓存
-            type: select
-            default: "0"
-            options:
-              - name: 否（复用缓存）
-                value: "0"
-              - name: 是（强制重建 --force）
-                value: "1"
-
-      - name: 合并多架构 Manifest (SWR)
-        description: 将 SWR 上已推送的 -amd64 与 -arm64 标签零流量合并为统一多架构镜像
-        event: web_trigger_merge_manifest
-        groupName: 镜像发布
-        inputs:
-          TARGET_DEVICE:
-            name: 目标设备
-            description: 选择要合并 Manifest 的设备型号
-            type: select
-            default: "a2"
-            required: true
-            options:
-              - name: Ascend A2 (910B)
-                value: "a2"
-              - name: Ascend A3 (910C)
-                value: "a3"
-              - name: Ascend A5 (950)
-                value: "a5"
-          GLOBAL_TAG:
-            name: 镜像标签（可选）
-            description: 留空则自动读取 config/global-config.json 中的版本号
-            placeholder: 例如 v4.9.4（留空自动读取）
-            type: input
-            default: ""
+- reg: ^main$
+  buttons:
+  - name: 构建双架构镜像 (amd64 + arm64)
+    description: 并行在原生 x86_64 与 ARM64 节点构建并推送单架构标签镜像到 SWR
+    event: web_trigger_build_npu
+    groupName: 镜像构建
+    isDefault: true
+    inputs:
+      TARGET_DEVICE:
+        name: 目标设备
+        description: 选择昇腾设备型号
+        type: select
+        default: a2
+        required: true
+        options:
+        - name: Ascend A2 (910B)
+          value: a2
+        - name: Ascend A3 (910C)
+          value: a3
+        - name: Ascend A5 (950)
+          value: a5
+      TARGET_LAYERS:
+        name: 构建层范围
+        description: 传入 build.sh 的目标层，例如 npu 或 9
+        type: input
+        default: npu
+        required: true
+      FORCE_REBUILD:
+        name: 强制重建
+        description: 是否追加 --force 忽略构建缓存
+        type: select
+        default: '0'
+        options:
+        - name: 否（复用缓存）
+          value: '0'
+        - name: 是（强制重建 --force）
+          value: '1'
+      GLOBAL_TAG:
+        name: 镜像标签（可选，留空用默认版本）
+        description: 临时测试可填如 v4.9.4-cnbtest，留空自动读取 config/global-config.json
+        placeholder: 留空默认 v4.9.4
+        type: input
+        default: ''
+  - name: 仅构建 x86_64 (amd64)
+    description: 仅在原生 amd64 节点构建并推送 -amd64 镜像到 SWR
+    event: web_trigger_build_amd64
+    groupName: 镜像构建
+    inputs:
+      TARGET_DEVICE:
+        name: 目标设备
+        description: 选择昇腾设备型号
+        type: select
+        default: a2
+        required: true
+        options:
+        - name: Ascend A2 (910B)
+          value: a2
+        - name: Ascend A3 (910C)
+          value: a3
+        - name: Ascend A5 (950)
+          value: a5
+      TARGET_LAYERS:
+        name: 构建层范围
+        description: 传入 build.sh 的目标层，例如 npu 或 9
+        type: input
+        default: npu
+        required: true
+      FORCE_REBUILD:
+        name: 强制重建
+        description: 是否追加 --force 忽略构建缓存
+        type: select
+        default: '0'
+        options:
+        - name: 否（复用缓存）
+          value: '0'
+        - name: 是（强制重建 --force）
+          value: '1'
+      GLOBAL_TAG:
+        name: 镜像标签（可选，留空用默认版本）
+        description: 临时测试可填如 v4.9.4-cnbtest，留空自动读取 config/global-config.json
+        placeholder: 留空默认 v4.9.4
+        type: input
+        default: ''
+  - name: 仅构建 ARM64 (arm64/v8)
+    description: 仅在原生 arm64/v8 节点构建并推送 -arm64 镜像到 SWR
+    event: web_trigger_build_arm64
+    groupName: 镜像构建
+    inputs:
+      TARGET_DEVICE:
+        name: 目标设备
+        description: 选择昇腾设备型号
+        type: select
+        default: a2
+        required: true
+        options:
+        - name: Ascend A2 (910B)
+          value: a2
+        - name: Ascend A3 (910C)
+          value: a3
+        - name: Ascend A5 (950)
+          value: a5
+      TARGET_LAYERS:
+        name: 构建层范围
+        description: 传入 build.sh 的目标层，例如 npu 或 9
+        type: input
+        default: npu
+        required: true
+      FORCE_REBUILD:
+        name: 强制重建
+        description: 是否追加 --force 忽略构建缓存
+        type: select
+        default: '0'
+        options:
+        - name: 否（复用缓存）
+          value: '0'
+        - name: 是（强制重建 --force）
+          value: '1'
+      GLOBAL_TAG:
+        name: 镜像标签（可选，留空用默认版本）
+        description: 临时测试可填如 v4.9.4-cnbtest，留空自动读取 config/global-config.json
+        placeholder: 留空默认 v4.9.4
+        type: input
+        default: ''
+  - name: 合并多架构 Manifest (SWR)
+    description: 将 SWR 上已推送的 -amd64 与 -arm64 标签零流量合并为统一多架构镜像
+    event: web_trigger_merge_manifest
+    groupName: 镜像发布
+    inputs:
+      TARGET_DEVICE:
+        name: 目标设备
+        description: 选择要合并 Manifest 的设备型号
+        type: select
+        default: a2
+        required: true
+        options:
+        - name: Ascend A2 (910B)
+          value: a2
+        - name: Ascend A3 (910C)
+          value: a3
+        - name: Ascend A5 (950)
+          value: a5
+      GLOBAL_TAG:
+        name: 镜像标签（可选）
+        description: 留空则自动读取 config/global-config.json 中的版本号
+        placeholder: 例如 v4.9.4（留空自动读取）
+        type: input
+        default: ''
