@@ -1,6 +1,7 @@
 # Tencent Cloud CNB (cnb.cool) Cloud Native Build configuration for ascend-docker
 # Architecture: Split-Build (amd64 & arm64/v8 independent native runners, zero cross-node SSH/networking)
 #               + Manifest Merge (docker buildx imagetools create via publish_multiarch_manifest.sh)
+# Manual Trigger Buttons: configured in .cnb/web_trigger.yml (Code -> Branches -> main)
 # Docs: docs/CNB_CI_GUIDE.md
 
 .swr_login: &swr_login
@@ -25,52 +26,63 @@
       if [ "${FORCE_REBUILD:-0}" = "1" ]; then
         FORCE_FLAG="--force"
       fi
-      SINGLE_ARCH_PUSH=1       ARCH_TAG_SUFFIX=1       ENABLE_REGISTRY_BUILD_CACHE=1       BUILDX_MEMORY=none       ./build.sh --arch "${TARGET_ARCH}" --device "${DEVICE}" ${FORCE_FLAG} ${LAYERS}
+      SINGLE_ARCH_PUSH=1 \
+      ARCH_TAG_SUFFIX=1 \
+      ENABLE_REGISTRY_BUILD_CACHE=1 \
+      BUILDX_MEMORY=none \
+      ./build.sh --arch "${TARGET_ARCH}" --device "${DEVICE}" ${FORCE_FLAG} ${LAYERS}
 
-# 1. Manual Web Trigger only (auto push/PR CI disabled to save CNB core-hours)
+.pipeline_amd64: &pipeline_amd64
+  name: build-amd64
+  runner:
+    tags: cnb:arch:amd64
+    cpus: 8
+  services:
+    - docker
+  imports:
+    - https://cnb.cool/ascend-sact/ci-secrets/-/blob/main/swr-secrets.yml
+  env:
+    TARGET_ARCH: amd64
+  stages: *build_single_arch_steps
+
+.pipeline_arm64: &pipeline_arm64
+  name: build-arm64
+  runner:
+    tags: cnb:arch:arm64:v8
+    cpus: 8
+  services:
+    - docker
+  imports:
+    - https://cnb.cool/ascend-sact/ci-secrets/-/blob/main/swr-secrets.yml
+  env:
+    TARGET_ARCH: arm64
+  stages: *build_single_arch_steps
+
+# Manual Web Triggers only (auto push/PR CI disabled to save CNB core-hours)
 main:
-  # 2. Manual Web Trigger: Parallel native amd64 + arm64/v8 build (no SSH / no cross-node networking)
-  # Configure secrets in a private CNB secret repo and reference it via `imports:` below.
+  # 1. Parallel native amd64 + arm64/v8 build
   web_trigger_build_npu:
-    amd64:
-      runner:
-        tags: cnb:arch:amd64
-        cpus: 8
-      services:
-        - docker
-      imports:
-        - https://cnb.cool/ascend-sact/ci-secrets/-/blob/main/swr-secrets.yml
-      env:
-        TARGET_ARCH: amd64
-        TARGET_DEVICE: a2
-        TARGET_LAYERS: npu
-      stages: *build_single_arch_steps
+    - *pipeline_amd64
+    - *pipeline_arm64
 
-    "arm64:v8":
-      runner:
-        tags: cnb:arch:arm64:v8
-        cpus: 8
-      services:
-        - docker
-      imports:
-        - https://cnb.cool/ascend-sact/ci-secrets/-/blob/main/swr-secrets.yml
-      env:
-        TARGET_ARCH: arm64
-        TARGET_DEVICE: a2
-        TARGET_LAYERS: npu
-      stages: *build_single_arch_steps
+  # 2. Single-arch native amd64 build
+  web_trigger_build_amd64:
+    - *pipeline_amd64
 
-  # 3. Manual Web Trigger: Merge -amd64 and -arm64 tags into unified multi-arch manifest on SWR
+  # 3. Single-arch native arm64/v8 build
+  web_trigger_build_arm64:
+    - *pipeline_arm64
+
+  # 4. Merge -amd64 and -arm64 tags into unified multi-arch manifest on SWR
   web_trigger_merge_manifest:
-    - runner:
+    - name: merge-manifest
+      runner:
         tags: cnb:arch:amd64
         cpus: 2
       services:
         - docker
       imports:
         - https://cnb.cool/ascend-sact/ci-secrets/-/blob/main/swr-secrets.yml
-      env:
-        TARGET_DEVICE: a2
       stages:
         - *swr_login
         - name: Publish unified multi-arch manifest
@@ -79,9 +91,11 @@ main:
             TAG="${GLOBAL_TAG:-$(python3 -c 'import json,re; v=json.load(open("config/global-config.json"))["image_coordinates"]["global_tag"]["version"]; m=re.search(r":-([^}]+)\}", v); print(m.group(1) if m else v)')}"
             REGISTRY="${REGISTRY_PREFIX:-swr.cn-north-4.myhuaweicloud.com/ascend-sact}"
             DEVICE="${TARGET_DEVICE:-a2}"
-            ./scripts/publish_multiarch_manifest.sh               --image "${REGISTRY}/ascend-${DEVICE}-ubuntu"               --tag "${TAG}"
+            ./scripts/publish_multiarch_manifest.sh \
+              --image "${REGISTRY}/ascend-${DEVICE}-ubuntu" \
+              --tag "${TAG}"
 
-# 4. Cloud Native Development workspace (uses CNB's separate 1600 core-hours/month dev quota)
+# Cloud Native Development workspace (uses CNB separate 1600 core-hours/month dev quota)
 $:
   vscode:
     - runner:
