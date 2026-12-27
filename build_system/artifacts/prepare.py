@@ -546,8 +546,8 @@ def _valid_cached_file(path):
 
 
 def _source_artifact_batch_output_dir(artifact_names, cpu_arch, device):
-    from build_system.artifacts.metadata import SOURCE_WHEEL_ARTIFACTS
-    from build_system.artifacts.paths import artifact_cache_dir, cpu_to_container_arch, PROJECT_ROOT, SOFTWARE_PATH
+    from build_system.artifacts.metadata import SOURCE_WHEEL_ARTIFACTS, SOFTWARE_PATH
+    from build_system.artifacts.paths import artifact_cache_dir, cpu_to_container_arch, PROJECT_ROOT
     if len(artifact_names) == 1:
         artifact = SOURCE_WHEEL_ARTIFACTS[artifact_names[0]]
         return artifact_cache_dir(artifact_names[0], artifact, cpu_arch, device)
@@ -624,7 +624,7 @@ def _source_artifact_docker_env():
     """Return an env with writable Docker CLI state for buildx source builds."""
     import tempfile
     import threading
-    from build_system.artifacts.paths import SOFTWARE_PATH
+    from build_system.artifacts.metadata import SOFTWARE_PATH
     env = os.environ.copy()
     docker_config = env.get("DOCKER_CONFIG") or os.path.expanduser("~/.docker")
     if _docker_config_can_record_activity(docker_config):
