@@ -12,7 +12,13 @@
     : "${SWR_REGISTRY:=swr.cn-north-4.myhuaweicloud.com}"
     : "${SWR_USERNAME:?Set SWR_USERNAME in CNB secret repo}"
     : "${SWR_PASSWORD:?Set SWR_PASSWORD in CNB secret repo}"
-    echo "${SWR_PASSWORD}" | docker login "${SWR_REGISTRY}" -u "${SWR_USERNAME}" --password-stdin
+    LOGIN_USER="${SWR_USERNAME}"
+    if [[ "${LOGIN_USER}" != *@* ]]; then
+      SWR_REGION="${SWR_REGISTRY#swr.}"
+      SWR_REGION="${SWR_REGION%%.*}"
+      LOGIN_USER="${SWR_REGION}@${LOGIN_USER}"
+    fi
+    echo "${SWR_PASSWORD}" | docker login "${SWR_REGISTRY}" -u "${LOGIN_USER}" --password-stdin
 
 .build_single_arch_steps: &build_single_arch_steps
   - *swr_login
