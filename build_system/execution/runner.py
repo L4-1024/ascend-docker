@@ -47,6 +47,43 @@ def image_has_platforms(image: str, platforms) -> bool:
     return all(platform in result.stdout for platform in platforms)
 
 
+def auto_merge_manifest_enabled() -> bool:
+    """Return whether per-layer automatic multi-arch manifest merge is enabled."""
+    return os.environ.get("AUTO_MERGE_MANIFEST", "0") in ("1", "true", "TRUE", "yes", "YES")
+
+
+def maybe_merge_multiarch_manifest(dest_image: str, arch: Optional[str]) -> bool:
+    """If peer arch image already exists on registry, merge both into unified manifest."""
+    if not auto_merge_manifest_enabled() or not arch or arch not in ("amd64", "arm64"):
+        return False
+    suffix = f"-{arch}"
+    if not dest_image.endswith(suffix):
+        return False
+
+    base_image = dest_image[:-len(suffix)]
+    peer_arch = "arm64" if arch == "amd64" else "amd64"
+    peer_ref = f"{base_image}-{peer_arch}"
+
+    if not image_has_platforms(peer_ref, expected_platforms(peer_arch)):
+        logger.info("对端架构镜像尚未就绪，暂不合并 manifest（待对端完成后自动合并）: %s", peer_ref)
+        return False
+
+    amd64_ref = f"{base_image}-amd64"
+    arm64_ref = f"{base_image}-arm64"
+    cmd = ["docker", "buildx", "imagetools", "create", "-t", base_image, amd64_ref, arm64_ref]
+    logger.info("检测到双架构镜像均已就绪，自动合并 manifest: %s", base_image)
+    result = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, check=False)
+    if result.returncode != 0:
+        logger.warning(
+            "自动合并 manifest 失败 (%s): %s",
+            base_image,
+            (result.stderr or result.stdout or "").strip(),
+        )
+        return False
+    logger.info("自动合并 manifest 成功: %s (%s + %s)", base_image, amd64_ref, arm64_ref)
+    return True
+
+
 def should_skip_existing_image(plan: ImageBuildPlan, arch: str = None, force: bool = False) -> bool:
     """Return true when a target image already exists and no rebuild was requested."""
     if force:
@@ -364,6 +401,9 @@ def execute_build_plan(
                 plan.dest_image,
                 elapsed_time,
             )
+            arches = _extract_plan_arches(plan.docker_cmd)
+            if len(arches) == 1:
+                maybe_merge_multiarch_manifest(plan.dest_image, arches[0])
             return True
         
         # 构建失败
@@ -387,6 +427,7 @@ def build_single_image(
     """准备并构建单个镜像。"""
     plan = create_image_build_plan(context, target, arch, device)
     if should_skip_existing_image(plan, arch, force):
+        maybe_merge_multiarch_manifest(plan.dest_image, arch)
         return True
 
     extra_env = build_layer_env_overrides(context, target, device)
