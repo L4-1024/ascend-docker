@@ -93,7 +93,7 @@
     - https://cnb.cool/ascend-sact/ci-secrets/-/blob/main/swr-secrets.yml
   stages:
     - *swr_login
-      - name: Publish unified multi-arch manifest
+    - name: Publish unified multi-arch manifest
       script: |
         set -euo pipefail
         TAG="${GLOBAL_TAG:-$(python3 -c 'import json,re; v=json.load(open("config/global-config.json"))["image_coordinates"]["global_tag"]["version"]; m=re.search(r":-([^}]+)\}", v); print(m.group(1) if m else v)')}"
