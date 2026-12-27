@@ -56,7 +56,8 @@
       fi
       SINGLE_ARCH_PUSH=1 \
       ARCH_TAG_SUFFIX=1 \
-      ENABLE_REGISTRY_BUILD_CACHE=1 \
+      BUILDX_BUILDER="${BUILDX_BUILDER:-default}" \
+      ENABLE_REGISTRY_BUILD_CACHE="${ENABLE_REGISTRY_BUILD_CACHE:-0}" \
       BUILDX_MEMORY=none \
       ./build.sh --arch "${TARGET_ARCH}" --device "${DEVICE}" ${FORCE_FLAG} ${LAYERS} || {
         rc=$?
