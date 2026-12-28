@@ -155,12 +155,7 @@
           echo "CASE4_RC=$?"
 
           echo "=== CASE 5: LD_PRELOAD cpuinfo_initialize stub (without OMP_NUM_THREADS) ==="
-          cat <<EOF >/tmp/cpuinfo_stub.c
-#include <stdbool.h>
-#include <stddef.h>
-bool cpuinfo_initialize(void) { return false; }
-size_t _ZN3c1018TaskThreadPoolBase17defaultNumThreadsEv(void) { return 4; }
-EOF
+          printf "#include <stdbool.h>\n#include <stddef.h>\nbool cpuinfo_initialize(void) { return false; }\nsize_t _ZN3c1018TaskThreadPoolBase17defaultNumThreadsEv(void) { return 4; }\n" >/tmp/cpuinfo_stub.c
           if command -v gcc >/dev/null 2>&1; then
             gcc -shared -fPIC -O2 /tmp/cpuinfo_stub.c -o /tmp/libcpuinfo_stub.so
             LD_PRELOAD=/tmp/libcpuinfo_stub.so TORCH_DEVICE_BACKEND_AUTOLOAD=0 python -c "import torch; print(torch.__version__, torch.get_num_threads())"
