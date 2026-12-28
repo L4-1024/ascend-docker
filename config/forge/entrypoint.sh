@@ -54,7 +54,7 @@ mkdir -p "$(dirname "${SOURCE_DIR}")"
 mkdir -p "${OUT_DIR}"
 clone_args=(git clone)
 [ -n "${SOURCE_DEPTH:-}" ] && [ "${SOURCE_DEPTH}" != "0" ] && clone_args+=(--depth "${SOURCE_DEPTH}")
-[ -n "${SOURCE_REF:-}" ] && clone_args+=(-b "${SOURCE_REF}")
+[ -n "${SOURCE_REF:-}" ] && [ "${SOURCE_REF}" != "latest" ] && clone_args+=(-b "${SOURCE_REF}")
 clone_args+=("${SOURCE_REPO}" "${SOURCE_DIR}")
 "${clone_args[@]}"
 

@@ -49,7 +49,8 @@
   "mindstudio_service_profiler": {
     "cache_reuse": "arch_bound",
     "repo": {
-      "url": "https://gitcode.com/tt0cool/MindStudio-Service-Profiler_xql.git"
+      "url": "https://gitcode.com/tt0cool/MindStudio-Service-Profiler_xql.git",
+      "ref": "master"
     },
     "build_script": "7-ascend-infer-engines/build/mindstudio_service_profiler.sh"
   },
