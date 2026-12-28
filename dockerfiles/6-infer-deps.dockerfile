@@ -14,7 +14,7 @@ RUN cp -al /opt/mamba /opt/mamba-snapshot
 # --- 通过 BuildKit bind mount 读取 staging + uv 缓存 ---
 RUN --mount=type=bind,source=stage/${BUILD_VERSION}/6-infer-deps/${TARGETARCH},target=/tmp/stage,ro \
     --mount=type=cache,id=uv-${TARGETARCH},target=/root/.cache/uv \
-    ([ ! -f /etc/uv/uv.toml ] || sed -i 's|https://pypi.tuna.tsinghua.edu.cn/simple|https://mirrors.ustc.edu.cn/pypi/simple|g' /etc/uv/uv.toml) && \
+    (for f in /root/.config/uv/uv.toml /etc/uv/uv.toml; do [ ! -f "$f" ] || sed -i 's|https://pypi.tuna.tsinghua.edu.cn/simple|https://mirrors.ustc.edu.cn/pypi/simple|g' "$f"; done) && \
     /tmp/stage/install/install_vllm.sh && \
     /tmp/stage/install/install_common_deps.sh && \
     /tmp/stage/install/install_alt_versions.sh
@@ -38,7 +38,7 @@ COPY --from=installer /opt/pip/alt-versions /opt/pip/alt-versions
 
 # 在 workspace 下保留常用推理软件入口
 RUN set -eux; \
-    [ ! -f /etc/uv/uv.toml ] || sed -i 's|https://pypi.tuna.tsinghua.edu.cn/simple|https://mirrors.ustc.edu.cn/pypi/simple|g' /etc/uv/uv.toml; \
+    for f in /root/.config/uv/uv.toml /etc/uv/uv.toml; do [ ! -f "$f" ] || sed -i 's|https://pypi.tuna.tsinghua.edu.cn/simple|https://mirrors.ustc.edu.cn/pypi/simple|g' "$f"; done; \
     site_packages="/opt/mamba/lib/python${PYTHON_VERSION}/site-packages"; \
     link_site_package() { \
         package_path="${site_packages}/$1"; \
