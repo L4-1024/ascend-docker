@@ -118,37 +118,52 @@
     build: .cnb/runner.Dockerfile
   runner:
     tags: cnb:arch:arm64:v8
-    cpus: 2
+    cpus: 4
   services:
     - docker
   imports:
     - https://cnb.cool/ascend-sact/ci-secrets/-/blob/main/swr-secrets.yml
   stages:
     - *swr_login
-    - name: Diagnose ARM64 torch_npu segfault with faulthandler
-      timeout: 10m
+    - name: Diagnose ARM64 torch_npu segfault with gdb and env workarounds
+      timeout: 15m
       script: |
         set -euo pipefail
-        echo "=== Host CPU ==="
+        echo "=== Host Info ==="
         uname -a
-        lscpu | head -n 25 || true
+        echo "PAGESIZE=$(getconf PAGESIZE || true)"
+        lscpu | head -n 20 || true
         IMG="${DIAG_IMAGE:-swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-cann-torch:v4.9}"
-        echo "=== Inspecting ${IMG} ==="
-        docker run --rm --platform linux/arm64 "${IMG}" bash -lc '
-          set -x
-          uname -a
-          which python && python --version
-          python -m pip list | grep -iE "torch|numpy|wheel|setuptools|cmake" || true
-          echo "--- Test 1: import torch with faulthandler ---"
-          TORCH_DEVICE_BACKEND_AUTOLOAD=0 python -X faulthandler -c "import torch; print(torch.__version__, torch.__file__)" || echo "Test 1 rc=$?"
-          echo "--- Test 2: import torch with OPENBLAS_CORETYPE=ARMV8 ---"
-          OPENBLAS_CORETYPE=ARMV8 TORCH_DEVICE_BACKEND_AUTOLOAD=0 python -X faulthandler -c "import torch; print(torch.__version__)" || echo "Test 2 rc=$?"
-          echo "--- Test 3: import torch_npu with faulthandler ---"
-          source /usr/local/Ascend/ascend-toolkit/set_env.sh || true
-          TORCH_DEVICE_BACKEND_AUTOLOAD=0 python -X faulthandler -c "import torch, torch_npu; print(torch_npu.__version__)" || echo "Test 3 rc=$?"
-          echo "--- Test 4: clone torch_npu & run setup.py --version ---"
-          git clone --depth 1 -b v2.13.0-26.3.0 https://gitcode.com/Ascend/pytorch.git /tmp/t && cd /tmp/t
-          TORCH_DEVICE_BACKEND_AUTOLOAD=0 python -X faulthandler setup.py --version || echo "Test 4 rc=$?"
+        echo "=== Running workarounds & gdb inside ${IMG} ==="
+        docker run --rm --platform linux/arm64 --cap-add=SYS_PTRACE --security-opt seccomp=unconfined "${IMG}" bash -lc '
+          set +e
+          echo "Container PAGESIZE=$(getconf PAGESIZE || true)"
+          GOMP=$(find /usr/lib /lib /opt/mamba/lib -name "libgomp.so.1" 2>/dev/null | head -n 1)
+          echo "Found libgomp: ${GOMP}"
+
+          run_case() {
+            local label="$1"; shift
+            echo "=== CASE: ${label} ==="
+            env "$@" TORCH_DEVICE_BACKEND_AUTOLOAD=0 python -c "import torch; print("PASS:", torch.__version__)"
+            echo "RC=$?"
+          }
+
+          [ -n "${GOMP}" ] && run_case "LD_PRELOAD=libgomp" LD_PRELOAD="${GOMP}"
+          run_case "ATEN_CPU_CAPABILITY=default" ATEN_CPU_CAPABILITY=default
+          run_case "OMP_NUM_THREADS=1" OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+          run_case "ONEDNN_MAX_CPU_ISA=DEFAULT" ONEDNN_MAX_CPU_ISA=DEFAULT DNNL_MAX_CPU_ISA=DEFAULT
+          run_case "COMBO_ALL" LD_PRELOAD="${GOMP}" ATEN_CPU_CAPABILITY=default OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 ONEDNN_MAX_CPU_ISA=DEFAULT OPENBLAS_CORETYPE=ARMV8
+
+          echo "=== C++ Backtrace via gdb ==="
+          if ! command -v gdb >/dev/null 2>&1; then
+            apt-get update -qq >/dev/null 2>&1 && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq gdb >/dev/null 2>&1 || true
+          fi
+          if command -v gdb >/dev/null 2>&1; then
+            TORCH_DEVICE_BACKEND_AUTOLOAD=0 gdb -batch -ex "set pagination off" -ex "run" -ex "bt 30" -ex "frame 0" -ex "info symbol \$pc" -ex "x/5i \$pc" --args /opt/mamba/bin/python -c "import torch" 2>&1 | tail -n 100
+          else
+            echo "gdb unavailable; running LD_DEBUG=libs"
+            LD_DEBUG=libs TORCH_DEVICE_BACKEND_AUTOLOAD=0 python -c "import torch" 2>&1 | tail -n 60
+          fi
         '
 
 # Manual Web Triggers & OpenAPI Triggers only (auto push/PR CI disabled to save CNB core-hours)
