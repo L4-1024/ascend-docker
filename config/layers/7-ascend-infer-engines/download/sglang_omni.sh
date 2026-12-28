@@ -24,6 +24,7 @@ echo "Downloading sglang_omni==${version} wheel..."
 python3 -m pip download \
     --no-deps \
     --only-binary=:all: \
+    --ignore-requires-python \
     -i https://mirrors.huaweicloud.com/repository/pypi/simple \
     --dest "${tmp_dir}" \
     "sglang-omni==${version}"

@@ -66,7 +66,7 @@ default = true  # 设为默认主源
 [[index]]
 url = "https://mirrors.aliyun.com/pypi/simple/"
 [[index]]
-url = "https://pypi.tuna.tsinghua.edu.cn/simple"
+url = "https://mirrors.ustc.edu.cn/pypi/simple"
 [[index]]
 url = "https://download.pytorch.org/whl/cpu/"
 EOF

@@ -23,6 +23,7 @@ RUN cp -al /opt/mamba /opt/mamba-snapshot
 # --- 通过 BuildKit bind mount 读取 staging + uv 缓存（含设备无关的 workspace 仓库安装） ---
 RUN --mount=type=bind,source=stage/${BUILD_VERSION}/7-ascend-infer-engines/${TARGETARCH},target=/tmp/stage,ro \
     --mount=type=cache,id=uv-${TARGETARCH},target=/root/.cache/uv \
+    ([ ! -f /etc/uv/uv.toml ] || sed -i 's|https://pypi.tuna.tsinghua.edu.cn/simple|https://mirrors.ustc.edu.cn/pypi/simple|g' /etc/uv/uv.toml) && \
     /tmp/stage/install/01-mindspeed-training.sh && \
     /tmp/stage/install/02-npu-toolkit-base-deps.sh && \
     /tmp/stage/install/03-mooncake-transfer-engine.sh && \
@@ -38,6 +39,7 @@ RUN rsync -a --compare-dest=/opt/mamba-snapshot/ /opt/mamba/ /opt/mamba-delta/ &
 ### runtime 镜像
 ARG BASE_IMAGE=place_holder
 FROM ${BASE_IMAGE}
+RUN [ ! -f /etc/uv/uv.toml ] || sed -i 's|https://pypi.tuna.tsinghua.edu.cn/simple|https://mirrors.ustc.edu.cn/pypi/simple|g' /etc/uv/uv.toml
 
 ARG DEST_IMAGE=place_holder \
     AUTHOR=place_holder \
