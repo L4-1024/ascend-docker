@@ -3,8 +3,7 @@
 # 下载纯 Python wheel 并放宽 METADATA 中的 Requires-Python (<3.13 -> >=3.11) 以适配 Python 3.13 环境
 set -euo pipefail
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-source "${SCRIPT_DIR}/../../common/download/common.sh"
+source "${PROJECT_ROOT}/config/layers/common/download.sh"
 
 cache_dir="${ARTIFACT_CACHE_DIR}"
 version="${ARTIFACT_VERSION}"

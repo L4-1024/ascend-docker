@@ -21,7 +21,7 @@ default = true
 [[index]]
 url = "https://mirrors.aliyun.com/pypi/simple/"
 [[index]]
-url = "https://pypi.tuna.tsinghua.edu.cn/simple"
+url = "https://mirrors.ustc.edu.cn/pypi/simple"
 EOF
 
 WORKSPACE="${WORKSPACE:-/workspace}"
