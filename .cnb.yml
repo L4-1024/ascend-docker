@@ -113,7 +113,6 @@
           --tag "${TAG}"
 
 .pipeline_diag_arm64: &pipeline_diag_arm64
-  name: ascend-docker-arm64-diag
   docker:
     build: .cnb/runner.Dockerfile
   runner:
@@ -125,44 +124,51 @@
     - https://cnb.cool/ascend-sact/ci-secrets/-/blob/main/swr-secrets.yml
   stages:
     - *swr_login
-    - name: Diagnose ARM64 torch_npu segfault with gdb and env workarounds
+    - name: Verify ARM64 torch_npu segfault workarounds
       timeout: 15m
       script: |
         set -euo pipefail
-        echo "=== Host Info ==="
-        uname -a
-        echo "PAGESIZE=$(getconf PAGESIZE || true)"
-        lscpu | head -n 20 || true
         IMG="${DIAG_IMAGE:-swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-cann-torch:v4.9}"
-        echo "=== Running workarounds & gdb inside ${IMG} ==="
-        docker run --rm --platform linux/arm64 --cap-add=SYS_PTRACE --security-opt seccomp=unconfined "${IMG}" bash -lc '
+        echo "=== Verifying workarounds inside ${IMG} ==="
+        docker run --rm --platform linux/arm64 "${IMG}" bash -lc '
           set +e
-          echo "Container PAGESIZE=$(getconf PAGESIZE || true)"
-          GOMP=$(find /usr/lib /lib /opt/mamba/lib -name "libgomp.so.1" 2>/dev/null | head -n 1)
-          echo "Found libgomp: ${GOMP}"
+          echo "PAGESIZE=$(getconf PAGESIZE || true)"
+          echo "--- Symbol check in libc10.so ---"
+          nm -D /opt/mamba/lib/python3.13/site-packages/torch/lib/libc10.so 2>/dev/null | grep -E "cpuinfo_initialize|defaultNumThreads" | head -n 10 || true
 
-          run_case() {
-            local label="$1"; shift
-            echo "=== CASE: ${label} ==="
-            env "$@" TORCH_DEVICE_BACKEND_AUTOLOAD=0 python -c "import torch; print("PASS:", torch.__version__)"
-            echo "RC=$?"
-          }
+          echo "=== CASE 1: OMP_NUM_THREADS=1 import torch ==="
+          OMP_NUM_THREADS=1 TORCH_DEVICE_BACKEND_AUTOLOAD=0 python -c "import torch; print(torch.__version__, torch.get_num_threads())"
+          echo "CASE1_RC=$?"
 
-          [ -n "${GOMP}" ] && run_case "LD_PRELOAD=libgomp" LD_PRELOAD="${GOMP}"
-          run_case "ATEN_CPU_CAPABILITY=default" ATEN_CPU_CAPABILITY=default
-          run_case "OMP_NUM_THREADS=1" OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
-          run_case "ONEDNN_MAX_CPU_ISA=DEFAULT" ONEDNN_MAX_CPU_ISA=DEFAULT DNNL_MAX_CPU_ISA=DEFAULT
-          run_case "COMBO_ALL" LD_PRELOAD="${GOMP}" ATEN_CPU_CAPABILITY=default OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 ONEDNN_MAX_CPU_ISA=DEFAULT OPENBLAS_CORETYPE=ARMV8
+          echo "=== CASE 2: OMP_NUM_THREADS=4 import torch ==="
+          OMP_NUM_THREADS=4 TORCH_DEVICE_BACKEND_AUTOLOAD=0 python -c "import torch; print(torch.__version__, torch.get_num_threads())"
+          echo "CASE2_RC=$?"
 
-          echo "=== C++ Backtrace via gdb ==="
-          if ! command -v gdb >/dev/null 2>&1; then
-            apt-get update -qq >/dev/null 2>&1 && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq gdb >/dev/null 2>&1 || true
-          fi
-          if command -v gdb >/dev/null 2>&1; then
-            TORCH_DEVICE_BACKEND_AUTOLOAD=0 gdb -batch -ex "set pagination off" -ex "run" -ex "bt 30" -ex "frame 0" -ex "info symbol \$pc" -ex "x/5i \$pc" --args /opt/mamba/bin/python -c "import torch" 2>&1 | tail -n 100
+          echo "=== CASE 3: OMP_NUM_THREADS=4 import torch, torch_npu ==="
+          source /usr/local/Ascend/ascend-toolkit/set_env.sh 2>/dev/null || true
+          OMP_NUM_THREADS=4 TORCH_DEVICE_BACKEND_AUTOLOAD=0 python -c "import torch, torch_npu; print(torch.__version__, torch_npu.__version__)"
+          echo "CASE3_RC=$?"
+
+          echo "=== CASE 4: OMP_NUM_THREADS=4 torch_npu setup.py --version ==="
+          git clone --depth 1 -b v2.13.0-26.3.0 https://gitcode.com/Ascend/pytorch.git /tmp/t && cd /tmp/t
+          OMP_NUM_THREADS=4 TORCH_DEVICE_BACKEND_AUTOLOAD=0 python setup.py --version
+          echo "CASE4_RC=$?"
+
+          echo "=== CASE 5: LD_PRELOAD cpuinfo_initialize stub (without OMP_NUM_THREADS) ==="
+          cat <<EOF >/tmp/cpuinfo_stub.c
+#include <stdbool.h>
+#include <stddef.h>
+bool cpuinfo_initialize(void) { return false; }
+size_t _ZN3c1018TaskThreadPoolBase17defaultNumThreadsEv(void) { return 4; }
+EOF
+          if command -v gcc >/dev/null 2>&1; then
+            gcc -shared -fPIC -O2 /tmp/cpuinfo_stub.c -o /tmp/libcpuinfo_stub.so
+            LD_PRELOAD=/tmp/libcpuinfo_stub.so TORCH_DEVICE_BACKEND_AUTOLOAD=0 python -c "import torch; print(torch.__version__, torch.get_num_threads())"
+            echo "CASE5_TORCH_RC=$?"
+            LD_PRELOAD=/tmp/libcpuinfo_stub.so TORCH_DEVICE_BACKEND_AUTOLOAD=0 python setup.py --version
+            echo "CASE5_SETUP_RC=$?"
           else
-            echo "gdb unavailable; running LD_DEBUG=libs"
-            LD_DEBUG=libs TORCH_DEVICE_BACKEND_AUTOLOAD=0 python -c "import torch" 2>&1 | tail -n 60
+            echo "gcc not found"
           fi
         '
 
