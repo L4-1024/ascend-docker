@@ -25,6 +25,7 @@ ARG CMAKE_BUILD_PARALLEL_LEVEL=
 
 ENV WORKSPACE=/workspace \
     TORCH_DEVICE_BACKEND_AUTOLOAD=0 \
+    OMP_NUM_THREADS=4 \
     OUT_DIR=/out \
     MAMBA_INSTALL_PATH=/opt/mamba \
     PATH=/opt/mamba/bin:${PATH}

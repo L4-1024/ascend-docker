@@ -112,61 +112,6 @@
           --image "${REGISTRY}/ascend-${DEVICE}-ubuntu" \
           --tag "${TAG}"
 
-.pipeline_diag_arm64: &pipeline_diag_arm64
-  docker:
-    build: .cnb/runner.Dockerfile
-  runner:
-    tags: cnb:arch:arm64:v8
-    cpus: 4
-  services:
-    - docker
-  imports:
-    - https://cnb.cool/ascend-sact/ci-secrets/-/blob/main/swr-secrets.yml
-  stages:
-    - *swr_login
-    - name: Verify ARM64 torch_npu segfault workarounds
-      timeout: 15m
-      script: |
-        set -euo pipefail
-        IMG="${DIAG_IMAGE:-swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-cann-torch:v4.9}"
-        echo "=== Verifying workarounds inside ${IMG} ==="
-        docker run --rm --platform linux/arm64 "${IMG}" bash -lc '
-          set +e
-          echo "PAGESIZE=$(getconf PAGESIZE || true)"
-          echo "--- Symbol check in libc10.so ---"
-          nm -D /opt/mamba/lib/python3.13/site-packages/torch/lib/libc10.so 2>/dev/null | grep -E "cpuinfo_initialize|defaultNumThreads" | head -n 10 || true
-
-          echo "=== CASE 1: OMP_NUM_THREADS=1 import torch ==="
-          OMP_NUM_THREADS=1 TORCH_DEVICE_BACKEND_AUTOLOAD=0 python -c "import torch; print(torch.__version__, torch.get_num_threads())"
-          echo "CASE1_RC=$?"
-
-          echo "=== CASE 2: OMP_NUM_THREADS=4 import torch ==="
-          OMP_NUM_THREADS=4 TORCH_DEVICE_BACKEND_AUTOLOAD=0 python -c "import torch; print(torch.__version__, torch.get_num_threads())"
-          echo "CASE2_RC=$?"
-
-          echo "=== CASE 3: OMP_NUM_THREADS=4 import torch, torch_npu ==="
-          source /usr/local/Ascend/ascend-toolkit/set_env.sh 2>/dev/null || true
-          OMP_NUM_THREADS=4 TORCH_DEVICE_BACKEND_AUTOLOAD=0 python -c "import torch, torch_npu; print(torch.__version__, torch_npu.__version__)"
-          echo "CASE3_RC=$?"
-
-          echo "=== CASE 4: OMP_NUM_THREADS=4 torch_npu setup.py --version ==="
-          git clone --depth 1 -b v2.13.0-26.3.0 https://gitcode.com/Ascend/pytorch.git /tmp/t && cd /tmp/t
-          OMP_NUM_THREADS=4 TORCH_DEVICE_BACKEND_AUTOLOAD=0 python setup.py --version
-          echo "CASE4_RC=$?"
-
-          echo "=== CASE 5: LD_PRELOAD cpuinfo_initialize stub (without OMP_NUM_THREADS) ==="
-          printf "#include <stdbool.h>\n#include <stddef.h>\nbool cpuinfo_initialize(void) { return false; }\nsize_t _ZN3c1018TaskThreadPoolBase17defaultNumThreadsEv(void) { return 4; }\n" >/tmp/cpuinfo_stub.c
-          if command -v gcc >/dev/null 2>&1; then
-            gcc -shared -fPIC -O2 /tmp/cpuinfo_stub.c -o /tmp/libcpuinfo_stub.so
-            LD_PRELOAD=/tmp/libcpuinfo_stub.so TORCH_DEVICE_BACKEND_AUTOLOAD=0 python -c "import torch; print(torch.__version__, torch.get_num_threads())"
-            echo "CASE5_TORCH_RC=$?"
-            LD_PRELOAD=/tmp/libcpuinfo_stub.so TORCH_DEVICE_BACKEND_AUTOLOAD=0 python setup.py --version
-            echo "CASE5_SETUP_RC=$?"
-          else
-            echo "gcc not found"
-          fi
-        '
-
 # Manual Web Triggers & OpenAPI Triggers only (auto push/PR CI disabled to save CNB core-hours)
 main:
   # 1. Parallel native amd64 + arm64/v8 build
@@ -196,8 +141,6 @@ main:
     - *pipeline_merge_manifest
 
   # 5. Lightweight ARM64 diagnostic (2C, <10m)
-  api_trigger_diag_arm64:
-    - *pipeline_diag_arm64
 
 # Cloud Native Development workspace (uses CNB separate 1600 core-hours/month dev quota)
 $:
