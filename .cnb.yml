@@ -50,6 +50,8 @@
         done
         exit "${rc}"
       }
+  - name: Finish build & release dev workspace
+    type: vscode:go
 
 .pipeline_amd64: &pipeline_amd64
   name: ascend-docker-amd64-build
@@ -62,6 +64,9 @@
     cpus: 8
   services:
     - docker
+    - name: vscode
+      options:
+        keepAliveTimeout: 30s
   imports:
     - https://cnb.cool/ascend-sact/ci-secrets/-/blob/main/swr-secrets.yml
   env:
@@ -81,6 +86,9 @@
     cpus: 8
   services:
     - docker
+    - name: vscode
+      options:
+        keepAliveTimeout: 30s
   imports:
     - https://cnb.cool/ascend-sact/ci-secrets/-/blob/main/swr-secrets.yml
   env:
@@ -98,6 +106,9 @@
     cpus: 2
   services:
     - docker
+    - name: vscode
+      options:
+        keepAliveTimeout: 30s
   imports:
     - https://cnb.cool/ascend-sact/ci-secrets/-/blob/main/swr-secrets.yml
   stages:
@@ -111,6 +122,8 @@
         ./scripts/publish_multiarch_manifest.sh \
           --image "${REGISTRY}/ascend-${DEVICE}-ubuntu" \
           --tag "${TAG}"
+    - name: Finish merge & release dev workspace
+      type: vscode:go
 
 # Manual Web Triggers & OpenAPI Triggers only (auto push/PR CI disabled to save CNB core-hours)
 main:
