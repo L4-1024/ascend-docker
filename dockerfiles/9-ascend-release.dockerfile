@@ -18,7 +18,7 @@ SHELL ["/bin/bash", "-c"]
 ENV ASCEND_IMAGE_DEVICE="${DEVICE}"
 RUN --mount=type=bind,source=stage/${BUILD_VERSION}/9-ascend-release/${DEVICE}/${TARGETARCH},target=/tmp/stage,ro \
     --mount=type=cache,id=uv-${TARGETARCH},target=/root/.cache/uv \
-    DEVICE="${DEVICE}" TARGETARCH="${TARGETARCH}" /tmp/stage/install/install.sh
+    OMP_NUM_THREADS=4 DEVICE="${DEVICE}" TARGETARCH="${TARGETARCH}" /tmp/stage/install/install.sh
 
 # 安装 smoke test 工具
 COPY config/layers/common/test/ascend_container_smoke.py /opt/smoke-tests/ascend_container_smoke.py

@@ -39,6 +39,7 @@
       AUTO_MERGE_MANIFEST="${AUTO_MERGE_MANIFEST:-1}" \
       BUILDX_BUILDER="${BUILDX_BUILDER:-default}" \
       ENABLE_REGISTRY_BUILD_CACHE="${ENABLE_REGISTRY_BUILD_CACHE:-0}" \
+      ALLOW_LEGACY_LAYER9="${ALLOW_LEGACY_LAYER9:-1}" \
       BUILDX_MEMORY=none \
       ./build.sh --arch "${TARGET_ARCH}" --device "${DEVICE}" ${FORCE_FLAG} ${LAYERS} || {
         rc=$?
@@ -61,7 +62,7 @@
       - /workspace/cache:copy-on-write
   runner:
     tags: cnb:arch:amd64
-    cpus: 8
+    cpus: 16
   services:
     - docker
     - name: vscode
@@ -71,8 +72,8 @@
     - https://cnb.cool/ascend-sact/ci-secrets/-/blob/main/swr-secrets.yml
   env:
     TARGET_ARCH: amd64
-    MAX_JOBS: "5"
-    CMAKE_BUILD_PARALLEL_LEVEL: "5"
+    MAX_JOBS: "10"
+    CMAKE_BUILD_PARALLEL_LEVEL: "10"
   stages: *build_single_arch_steps
 
 .pipeline_arm64: &pipeline_arm64
@@ -83,7 +84,7 @@
       - /workspace/cache:copy-on-write
   runner:
     tags: cnb:arch:arm64:v8
-    cpus: 8
+    cpus: 16
   services:
     - docker
     - name: vscode
@@ -93,8 +94,8 @@
     - https://cnb.cool/ascend-sact/ci-secrets/-/blob/main/swr-secrets.yml
   env:
     TARGET_ARCH: arm64
-    MAX_JOBS: "5"
-    CMAKE_BUILD_PARALLEL_LEVEL: "5"
+    MAX_JOBS: "10"
+    CMAKE_BUILD_PARALLEL_LEVEL: "10"
   stages: *build_single_arch_steps
 
 .pipeline_merge_manifest: &pipeline_merge_manifest

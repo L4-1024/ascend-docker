@@ -15,6 +15,9 @@ RUN mkdir -p $thirdparty_dir
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
+# Build-time only (installer stage): bypass pytorch/cpuinfo#457 SIGSEGV on ARM64 64KB-page hosts
+ENV OMP_NUM_THREADS=4
+
 # 快照当前 /opt/mamba，用于后续提取增量
 RUN cp -al /opt/mamba /opt/mamba-snapshot
 

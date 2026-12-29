@@ -14,6 +14,9 @@ ARG PYTHON_VERSION=3.13
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
+# Build-time only (installer stage): bypass pytorch/cpuinfo#457 SIGSEGV on ARM64 64KB-page hosts
+ENV OMP_NUM_THREADS=4
+
 # 硬链接快照当前 cann 目录与 mamba 目录，用于提取设备特定增量
 RUN cp -al /usr/local/Ascend/cann-${CANN_VERSION} /usr/local/Ascend/cann-snapshot && \
     cp -al /opt/mamba /opt/mamba-snapshot
