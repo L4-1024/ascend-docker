@@ -8,10 +8,10 @@
 swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-{device}-ubuntu:{tag}
 ```
 
-`device` 支持 `a2`、`a3`、`a5`，默认发布标签来自 `config/artifacts/global-config.json` 的 `GLOBAL_TAG`，当前默认值是 `v4.0`。普通构建只发布版本标签；`latest` 需要通过 `./build.sh release` 显式发布。
+`device` 支持 `a2`、`a3`、`a5`，默认发布标签由 `config/global-config.json` 的 `GLOBAL_TAG` 统一定义（当前推荐版本请查 [supported-image.md](../supported-image.md)）。普通构建只发布版本标签；`latest` 需要通过 `./build.sh release` 显式发布。
 
 ```bash
-tag=v4.0
+tag=v4.9.4
 
 docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:${tag}
 docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a3-ubuntu:${tag}
@@ -30,7 +30,7 @@ docker pull --platform=linux/arm64 swr.cn-north-4.myhuaweicloud.com/ascend-sact/
 根据宿主机设备类型选择对应镜像。A2 示例：
 
 ```bash
-tag=v4.0
+tag=v4.9.4
 
 docker run -it --rm --name ascend-a2 \
   --device=/dev/davinci0 \

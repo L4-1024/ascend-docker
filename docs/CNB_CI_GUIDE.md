@@ -1,13 +1,17 @@
-# 多路径双架构构建指南（华为云 Builder × 腾讯云 CNB）
+# 多路径双架构构建指南（华为云 Builder × CNB）
 
-`ascend-docker` 同时支持 **华为云双架构 ECS Builder** 与 **腾讯云 CNB（`cnb.cool`）** 两条独立构建路径，并支持 **单机单边补齐 / 跨路径自动合流**。所有路径共享同一套 Dockerfile、层级配置与 SWR 镜像命名规范，可按场景随时切换或混合使用。
+`ascend-docker` 同时支持 **华为云双架构 ECS Builder** 与 **CNB（`cnb.cool`）** 两条独立构建路径，并支持 **单机单边补齐 / 跨路径自动合流**。所有路径共享同一套 Dockerfile、层级配置与 SWR 镜像命名规范，可按场景随时切换或混合使用。
+
+<p align="center">
+  <img src="../assets/images/03-multipath-ci-topology.jpg" alt="华为云 Builder × CNB 多路径双架构构建与自动合流" width="95%"/>
+</p>
 
 ## 1. 三条构建路径对比
 
 | 构建路径 | 触发入口 | 底层算力 | 产物形态 | 适用场景 |
 | :--- | :--- | :--- | :--- | :--- |
 | **路径 A：华为云双架构 Builder（主力）** | `ecs-builder` 上执行 `./build.sh --device a2 npu`（不传 `--arch`） | `ecs-builder` (x86_64) + `ecs-7db7` (ARM64)，`multi-arch-builder` | 一次构建直出双架构统一 manifest 推至 SWR | 正式大版本全量发布（A2/A3/A5）、重编译、复用本机全量缓存 |
-| **路径 B：CNB 双架构独立并行（零成本）** | 手动按钮或 OpenAPI 分别触发 `api_trigger_build_amd64` + `api_trigger_build_arm64` | CNB 16C x86_64 + 16C ARM64（走 `vscode` 服务复用 1600 核时/月免费额度） | 先推 `:<tag>-amd64` / `:<tag>-arm64`，`AUTO_MERGE_MANIFEST=1` 每层自动合并为统一 manifest | 不开按需 ECS 的日常迭代、单层验证、团队按需触发 |
+| **路径 B：CNB 双架构独立并行（云原生并行）** | 手动按钮或 OpenAPI 分别触发 `api_trigger_build_amd64` + `api_trigger_build_arm64` | CNB 16C x86_64 + 16C ARM64（走 `vscode` 服务复用 1600 核时/月额度） | 先推 `:<tag>-amd64` / `:<tag>-arm64`，`AUTO_MERGE_MANIFEST=1` 每层自动合并为统一 manifest | 不开按需 ECS 的日常迭代、单层验证、团队按需触发 |
 | **路径 C：单机单边补齐 / 跨路径混跑** | 任意单台主机运行 `AUTO_MERGE_MANIFEST=1 ./build.sh --arch <amd64\|arm64> --push --arch-tag-suffix --device a2 npu` | 单台原生宿主机（`native-single-arch-builder`，免 `ARM64_NODE_SSH`） | 推单边 tag 后自动探测 SWR 对端架构（无论来自 CNB 还是 ECS），齐全即自动合流 | 某条链路单边异常时快速补齐、仅开一台 ECS 调试单架构 |
 
 ## 2. CNB 账号、密钥与 1600 核时额度复用
@@ -34,7 +38,7 @@
    ```bash
    ./scripts/publish_multiarch_manifest.sh \
      --image swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu \
-     --tag v4.9.4
+     --tag ${GLOBAL_TAG}
    ```
 
 ## 4. 关键兼容性与多路径共存原则

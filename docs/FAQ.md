@@ -8,7 +8,7 @@
 swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-{device}-ubuntu:{tag}
 ```
 
-`device` 支持 `a2`、`a3`、`a5`。默认 `tag` 来自 `config/artifacts/global-config.json` 的 `GLOBAL_TAG`，当前是 `v4.0`。`config/layers/npu.json` 当前只配置 `${GLOBAL_TAG}`；`latest` 需要通过 `./build.sh release` 显式发布。
+`device` 支持 `a2`、`a3`、`a5`。默认 `tag` 由 `config/global-config.json` 的 `GLOBAL_TAG` 统一定义（当前最新版本号见 [supported-image.md](../supported-image.md)）。`config/layers/layers-npu.json` 当前只配置 `${GLOBAL_TAG}`；`latest` 需要通过 `./build.sh release` 显式发布。
 
 发布前可先执行 `./build.sh release --dry-run` 查看 a2/a3/a5 的源镜像和 `latest` 目标。实际 `./build.sh release` 只移动 registry manifest 元数据，不重新构建镜像层。
 
@@ -128,7 +128,7 @@ python -m build_system.cli.build --device all --workers 4 npu
 python -m build_system.cli.build --dry-run --device all --arch amd64 npu
 ```
 
-当前预期是共享层 `1,2,4,5,6,7` 只构建一次，设备层 `8,9,10` 分别构建 A2/A3/A5，最终 release 镜像为 `ascend-a2-ubuntu:v4.0`、`ascend-a3-ubuntu:v4.0`、`ascend-a5-ubuntu:v4.0`。
+当前预期是共享层 `1,2,3,5,6,7` 只构建一次，设备层 `8,9` 分别构建 A2/A3/A5，最终 release 镜像为 `ascend-a2-ubuntu:${GLOBAL_TAG}`、`ascend-a3-ubuntu:${GLOBAL_TAG}`、`ascend-a5-ubuntu:${GLOBAL_TAG}`。
 
 ## 容器内如何做快速冒烟验证？
 

@@ -121,7 +121,7 @@ docker pull swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a5-ubuntu:v4.9.4
 ### 架构层次
 
 <p align="center">
-  <img src="assets/svg/image-layer-chain.svg" alt="镜像分层架构" width="90%"/>
+  <img src="assets/images/01-layered-architecture.jpg" alt="灵镜分层架构与多设备统一体系" width="90%"/>
 </p>
 
 
@@ -197,14 +197,37 @@ docker buildx inspect multi-arch-builder --bootstrap
 
 - [ ] CANN/Python/Ubuntu 版本能力协同开源社区
 - [ ] 大批量支持昇腾自研 mind 系列训练框架
-- [ ] CI/CD 流程自动化
+- [x] CI/CD 流程自动化（华为云双架构 Builder × CNB 16C 多路径构建 + `agent_check` 5 项门禁）
 - [ ] 支持 VERL 强化学习组件
 - [ ] 扩展更多模型支持
 
 ## 开发者构建
 
 <p align="center">
-  <img src="assets/svg/build-pipeline.svg" alt="三阶段构建流程" width="90%"/>
+  <img src="assets/images/03-multipath-ci-topology.jpg" alt="多路径双架构构建与自动合流（华为云 Builder × CNB）" width="90%"/>
+</p>
+
+### 多路径双架构构建（华为云 Builder × CNB）
+
+仓库原生支持 **三条共存且可自动合流的构建路径**，共享同一套 Dockerfile、配置与 SWR 镜像仓库（详见 [多路径双架构构建指南](docs/CNB_CI_GUIDE.md)）：
+
+| 构建路径 | 命令 / 触发方式 | 适用场景 |
+| :--- | :--- | :--- |
+| **路径 A · 华为云双架构 Builder（主力）** | `./build.sh --device a2 npu`（`ecs-builder` + `ecs-7db7`） | 正式大版本全量发布（A2/A3/A5）、重编译与全量缓存复用 |
+| **路径 B · CNB 16C 并行（云原生并行）** | 手动按钮 / OpenAPI 分别触发 `amd64` + `arm64`（`AUTO_MERGE_MANIFEST=1` 逐层自动合流） | 不开按需 ECS 的日常增量层构建与团队协作验证 |
+| **路径 C · 单机单边补齐 / 容灾旁路** | `AUTO_MERGE_MANIFEST=1 ./build.sh --arch amd64 --push --arch-tag-suffix --device a2 npu` | 免 `ARM64_NODE_SSH` 组网，单机调试或跨路径单边补齐自动合流 |
+
+提交或构建前可运行 2 秒本地静态与单测门禁（5 项全绿）：
+
+```bash
+./scripts/agent_check.sh
+```
+
+
+### 构建引擎内核（SSOT 配置驱动 + 三阶段零拷贝装配）
+
+<p align="center">
+  <img src="assets/images/02-build-engine-internals.jpg" alt="构建引擎内核：SSOT 配置驱动与三阶段零拷贝装配" width="90%"/>
 </p>
 
 ### 构建命令
@@ -381,6 +404,19 @@ smoke --json
 
 联系我们：lileliao@foxmail.com
 
-## 常见问题
+### 端到端质量门禁、发布自动化与交付闭环
 
-详见 [FAQ.md](FAQ.md)
+<p align="center">
+  <img src="assets/images/04-quality-release-lifecycle.jpg" alt="端到端质量门禁、发布自动化与用户交付闭环" width="90%"/>
+</p>
+
+## 文档导航
+
+| 文档 | 内容说明 |
+| :--- | :--- |
+| [supported-image.md](supported-image.md) | 全量已发布镜像版本、设备覆盖与拉取地址（SSOT） |
+| [docs/USAGE_GUIDE.md](docs/USAGE_GUIDE.md) | 镜像拉取、容器启动、NPU 设备挂载与 30s 自检门禁指南 |
+| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | 8 层镜像架构、BuildKit Staging、Artifact 归属与多路径构建引擎 |
+| [docs/CNB_CI_GUIDE.md](docs/CNB_CI_GUIDE.md) | 华为云 Builder × CNB多路径构建与自动合流手册 |
+| [docs/BUILD_GUIDE.md](docs/BUILD_GUIDE.md) | 本地与多机环境准备、缓存预热、分步构建与版本发布操作手册 |
+| [docs/FAQ.md](docs/FAQ.md) | 常见安装、驱动挂载、网络源与多架构构建问题排查 |
