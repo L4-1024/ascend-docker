@@ -154,7 +154,6 @@ main:
   api_trigger_merge_manifest:
     - *pipeline_merge_manifest
 
-  # 5. Lightweight ARM64 diagnostic (2C, <10m)
 
 # Cloud Native Development workspace (uses CNB separate 1600 core-hours/month dev quota)
 $:

@@ -588,5 +588,65 @@ class TestSingleArchNativeCiAndCnb(unittest.TestCase):
         self.assertIn("publish_multiarch_manifest.sh", cnb_yml)
 
 
+    def test_classic_multi_arch_builder_plan_unchanged(self):
+        import unittest.mock as mock
+        from build_system.core.context import BuildContext
+        from build_system.planning.image import create_image_build_plan
+
+        ctx = BuildContext(str(PROJECT_ROOT))
+        env = {
+            "SINGLE_ARCH_PUSH": "0",
+            "ARCH_TAG_SUFFIX": "0",
+            "BUILDX_BUILDER": "multi-arch-builder",
+            "BUILDX_MEMORY": "none",
+        }
+        with mock.patch.dict(os.environ, env):
+            plan = create_image_build_plan(ctx, "9", arch=None, device="a2")
+
+        self.assertIn("multi-arch-builder", plan.docker_cmd)
+        self.assertIn("linux/amd64,linux/arm64", plan.docker_cmd)
+        self.assertIn("--push", plan.docker_cmd)
+        self.assertFalse(plan.dest_image.endswith("-amd64"))
+        self.assertFalse(plan.dest_image.endswith("-arm64"))
+        self.assertIn(f"ascend-a2-ubuntu:{ctx.global_tag}", plan.dest_image)
+
+    def test_auto_merge_manifest_cross_path_behavior(self):
+        import subprocess
+        import unittest.mock as mock
+        from build_system.execution import runner
+
+        dest = "swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.9.4-amd64"
+        expected_base = "swr.cn-north-4.myhuaweicloud.com/ascend-sact/ascend-a2-ubuntu:v4.9.4"
+        expected_arm64 = f"{expected_base}-arm64"
+
+        # Disabled by default
+        with mock.patch.dict(os.environ, {"AUTO_MERGE_MANIFEST": "0"}):
+            self.assertFalse(runner.maybe_merge_multiarch_manifest(dest, "amd64"))
+
+        # Enabled & peer arch ready -> merges via imagetools create
+        with mock.patch.dict(os.environ, {"AUTO_MERGE_MANIFEST": "1"}):
+            with mock.patch.object(runner, "image_has_platforms", return_value=True) as mock_has:
+                with mock.patch.object(
+                    subprocess,
+                    "run",
+                    return_value=subprocess.CompletedProcess([], 0, stdout="", stderr=""),
+                ) as mock_run:
+                    merged = runner.maybe_merge_multiarch_manifest(dest, "amd64")
+                    self.assertTrue(merged)
+                    mock_has.assert_called_once_with(expected_arm64, ["linux/arm64"])
+                    mock_run.assert_called_once()
+                    cmd = mock_run.call_args[0][0]
+                    self.assertEqual(
+                        cmd,
+                        ["docker", "buildx", "imagetools", "create", "-t", expected_base, dest, expected_arm64],
+                    )
+
+        # Enabled & peer arch missing -> skips cleanly without calling imagetools create
+        with mock.patch.dict(os.environ, {"AUTO_MERGE_MANIFEST": "1"}):
+            with mock.patch.object(runner, "image_has_platforms", return_value=False):
+                with mock.patch.object(subprocess, "run") as mock_run:
+                    self.assertFalse(runner.maybe_merge_multiarch_manifest(dest, "amd64"))
+                    mock_run.assert_not_called()
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

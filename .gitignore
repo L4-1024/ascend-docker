@@ -37,3 +37,6 @@ config/layers/9-ascend-release/test/.static_kernel_records.json
 
 # 忽略本地 Agent 运行态
 .omx/
+
+# 忽略本地容器运行时临时目录
+/libpod/
